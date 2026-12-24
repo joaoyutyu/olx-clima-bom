@@ -3,7 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OLX Clima Bom — Classificados e Marketplace Local | Maceió - AL</title>
+  <title>Clima Bom Compra e Venda — Maceió, AL</title>
+  <meta name="description" content="Compre, venda e encontre serviços locais no Clima Bom, em Maceió.">
+  <link rel="icon" type="image/png" href="./imagem/1.png">
   <!-- Styles -->
   <link rel="stylesheet" href="./styles.css" />
   <!-- Google Fonts: Inter -->
@@ -17,8 +19,8 @@
   <style>
     body {
       font-family: 'Inter', sans-serif;
-      background-color: #F7F7F7;
-      color: #222222;
+      background-color: #F7F6FB;
+      color: #23202B;
       -webkit-tap-highlight-color: transparent;
     }
     /* Custom scrollbar for horizontal category strip */
@@ -78,22 +80,26 @@
     }
 
     :root {
-      --page-bg: #f7f7f8;
+      --page-bg: #f7f6fb;
       --surface: #ffffff;
-      --surface-soft: #f1f2f4;
-      --text: #202124;
-      --muted: #71717a;
-      --border: #e7e7ea;
-      --shadow: 0 8px 28px rgba(32, 33, 36, 0.08);
+      --surface-soft: #f2eff8;
+      --text: #23202b;
+      --muted: #716d7d;
+      --border: #e8e4ef;
+      --brand-purple-text: #341d91;
+      --brand-orange-text: #b64600;
+      --shadow: 0 8px 28px rgba(35, 32, 43, 0.07);
     }
 
     html[data-theme="dark"] {
-      --page-bg: #151518;
-      --surface: #1d1d21;
-      --surface-soft: #27272c;
-      --text: #f4f4f5;
-      --muted: #a1a1aa;
-      --border: #323238;
+      --page-bg: #15131b;
+      --surface: #1e1b26;
+      --surface-soft: #292532;
+      --text: #f6f3fa;
+      --muted: #b3adbd;
+      --border: #393442;
+      --brand-purple-text: #b9a9ff;
+      --brand-orange-text: #ffab78;
       --shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
     }
 
@@ -114,15 +120,32 @@
       background-color: var(--surface) !important;
     }
 
-    body .bg-olx-bg {
+    body .bg-clima-bg {
       background-color: var(--surface-soft) !important;
     }
 
-    body .text-olx-dark {
+    body .text-clima-dark {
       color: var(--text) !important;
     }
 
-    body .text-olx-muted,
+    body .text-clima-purple {
+      color: var(--brand-purple-text) !important;
+    }
+
+    body .text-clima-orange {
+      color: var(--brand-orange-text) !important;
+    }
+
+    body .bg-clima-orange {
+      color: #211c2d !important;
+    }
+
+    body .bg-purple-50,
+    body .bg-orange-50 {
+      background-color: var(--surface-soft) !important;
+    }
+
+    body .text-clima-muted,
     body .text-gray-400,
     body .text-gray-500,
     body .text-gray-700,
@@ -130,7 +153,7 @@
       color: var(--muted) !important;
     }
 
-    body .border-olx-border,
+    body .border-clima-border,
     body .border-gray-100,
     body .border-gray-200,
     body .border-gray-300 {
@@ -157,6 +180,20 @@
       box-shadow: var(--shadow) !important;
     }
 
+    .brand-promo {
+      background: linear-gradient(110deg, #f1edfc, #fff4e9);
+    }
+
+    html[data-theme="dark"] .brand-promo {
+      background: linear-gradient(110deg, #29243a, #33251f);
+    }
+
+    .brand-logo-frame {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
     .ad-card-image-frame {
       height: 128px;
       flex: none;
@@ -181,8 +218,8 @@
     }
 
     #themeToggle:hover {
-      border-color: #6E0AD6;
-      color: #6E0AD6;
+      border-color: var(--brand-purple-text);
+      color: var(--brand-purple-text);
     }
 
     @media (max-width: 640px) {
@@ -217,42 +254,36 @@
 <body class="min-h-screen flex flex-col">
 
   <!-- ==================== HEADER ==================== -->
-  <header class="sticky top-0 z-40 bg-white border-b border-olx-border shadow-sm">
+  <header class="sticky top-0 z-40 bg-white border-b border-clima-border shadow-sm">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
       <!-- Top Row: Logo + Search (Desktop) + Actions -->
-      <div class="flex items-center justify-between h-16 sm:h-20 gap-3 sm:gap-4">
+      <div class="flex items-center justify-between h-20 sm:h-24 gap-3 sm:gap-4">
         
         <!-- Logo -->
-        <a href="#" onclick="resetFilters(); return false;" class="flex items-center gap-2 shrink-0 group">
-          <div class="flex items-center">
-            <span class="text-2xl sm:text-3xl font-extrabold tracking-tighter text-olx-purple leading-none">OLX</span>
-          </div>
-          <div class="flex flex-col border-l-2 border-olx-orange pl-2 leading-tight">
-            <span class="text-xs sm:text-sm font-bold text-olx-dark group-hover:text-olx-purple transition-colors">Clima Bom</span>
-            <span class="text-[10px] font-medium text-olx-muted flex items-center gap-0.5">
-              <i data-lucide="map-pin" class="w-2.5 h-2.5 text-olx-green"></i> Maceió - AL
-            </span>
-          </div>
+        <a href="#" onclick="resetFilters(); return false;" class="flex items-center shrink-0" aria-label="Clima Bom Compra e Venda - início">
+          <span class="brand-logo-frame">
+            <img src="./imagem/1.png" alt="Clima Bom Compra e Venda" class="w-[130px] sm:w-[162px] h-auto object-contain" />
+          </span>
         </a>
 
         <!-- Search Bar (Desktop) -->
-        <div class="hidden md:flex flex-1 max-w-2xl items-center bg-olx-bg border border-gray-300 rounded-xl overflow-hidden focus-within:border-olx-purple focus-within:ring-2 focus-within:ring-olx-purple/15 transition-all">
+        <div class="hidden md:flex flex-1 max-w-2xl items-center bg-clima-bg border border-gray-300 rounded-xl overflow-hidden focus-within:border-clima-purple focus-within:ring-2 focus-within:ring-clima-purple/15 transition-all">
           <div class="flex-1 flex items-center px-3">
             <input
               type="text"
               id="searchInputDesktop"
               oninput="syncSearch(this.value)"
               placeholder="Estou procurando por... (ex: iPhone, moto, frete, casa)"
-              class="w-full py-2.5 bg-transparent text-sm outline-none text-olx-dark placeholder:text-gray-400"
+              class="w-full py-2.5 bg-transparent text-sm outline-none text-clima-dark placeholder:text-gray-400"
             />
           </div>
           <div class="h-6 w-px bg-gray-300"></div>
           <div class="flex items-center px-2.5 bg-white/70">
-            <i data-lucide="map-pin" class="w-4 h-4 text-olx-purple mr-1.5 shrink-0"></i>
+            <i data-lucide="map-pin" class="w-4 h-4 text-clima-purple mr-1.5 shrink-0"></i>
             <select
               id="locationSelectDesktop"
               onchange="syncLocation(this.value)"
-              class="bg-transparent text-xs font-medium text-olx-dark py-2.5 pr-1 outline-none cursor-pointer max-w-[165px]"
+              class="bg-transparent text-xs font-medium text-clima-dark py-2.5 pr-1 outline-none cursor-pointer max-w-[165px]"
               aria-label="Filtrar por localidade no Clima Bom"
             >
               <option value="Todos">Todo o Clima Bom</option>
@@ -262,12 +293,12 @@
               <option value="Osman Loureiro">Osman Loureiro</option>
               <option value="Feirinha do Clima Bom">Feirinha</option>
               <option value="Próximo ao Terminal">Próx. ao Terminal</option>
-              <option value="Conjunto Carminha">Conj. Carminha</option>
+              <option value="Conjunto Colibri">Conjunto Colibri</option>
             </select>
           </div>
           <button
             onclick="applyFilters()"
-            class="bg-olx-purple hover:bg-olx-purple-dark text-white px-4 py-2.5 transition-colors flex items-center justify-center"
+            class="bg-clima-purple hover:bg-clima-purple-dark text-white px-4 py-2.5 transition-colors flex items-center justify-center"
             title="Buscar anúncios"
           >
             <i data-lucide="search" class="w-5 h-5"></i>
@@ -290,7 +321,7 @@
             id="accountButton"
             type="button"
             onclick="openAuthModal()"
-            class="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-olx-dark hover:bg-purple-50 hover:text-olx-purple transition-colors text-xs sm:text-sm font-medium"
+            class="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-clima-dark hover:bg-purple-50 hover:text-clima-purple transition-colors text-xs sm:text-sm font-medium"
             title="Entrar ou criar conta"
           >
             <i data-lucide="user-round" class="w-5 h-5"></i>
@@ -300,29 +331,29 @@
           <!-- Favoritos -->
           <button
             onclick="openSavedModal('favorites')"
-            class="hidden md:flex relative items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-olx-dark hover:bg-purple-50 hover:text-olx-purple transition-colors text-xs sm:text-sm font-medium"
+            class="hidden md:flex relative items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-clima-dark hover:bg-purple-50 hover:text-clima-purple transition-colors text-xs sm:text-sm font-medium"
             title="Meus Favoritos"
           >
             <i data-lucide="heart" class="w-5 h-5"></i>
             <span class="hidden lg:inline">Favoritos</span>
-            <span id="favCountBadge" class="hidden absolute -top-0.5 -right-0.5 bg-olx-purple text-white text-[10px] font-bold w-4 h-4 rounded-full items-center justify-center">0</span>
+            <span id="favCountBadge" class="hidden absolute -top-0.5 -right-0.5 bg-clima-purple text-white text-[10px] font-bold w-4 h-4 rounded-full items-center justify-center">0</span>
           </button>
 
           <!-- Meus Anúncios -->
           <button
             onclick="openSavedModal('myads')"
-            class="hidden md:flex relative items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-olx-dark hover:bg-purple-50 hover:text-olx-purple transition-colors text-xs sm:text-sm font-medium"
+            class="hidden md:flex relative items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-clima-dark hover:bg-purple-50 hover:text-clima-purple transition-colors text-xs sm:text-sm font-medium"
             title="Meus Anúncios"
           >
             <i data-lucide="layout-list" class="w-5 h-5"></i>
             <span class="hidden lg:inline">Meus Anúncios</span>
-            <span id="myAdsCountBadge" class="hidden absolute -top-0.5 -right-0.5 bg-olx-green text-white text-[10px] font-bold w-4 h-4 rounded-full items-center justify-center">0</span>
+            <span id="myAdsCountBadge" class="hidden absolute -top-0.5 -right-0.5 bg-clima-green text-white text-[10px] font-bold w-4 h-4 rounded-full items-center justify-center">0</span>
           </button>
 
           <!-- Anunciar grátis CTA -->
           <button
             onclick="openCreateModal()"
-            class="hidden md:flex items-center gap-1.5 bg-olx-orange hover:bg-olx-orange-dark text-white font-bold text-xs sm:text-sm px-3 sm:px-5 py-2.5 rounded-full shadow-sm hover:shadow transition-all active:scale-95"
+            class="hidden md:flex items-center gap-1.5 bg-clima-orange hover:bg-clima-orange-dark text-white font-bold text-xs sm:text-sm px-3 sm:px-5 py-2.5 rounded-full shadow-sm hover:shadow transition-all active:scale-95"
           >
             <i data-lucide="plus-circle" class="w-4 h-4 shrink-0"></i>
             <span class="whitespace-nowrap">Anunciar grátis</span>
@@ -332,7 +363,7 @@
 
       <!-- Search Bar (Mobile) -->
       <div class="md:hidden pb-3 space-y-2">
-        <div class="flex items-center bg-olx-bg border border-gray-300 rounded-xl overflow-hidden focus-within:border-olx-purple">
+        <div class="flex items-center bg-clima-bg border border-gray-300 rounded-xl overflow-hidden focus-within:border-clima-purple">
           <input
             type="text"
             id="searchInputMobile"
@@ -340,24 +371,24 @@
             placeholder="Buscar no Clima Bom..."
             class="flex-1 px-3 py-2.5 bg-transparent text-sm outline-none"
           />
-          <button onclick="applyFilters()" class="bg-olx-purple text-white px-3.5 py-2.5" aria-label="Buscar">
+          <button onclick="applyFilters()" class="bg-clima-purple text-white px-3.5 py-2.5" aria-label="Buscar">
             <i data-lucide="search" class="w-4 h-4"></i>
           </button>
         </div>
         <button
           onclick="openCreateModal()"
-          class="w-full flex items-center justify-center gap-2 bg-olx-orange hover:bg-olx-orange-dark text-white font-bold text-sm px-4 py-2.5 rounded-xl"
+          class="w-full flex items-center justify-center gap-2 bg-clima-orange hover:bg-clima-orange-dark text-white font-bold text-sm px-4 py-2.5 rounded-xl"
         >
           <i data-lucide="plus-circle" class="w-4 h-4"></i>
           Anunciar grátis
         </button>
         <div class="flex items-center gap-2">
-          <div class="flex-1 min-w-0 flex items-center bg-olx-bg border border-gray-200 rounded-lg px-2.5 py-1.5">
-            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-olx-purple mr-1.5 shrink-0"></i>
+          <div class="flex-1 min-w-0 flex items-center bg-clima-bg border border-gray-200 rounded-lg px-2.5 py-1.5">
+            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-clima-purple mr-1.5 shrink-0"></i>
             <select
               id="locationSelectMobile"
               onchange="syncLocation(this.value)"
-              class="w-full min-w-0 bg-transparent text-xs font-medium text-olx-dark outline-none"
+              class="w-full min-w-0 bg-transparent text-xs font-medium text-clima-dark outline-none"
             >
               <option value="Todos">Todo o Clima Bom</option>
               <option value="Clima Bom I">Clima Bom I</option>
@@ -366,12 +397,12 @@
               <option value="Osman Loureiro">Osman Loureiro</option>
               <option value="Feirinha do Clima Bom">Feirinha</option>
               <option value="Próximo ao Terminal">Próx. ao Terminal</option>
-              <option value="Conjunto Carminha">Conj. Carminha</option>
+              <option value="Conjunto Colibri">Conjunto Colibri</option>
             </select>
           </div>
           <button
             onclick="openSavedModal('favorites')"
-            class="flex items-center justify-center w-9 h-9 bg-white border border-gray-300 rounded-lg text-olx-dark"
+            class="flex items-center justify-center w-9 h-9 bg-white border border-gray-300 rounded-lg text-clima-dark"
             title="Meus Favoritos"
             aria-label="Meus Favoritos"
           >
@@ -379,7 +410,7 @@
           </button>
           <button
             onclick="openSavedModal('myads')"
-            class="flex items-center justify-center w-9 h-9 bg-white border border-gray-300 rounded-lg text-olx-dark"
+            class="flex items-center justify-center w-9 h-9 bg-white border border-gray-300 rounded-lg text-clima-dark"
             title="Meus Anúncios"
             aria-label="Meus Anúncios"
           >
@@ -387,9 +418,9 @@
           </button>
           <button
             onclick="toggleMobileFilters()"
-            class="flex items-center gap-1 bg-white border border-gray-300 rounded-lg px-3 py-1.5 text-xs font-semibold text-olx-dark"
+            class="flex items-center gap-1 bg-white border border-gray-300 rounded-lg px-3 py-1.5 text-xs font-semibold text-clima-dark"
           >
-            <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-olx-purple"></i> Filtros
+            <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-clima-purple"></i> Filtros
           </button>
         </div>
       </div>
@@ -397,22 +428,22 @@
   </header>
 
   <!-- ==================== HERO BANNER / CATEGORIES ==================== -->
-  <section class="bg-white border-b border-olx-border">
+  <section class="bg-white border-b border-clima-border">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-4 pb-3">
       <!-- Local community notice strip -->
-      <div class="hidden sm:flex items-center justify-between bg-gradient-to-r from-olx-purple to-[#8B2BE2] text-white rounded-2xl px-6 py-4 mb-5 shadow-sm">
+      <div class="hidden sm:flex items-center justify-between brand-promo text-clima-dark border border-clima-border rounded-2xl px-6 py-4 mb-5">
         <div class="flex items-center gap-4">
           <div class="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center shrink-0">
-            <i data-lucide="store" class="w-6 h-6 text-olx-orange bg-white rounded-lg p-1"></i>
+            <i data-lucide="store" class="w-6 h-6 text-clima-purple bg-white rounded-lg p-1"></i>
           </div>
           <div>
-            <h1 class="text-lg font-extrabold tracking-tight">Compre, venda e contrate no Clima Bom!</h1>
-            <p class="text-xs text-purple-100 mt-0.5">O classificado mais rápido de Maceió - AL. Negocie direto com vizinhos pelo WhatsApp, sem taxas.</p>
+            <h1 class="text-lg font-bold tracking-tight">Seu bairro, suas boas escolhas.</h1>
+            <p class="text-xs text-clima-muted mt-0.5">Compre, venda e encontre serviços locais em Maceió.</p>
           </div>
         </div>
         <button
           onclick="openCreateModal()"
-          class="bg-olx-orange hover:bg-olx-orange-dark text-white text-sm font-bold px-5 py-2.5 rounded-full shadow transition-transform active:scale-95 shrink-0"
+          class="bg-clima-orange hover:bg-clima-orange-dark text-white text-sm font-bold px-5 py-2.5 rounded-full shadow transition-transform active:scale-95 shrink-0"
         >
           Publicar agora
         </button>
@@ -429,10 +460,10 @@
   <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-6">
 
     <!-- Filter & Sort Bar -->
-    <div id="filterBar" class="bg-white rounded-2xl border border-olx-border p-3 sm:p-4 mb-5 shadow-sm hidden md:flex flex-wrap items-center justify-between gap-3">
+    <div id="filterBar" class="bg-white rounded-2xl border border-clima-border p-3 sm:p-4 mb-5 shadow-sm hidden md:flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-wrap items-center gap-2 sm:gap-3">
-        <span class="text-xs font-bold uppercase tracking-wider text-olx-muted flex items-center gap-1.5 mr-1">
-          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-olx-purple"></i> Faixa de Preço
+        <span class="text-xs font-bold uppercase tracking-wider text-clima-muted flex items-center gap-1.5 mr-1">
+          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-clima-purple"></i> Faixa de Preço
         </span>
         <div class="flex items-center gap-1.5">
           <div class="relative">
@@ -443,7 +474,7 @@
               min="0"
               placeholder="Mín"
               oninput="applyFilters()"
-              class="w-28 pl-8 pr-2 py-1.5 bg-olx-bg border border-gray-200 rounded-lg text-xs outline-none focus:border-olx-purple"
+              class="w-28 pl-8 pr-2 py-1.5 bg-clima-bg border border-gray-200 rounded-lg text-xs outline-none focus:border-clima-purple"
             />
           </div>
           <span class="text-gray-400 text-xs">até</span>
@@ -455,25 +486,25 @@
               min="0"
               placeholder="Máx"
               oninput="applyFilters()"
-              class="w-28 pl-8 pr-2 py-1.5 bg-olx-bg border border-gray-200 rounded-lg text-xs outline-none focus:border-olx-purple"
+              class="w-28 pl-8 pr-2 py-1.5 bg-clima-bg border border-gray-200 rounded-lg text-xs outline-none focus:border-clima-purple"
             />
           </div>
         </div>
         <button
           id="clearFiltersBtn"
           onclick="resetFilters()"
-          class="hidden text-xs font-semibold text-olx-purple hover:underline ml-1"
+          class="hidden text-xs font-semibold text-clima-purple hover:underline ml-1"
         >
           Limpar filtros
         </button>
       </div>
 
       <div class="flex items-center gap-2">
-        <label for="sortSelect" class="text-xs font-semibold text-olx-muted">Ordenar por:</label>
+        <label for="sortSelect" class="text-xs font-semibold text-clima-muted">Ordenar por:</label>
         <select
           id="sortSelect"
           onchange="applyFilters()"
-          class="bg-olx-bg border border-gray-200 rounded-lg px-3 py-1.5 text-xs font-semibold text-olx-dark outline-none focus:border-olx-purple cursor-pointer"
+          class="bg-clima-bg border border-gray-200 rounded-lg px-3 py-1.5 text-xs font-semibold text-clima-dark outline-none focus:border-clima-purple cursor-pointer"
         >
           <option value="recent">Mais recentes</option>
           <option value="price_asc">Menor preço</option>
@@ -485,11 +516,11 @@
     <!-- Results Header -->
     <div class="flex items-center justify-between mb-4">
       <div>
-        <h2 id="resultsTitle" class="text-base sm:text-xl font-bold text-olx-dark">Anúncios no Clima Bom</h2>
-        <p id="resultsCount" class="text-xs text-olx-muted mt-0.5">Carregando anúncios...</p>
+        <h2 id="resultsTitle" class="text-base sm:text-xl font-bold text-clima-dark">Anúncios no Clima Bom</h2>
+        <p id="resultsCount" class="text-xs text-clima-muted mt-0.5">Carregando anúncios...</p>
       </div>
-      <div class="hidden sm:flex items-center gap-1.5 text-xs font-medium text-olx-green bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-full">
-        <span class="w-2 h-2 rounded-full bg-olx-green animate-pulse"></span>
+      <div class="hidden sm:flex items-center gap-1.5 text-xs font-medium text-clima-green bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-full">
+        <span class="w-2 h-2 rounded-full bg-clima-green animate-pulse"></span>
         Atualizado agora
       </div>
     </div>
@@ -500,17 +531,17 @@
     </div>
 
     <!-- Empty State -->
-    <div id="emptyState" class="hidden flex-col items-center justify-center py-16 px-4 text-center bg-white rounded-2xl border border-olx-border mt-2">
+    <div id="emptyState" class="hidden flex-col items-center justify-center py-16 px-4 text-center bg-white rounded-2xl border border-clima-border mt-2">
       <div class="w-16 h-16 rounded-full bg-purple-50 flex items-center justify-center mb-4">
-        <i data-lucide="search-x" class="w-8 h-8 text-olx-purple"></i>
+        <i data-lucide="search-x" class="w-8 h-8 text-clima-purple"></i>
       </div>
-      <h3 class="text-lg font-bold text-olx-dark">Nenhum anúncio encontrado</h3>
-      <p class="text-sm text-olx-muted max-w-sm mt-1">Tente buscar com outras palavras, mudar a região do Clima Bom ou limpar os filtros de preço.</p>
+      <h3 class="text-lg font-bold text-clima-dark">Nenhum anúncio encontrado</h3>
+      <p class="text-sm text-clima-muted max-w-sm mt-1">Tente buscar com outras palavras, mudar a região do Clima Bom ou limpar os filtros de preço.</p>
       <div class="flex flex-wrap justify-center gap-2 mt-5">
-        <button onclick="resetFilters()" class="px-4 py-2 rounded-xl border border-olx-purple text-olx-purple font-semibold text-sm hover:bg-purple-50 transition-colors">
+        <button onclick="resetFilters()" class="px-4 py-2 rounded-xl border border-clima-purple text-clima-purple font-semibold text-sm hover:bg-purple-50 transition-colors">
           Limpar filtros
         </button>
-        <button onclick="openCreateModal()" class="px-4 py-2 rounded-xl bg-olx-orange text-white font-semibold text-sm hover:bg-olx-orange-dark transition-colors">
+        <button onclick="openCreateModal()" class="px-4 py-2 rounded-xl bg-clima-orange text-white font-semibold text-sm hover:bg-clima-orange-dark transition-colors">
           Anunciar grátis
         </button>
       </div>
@@ -518,22 +549,24 @@
   </main>
 
   <!-- ==================== FOOTER ==================== -->
-  <footer class="bg-white border-t border-olx-border mt-10">
+  <footer class="bg-white border-t border-clima-border mt-10">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <div class="flex flex-col md:flex-row items-center justify-between gap-4">
         <div class="flex items-center gap-3 text-center md:text-left">
-          <span class="text-2xl font-extrabold tracking-tighter text-olx-purple">OLX</span>
-          <div class="border-l-2 border-olx-orange pl-3">
-            <p class="text-sm font-bold text-olx-dark">OLX Clima Bom — Maceió, AL</p>
-            <p class="text-xs text-olx-muted">Marketplace comunitário e classificados locais do nosso bairro.</p>
+          <span class="brand-logo-frame">
+            <img src="./imagem/1.png" alt="Clima Bom Compra e Venda" class="w-[130px] h-auto object-contain" />
+          </span>
+          <div class="border-l border-clima-border pl-3">
+            <p class="text-sm font-semibold text-clima-dark">Classificados locais de Maceió, AL</p>
+            <p class="text-xs text-clima-muted">Produtos, serviços e oportunidades do bairro.</p>
           </div>
         </div>
-        <div class="flex flex-wrap items-center justify-center gap-4 text-xs text-olx-muted">
-          <button onclick="openCreateModal()" class="hover:text-olx-purple font-medium">Publicar anúncio</button>
-          <button onclick="openSavedModal('favorites')" class="hover:text-olx-purple font-medium">Favoritos</button>
-          <button onclick="openSavedModal('myads')" class="hover:text-olx-purple font-medium">Meus anúncios</button>
+        <div class="flex flex-wrap items-center justify-center gap-4 text-xs text-clima-muted">
+          <button onclick="openCreateModal()" class="hover:text-clima-purple font-medium">Publicar anúncio</button>
+          <button onclick="openSavedModal('favorites')" class="hover:text-clima-purple font-medium">Favoritos</button>
+          <button onclick="openSavedModal('myads')" class="hover:text-clima-purple font-medium">Meus anúncios</button>
           <span class="text-gray-300">|</span>
-          <span>© 2026 OLX Clima Bom</span>
+          <span>© 2026 Clima Bom Compra e Venda</span>
         </div>
       </div>
       <p class="text-[11px] text-center text-gray-400 mt-5">
@@ -546,9 +579,9 @@
   <div id="detailModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto" onclick="if(event.target===this) closeDetailModal()">
     <div class="modal-animate bg-white w-full max-w-3xl rounded-2xl overflow-hidden shadow-2xl my-auto max-h-[92vh] flex flex-col">
       <!-- Modal Header -->
-      <div class="flex items-center justify-between px-4 sm:px-6 py-3 border-b border-olx-border shrink-0">
+      <div class="flex items-center justify-between px-4 sm:px-6 py-3 border-b border-clima-border shrink-0">
         <div class="flex items-center gap-2">
-          <span id="detailCategoryBadge" class="text-xs font-semibold text-olx-purple bg-purple-50 px-2.5 py-1 rounded-full">Categoria</span>
+          <span id="detailCategoryBadge" class="text-xs font-semibold text-clima-purple bg-purple-50 px-2.5 py-1 rounded-full">Categoria</span>
           <span id="detailFeaturedBadge" class="hidden text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">Destaque</span>
         </div>
         <button onclick="closeDetailModal()" class="p-1.5 rounded-full hover:bg-gray-100 text-gray-500 transition-colors" aria-label="Fechar">
@@ -582,31 +615,31 @@
           <!-- Info Side -->
           <div class="p-4 sm:p-6 flex flex-col justify-between gap-4">
             <div>
-              <p id="detailPrice" class="text-2xl sm:text-3xl font-extrabold text-olx-dark">R$ 0</p>
-              <h2 id="detailTitle" class="text-lg sm:text-xl font-bold text-olx-dark mt-1 leading-snug">Título do Anúncio</h2>
+              <p id="detailPrice" class="text-2xl sm:text-3xl font-extrabold text-clima-dark">R$ 0</p>
+              <h2 id="detailTitle" class="text-lg sm:text-xl font-bold text-clima-dark mt-1 leading-snug">Título do Anúncio</h2>
 
-              <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-olx-muted mt-3">
-                <span class="flex items-center gap-1"><i data-lucide="map-pin" class="w-3.5 h-3.5 text-olx-purple"></i> <span id="detailLocation">Clima Bom</span>, Maceió - AL</span>
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-clima-muted mt-3">
+                <span class="flex items-center gap-1"><i data-lucide="map-pin" class="w-3.5 h-3.5 text-clima-purple"></i> <span id="detailLocation">Clima Bom</span>, Maceió - AL</span>
                 <span class="flex items-center gap-1"><i data-lucide="clock" class="w-3.5 h-3.5 text-gray-400"></i> <span id="detailTime">Hoje</span></span>
               </div>
 
               <div class="mt-4 pt-4 border-t border-gray-100">
-                <h3 class="text-xs font-bold uppercase tracking-wider text-olx-muted mb-1.5">Descrição</h3>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-clima-muted mb-1.5">Descrição</h3>
                 <p id="detailDescription" class="text-sm text-gray-700 leading-relaxed whitespace-pre-line"></p>
               </div>
             </div>
 
             <!-- Seller Box & CTA -->
-            <div class="bg-olx-bg rounded-xl p-3.5 border border-gray-200">
+            <div class="bg-clima-bg rounded-xl p-3.5 border border-gray-200">
               <div class="flex items-center justify-between mb-3">
                 <div class="flex items-center gap-2.5">
-                  <div class="w-10 h-10 rounded-full bg-olx-purple text-white font-bold flex items-center justify-center text-sm" id="detailSellerInitials">VC</div>
+                  <div class="w-10 h-10 rounded-full bg-clima-purple text-white font-bold flex items-center justify-center text-sm" id="detailSellerInitials">VC</div>
                   <div>
-                    <p id="detailSellerName" class="text-sm font-bold text-olx-dark">Vendedor</p>
-                    <p class="text-[11px] text-olx-muted">Anunciante local • Clima Bom</p>
+                    <p id="detailSellerName" class="text-sm font-bold text-clima-dark">Vendedor</p>
+                    <p class="text-[11px] text-clima-muted">Anunciante local • Clima Bom</p>
                   </div>
                 </div>
-                <span class="text-[11px] font-semibold text-olx-green flex items-center gap-1">
+                <span class="text-[11px] font-semibold text-clima-green flex items-center gap-1">
                   <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Verificado
                 </span>
               </div>
@@ -617,14 +650,14 @@
                   href="#"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="flex-1 bg-olx-green hover:bg-olx-green-dark text-white font-bold text-sm py-3 px-4 rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95"
+                  class="flex-1 bg-clima-green hover:bg-clima-green-dark text-white font-bold text-sm py-3 px-4 rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95"
                 >
                   <i data-lucide="message-circle" class="w-5 h-5"></i>
                   Chamar no WhatsApp
                 </a>
                 <button
                   onclick="copyAdLink()"
-                  class="px-3.5 py-3 rounded-xl border border-gray-300 bg-white hover:bg-gray-50 text-olx-dark text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors"
+                  class="px-3.5 py-3 rounded-xl border border-gray-300 bg-white hover:bg-gray-50 text-clima-dark text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors"
                   title="Copiar resumo"
                 >
                   <i data-lucide="share-2" class="w-4 h-4"></i>
@@ -641,7 +674,7 @@
   <div id="createModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto" onclick="if(event.target===this) closeCreateModal()">
     <div class="modal-animate bg-white w-full max-w-2xl rounded-2xl overflow-hidden shadow-2xl my-auto max-h-[92vh] flex flex-col">
       <!-- Header -->
-      <div class="bg-olx-purple text-white px-5 py-4 flex items-center justify-between shrink-0">
+      <div class="bg-clima-purple text-white px-5 py-4 flex items-center justify-between shrink-0">
         <div>
           <h2 class="text-lg font-extrabold">Anunciar grátis no Clima Bom</h2>
           <p class="text-xs text-purple-100">Seu anúncio aparece na hora para os vizinhos do bairro!</p>
@@ -653,28 +686,28 @@
 
       <!-- Form -->
       <form id="createAdForm" onsubmit="handleCreateAd(event)" class="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1">
-        <p id="databaseStatus" role="status" class="rounded-xl bg-purple-50 px-3 py-2 text-xs text-olx-purple"></p>
+        <p id="databaseStatus" role="status" class="rounded-xl bg-purple-50 px-3 py-2 text-xs text-clima-purple"></p>
         <!-- Title -->
         <div>
-          <label class="block text-xs font-bold text-olx-dark mb-1">Título do anúncio *</label>
+          <label class="block text-xs font-bold text-clima-dark mb-1">Título do anúncio *</label>
           <input
             type="text"
             id="adTitle"
             required
             maxlength="80"
             placeholder="Ex: iPhone 12 128GB novo, Frete com Saveiro, Sofá 3 lugares..."
-            class="w-full px-3.5 py-2.5 bg-olx-bg border border-gray-300 rounded-xl text-sm outline-none focus:border-olx-purple focus:bg-white transition-all"
+            class="w-full px-3.5 py-2.5 bg-clima-bg border border-gray-300 rounded-xl text-sm outline-none focus:border-clima-purple focus:bg-white transition-all"
           />
         </div>
 
         <!-- Category & Price -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
-            <label class="block text-xs font-bold text-olx-dark mb-1">Categoria *</label>
+            <label class="block text-xs font-bold text-clima-dark mb-1">Categoria *</label>
             <select
               id="adCategory"
               required
-              class="w-full px-3.5 py-2.5 bg-olx-bg border border-gray-300 rounded-xl text-sm outline-none focus:border-olx-purple focus:bg-white"
+              class="w-full px-3.5 py-2.5 bg-clima-bg border border-gray-300 rounded-xl text-sm outline-none focus:border-clima-purple focus:bg-white"
             >
               <option value="Imóveis">Imóveis</option>
               <option value="Autos e Moto">Autos e Moto</option>
@@ -687,7 +720,7 @@
             </select>
           </div>
           <div>
-            <label class="block text-xs font-bold text-olx-dark mb-1">Preço (R$) *</label>
+            <label class="block text-xs font-bold text-clima-dark mb-1">Preço (R$) *</label>
             <input
               type="number"
               id="adPrice"
@@ -695,31 +728,31 @@
               min="0"
               step="0.01"
               placeholder="Ex: 1500 (ou 0 para a combinar)"
-              class="w-full px-3.5 py-2.5 bg-olx-bg border border-gray-300 rounded-xl text-sm outline-none focus:border-olx-purple focus:bg-white"
+              class="w-full px-3.5 py-2.5 bg-clima-bg border border-gray-300 rounded-xl text-sm outline-none focus:border-clima-purple focus:bg-white"
             />
           </div>
         </div>
 
         <!-- Description -->
         <div>
-          <label class="block text-xs font-bold text-olx-dark mb-1">Descrição detalhada *</label>
+          <label class="block text-xs font-bold text-clima-dark mb-1">Descrição detalhada *</label>
           <textarea
             id="adDescription"
             required
             rows="3"
             placeholder="Informe o estado do produto, tempo de uso, se aceita troca/PIX/cartão, ou detalhes do serviço..."
-            class="w-full px-3.5 py-2.5 bg-olx-bg border border-gray-300 rounded-xl text-sm outline-none focus:border-olx-purple focus:bg-white resize-none"
+            class="w-full px-3.5 py-2.5 bg-clima-bg border border-gray-300 rounded-xl text-sm outline-none focus:border-clima-purple focus:bg-white resize-none"
           ></textarea>
         </div>
 
         <!-- Location & Seller Info -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
           <div>
-            <label class="block text-xs font-bold text-olx-dark mb-1">Região no Clima Bom *</label>
+            <label class="block text-xs font-bold text-clima-dark mb-1">Região no Clima Bom *</label>
             <select
               id="adLocation"
               required
-              class="w-full px-3 py-2.5 bg-olx-bg border border-gray-300 rounded-xl text-sm outline-none focus:border-olx-purple focus:bg-white"
+              class="w-full px-3 py-2.5 bg-clima-bg border border-gray-300 rounded-xl text-sm outline-none focus:border-clima-purple focus:bg-white"
             >
               <option value="Clima Bom I">Clima Bom I</option>
               <option value="Clima Bom II">Clima Bom II</option>
@@ -727,51 +760,51 @@
               <option value="Osman Loureiro">Osman Loureiro</option>
               <option value="Feirinha do Clima Bom">Feirinha</option>
               <option value="Próximo ao Terminal">Próx. ao Terminal</option>
-              <option value="Conjunto Carminha">Conj. Carminha</option>
+              <option value="Conjunto Colibri">Conjunto Colibri</option>
             </select>
           </div>
           <div>
-            <label class="block text-xs font-bold text-olx-dark mb-1">Seu nome *</label>
+            <label class="block text-xs font-bold text-clima-dark mb-1">Seu nome *</label>
             <input
               type="text"
               id="adSeller"
               required
               placeholder="Ex: João Silva"
-              class="w-full px-3 py-2.5 bg-olx-bg border border-gray-300 rounded-xl text-sm outline-none focus:border-olx-purple focus:bg-white"
+              class="w-full px-3 py-2.5 bg-clima-bg border border-gray-300 rounded-xl text-sm outline-none focus:border-clima-purple focus:bg-white"
             />
           </div>
           <div>
-            <label class="block text-xs font-bold text-olx-dark mb-1">WhatsApp (com DDD) *</label>
+            <label class="block text-xs font-bold text-clima-dark mb-1">WhatsApp (com DDD) *</label>
             <input
               type="tel"
               id="adPhone"
               required
               placeholder="82 99999-9999"
-              class="w-full px-3 py-2.5 bg-olx-bg border border-gray-300 rounded-xl text-sm outline-none focus:border-olx-purple focus:bg-white"
+              class="w-full px-3 py-2.5 bg-clima-bg border border-gray-300 rounded-xl text-sm outline-none focus:border-clima-purple focus:bg-white"
             />
           </div>
         </div>
 
         <!-- Image Upload -->
         <div>
-          <label class="block text-xs font-bold text-olx-dark mb-1">Fotos do anúncio (até 3)</label>
+          <label class="block text-xs font-bold text-clima-dark mb-1">Fotos do anúncio (até 3)</label>
           <div class="flex flex-col sm:flex-row items-start sm:items-center gap-3">
-            <label class="flex-1 w-full cursor-pointer flex items-center justify-center gap-2 border-2 border-dashed border-gray-300 hover:border-olx-purple rounded-xl py-4 px-4 bg-olx-bg transition-colors">
-              <i data-lucide="image-plus" class="w-5 h-5 text-olx-purple"></i>
-              <span class="text-xs font-semibold text-olx-dark">Escolher fotos do dispositivo</span>
+            <label class="flex-1 w-full cursor-pointer flex items-center justify-center gap-2 border-2 border-dashed border-gray-300 hover:border-clima-purple rounded-xl py-4 px-4 bg-clima-bg transition-colors">
+              <i data-lucide="image-plus" class="w-5 h-5 text-clima-purple"></i>
+              <span class="text-xs font-semibold text-clima-dark">Escolher fotos do dispositivo</span>
               <input type="file" id="adImageFiles" accept="image/*" multiple onchange="previewUploadedImages(event)" class="hidden" />
             </label>
           </div>
           <div id="imagePreviewGrid" class="grid grid-cols-3 gap-2 mt-2"></div>
-          <p id="imageHelp" class="text-[11px] text-olx-muted mt-1">Escolha até 3 fotos. Toque no X para remover uma foto. Sem foto, usamos uma capa ilustrativa. Anúncios e fotos são públicos; só a conta autora pode gerenciar o anúncio.</p>
+          <p id="imageHelp" class="text-[11px] text-clima-muted mt-1">Escolha até 3 fotos. Toque no X para remover uma foto. Sem foto, usamos uma capa ilustrativa. Anúncios e fotos são públicos; só a conta autora pode gerenciar o anúncio.</p>
         </div>
 
         <!-- Submit -->
         <div class="pt-2 flex items-center justify-end gap-2 border-t border-gray-100">
-          <button type="button" onclick="closeCreateModal()" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-olx-muted hover:bg-gray-100 transition-colors">
+          <button type="button" onclick="closeCreateModal()" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-clima-muted hover:bg-gray-100 transition-colors">
             Cancelar
           </button>
-          <button type="submit" class="bg-olx-orange hover:bg-olx-orange-dark text-white font-bold text-sm px-6 py-2.5 rounded-full shadow transition-all active:scale-95 flex items-center gap-1.5">
+          <button type="submit" class="bg-clima-orange hover:bg-clima-orange-dark text-white font-bold text-sm px-6 py-2.5 rounded-full shadow transition-all active:scale-95 flex items-center gap-1.5">
             <i data-lucide="check-circle-2" class="w-4 h-4"></i>
             <span id="submitAdLabel">Publicar anúncio grátis</span>
           </button>
@@ -783,7 +816,7 @@
   <!-- ==================== MODAL: ACCOUNT ==================== -->
   <div id="authModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4" onclick="if(event.target===this) closeAuthModal()">
     <div class="modal-animate bg-white w-full max-w-md rounded-2xl overflow-hidden shadow-2xl">
-      <div class="bg-olx-purple text-white px-5 py-4 flex items-center justify-between">
+      <div class="bg-clima-purple text-white px-5 py-4 flex items-center justify-between">
         <div>
           <h2 id="authTitle" class="text-lg font-extrabold">Entrar na sua conta</h2>
           <p class="text-xs text-purple-100">Gerencie seus anúncios com segurança.</p>
@@ -793,24 +826,37 @@
         </button>
       </div>
       <div class="p-5 space-y-4">
-        <p id="authStatus" role="status" class="hidden rounded-xl bg-purple-50 px-3 py-2 text-xs text-olx-purple"></p>
+        <p id="authStatus" role="status" class="hidden rounded-xl bg-purple-50 px-3 py-2 text-xs text-clima-purple"></p>
+        <div id="accountManagePanel" class="hidden space-y-3">
+          <div>
+            <p class="text-sm font-bold text-clima-dark">Gerencie suas publicações</p>
+            <p class="text-xs text-clima-muted mt-1">Edite os dados ou exclua os anúncios publicados nesta conta.</p>
+          </div>
+          <button type="button" onclick="closeAuthModal(); openSavedModal('myads')" class="w-full flex items-center justify-between gap-3 rounded-xl border border-clima-border bg-clima-bg px-4 py-3 text-left text-sm font-bold text-clima-purple hover:bg-purple-50 transition-colors">
+            <span class="flex items-center gap-2">
+              <i data-lucide="layout-list" class="w-4 h-4"></i>
+              Editar e apagar meus anúncios
+            </span>
+            <span id="profileMyAdsCount" class="min-w-6 rounded-full bg-purple-100 px-2 py-0.5 text-center text-xs">0</span>
+          </button>
+        </div>
         <form id="authForm" onsubmit="handleAuthSubmit(event)" class="space-y-3">
           <div>
-            <label for="authEmail" class="block text-xs font-bold text-olx-dark mb-1">E-mail</label>
-            <input id="authEmail" type="email" autocomplete="email" required class="w-full px-3.5 py-2.5 bg-olx-bg border border-gray-300 rounded-xl text-sm outline-none focus:border-olx-purple" />
+            <label for="authEmail" class="block text-xs font-bold text-clima-dark mb-1">E-mail</label>
+            <input id="authEmail" type="email" autocomplete="email" required class="w-full px-3.5 py-2.5 bg-clima-bg border border-gray-300 rounded-xl text-sm outline-none focus:border-clima-purple" />
           </div>
           <div>
-            <label for="authPassword" class="block text-xs font-bold text-olx-dark mb-1">Senha (mínimo 8 caracteres)</label>
-            <input id="authPassword" type="password" autocomplete="current-password" minlength="8" required class="w-full px-3.5 py-2.5 bg-olx-bg border border-gray-300 rounded-xl text-sm outline-none focus:border-olx-purple" />
+            <label for="authPassword" class="block text-xs font-bold text-clima-dark mb-1">Senha (mínimo 8 caracteres)</label>
+            <input id="authPassword" type="password" autocomplete="current-password" minlength="8" required class="w-full px-3.5 py-2.5 bg-clima-bg border border-gray-300 rounded-xl text-sm outline-none focus:border-clima-purple" />
           </div>
-          <button id="authSubmitButton" type="submit" class="w-full bg-olx-orange hover:bg-olx-orange-dark text-white font-bold text-sm px-5 py-2.5 rounded-xl">
+          <button id="authSubmitButton" type="submit" class="w-full bg-clima-orange hover:bg-clima-orange-dark text-white font-bold text-sm px-5 py-2.5 rounded-xl">
             Entrar
           </button>
         </form>
-        <button id="authModeButton" type="button" onclick="toggleAuthMode()" class="w-full text-sm font-semibold text-olx-purple hover:underline">
+        <button id="authModeButton" type="button" onclick="toggleAuthMode()" class="w-full text-sm font-semibold text-clima-purple hover:underline">
           Ainda não tem conta? Criar conta
         </button>
-        <button id="signOutButton" type="button" onclick="signOut()" class="hidden w-full border border-gray-300 rounded-xl py-2.5 text-sm font-semibold text-olx-dark hover:bg-gray-50">
+        <button id="signOutButton" type="button" onclick="signOut()" class="hidden w-full border border-gray-300 rounded-xl py-2.5 text-sm font-semibold text-clima-dark hover:bg-gray-50">
           Sair da conta
         </button>
       </div>
@@ -821,25 +867,25 @@
   <div id="savedModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto" onclick="if(event.target===this) closeSavedModal()">
     <div class="modal-animate bg-white w-full max-w-2xl rounded-2xl overflow-hidden shadow-2xl my-auto max-h-[88vh] flex flex-col">
       <!-- Header with Tabs -->
-      <div class="px-4 sm:px-6 pt-4 border-b border-olx-border shrink-0">
+      <div class="px-4 sm:px-6 pt-4 border-b border-clima-border shrink-0">
         <div class="flex items-center justify-between mb-3">
-          <h2 class="text-lg font-extrabold text-olx-dark">Minha conta</h2>
+          <h2 class="text-lg font-extrabold text-clima-dark">Minha conta</h2>
           <button onclick="closeSavedModal()" class="p-1.5 rounded-full hover:bg-gray-100 text-gray-500">
             <i data-lucide="x" class="w-5 h-5"></i>
           </button>
         </div>
         <div class="flex gap-4">
-          <button id="tabFavorites" onclick="switchSavedTab('favorites')" class="pb-2.5 text-sm font-bold border-b-2 border-olx-purple text-olx-purple flex items-center gap-1.5">
+          <button id="tabFavorites" onclick="switchSavedTab('favorites')" class="pb-2.5 text-sm font-bold border-b-2 border-clima-purple text-clima-purple flex items-center gap-1.5">
             <i data-lucide="heart" class="w-4 h-4"></i> Favoritos
           </button>
-          <button id="tabMyAds" onclick="switchSavedTab('myads')" class="pb-2.5 text-sm font-semibold border-b-2 border-transparent text-olx-muted hover:text-olx-dark flex items-center gap-1.5">
+          <button id="tabMyAds" onclick="switchSavedTab('myads')" class="pb-2.5 text-sm font-semibold border-b-2 border-transparent text-clima-muted hover:text-clima-dark flex items-center gap-1.5">
             <i data-lucide="layout-list" class="w-4 h-4"></i> Meus Anúncios
           </button>
         </div>
       </div>
 
       <!-- Content -->
-      <div id="savedModalContent" class="p-4 sm:p-6 overflow-y-auto space-y-3 flex-1 bg-olx-bg/50">
+      <div id="savedModalContent" class="p-4 sm:p-6 overflow-y-auto space-y-3 flex-1 bg-clima-bg/50">
         <!-- Populated by JS -->
       </div>
     </div>
@@ -878,7 +924,7 @@
 
     // Categories Configuration
     const CATEGORIES = [
-      { id: 'Todos', label: 'Todos', icon: 'layout-grid', color: '#6E0AD6' },
+      { id: 'Todos', label: 'Todos', icon: 'layout-grid', color: '#341D91' },
       { id: 'Imóveis', label: 'Imóveis', icon: 'home', color: '#2563EB' },
       { id: 'Autos e Moto', label: 'Autos e Moto', icon: 'bike', color: '#DC2626' },
       { id: 'Eletrônicos e Celulares', label: 'Eletrônicos', icon: 'smartphone', color: '#7C3AED' },
@@ -1092,9 +1138,9 @@
     function showToast(message, type = 'success') {
       const container = document.getElementById('toastContainer');
       const el = document.createElement('div');
-      const bg = type === 'success' ? 'bg-olx-dark' : type === 'error' ? 'bg-red-600' : 'bg-olx-purple';
+      const bg = type === 'success' ? 'bg-clima-dark' : type === 'error' ? 'bg-red-600' : 'bg-clima-purple';
       el.className = `toast-animate ${bg} text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 pointer-events-auto`;
-      el.innerHTML = `<i data-lucide="${type === 'error' ? 'alert-circle' : 'check-circle'}" class="w-4 h-4 text-olx-green"></i><span>${message}</span>`;
+      el.innerHTML = `<i data-lucide="${type === 'error' ? 'alert-circle' : 'check-circle'}" class="w-4 h-4 text-clima-green"></i><span>${message}</span>`;
       container.appendChild(el);
       lucide.createIcons();
       setTimeout(() => {
@@ -1114,12 +1160,12 @@
             onclick="selectCategory('${cat.id}')"
             class="flex flex-col items-center justify-center gap-1.5 min-w-[74px] sm:min-w-[88px] px-2 py-2.5 rounded-2xl border transition-all shrink-0 ${
               active
-                ? 'bg-purple-50 border-olx-purple text-olx-purple shadow-sm'
-                : 'bg-white border-transparent hover:bg-gray-50 text-olx-dark'
+                ? 'bg-purple-50 border-clima-purple text-clima-purple shadow-sm'
+                : 'bg-white border-transparent hover:bg-gray-50 text-clima-dark'
             }"
           >
             <div class="w-10 h-10 rounded-full flex items-center justify-center transition-colors ${
-              active ? 'bg-olx-purple text-white' : 'bg-olx-bg text-gray-700'
+              active ? 'bg-clima-purple text-white' : 'bg-clima-bg text-gray-700'
             }">
               <i data-lucide="${cat.icon}" class="w-5 h-5"></i>
             </div>
@@ -1269,7 +1315,7 @@
         return `
           <article
             onclick="openDetailModal('${ad.id}')"
-            class="ad-card group bg-white rounded-2xl border border-olx-border overflow-hidden cursor-pointer flex flex-col"
+            class="ad-card group bg-white rounded-2xl border border-clima-border overflow-hidden cursor-pointer flex flex-col"
           >
             <!-- Image -->
             <div class="ad-card-image-frame relative bg-gray-100 overflow-hidden">
@@ -1283,7 +1329,7 @@
               <!-- Badges -->
               <div class="absolute top-2 left-2 flex flex-col gap-1">
                 ${ad.featured ? `<span class="bg-amber-400 text-amber-950 text-[10px] font-extrabold uppercase tracking-wide px-2 py-0.5 rounded-full shadow-sm">Destaque</span>` : ''}
-                ${isMine ? `<span class="bg-olx-green text-white text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full shadow-sm">Seu anúncio</span>` : ''}
+                ${isMine ? `<span class="bg-clima-green text-white text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full shadow-sm">Seu anúncio</span>` : ''}
               </div>
               ${adImages.length > 1 ? `<span class="absolute bottom-2 left-2 bg-black/65 text-white text-[10px] font-bold px-2 py-1 rounded-full">${adImages.length} fotos</span>` : ''}
               <!-- Favorite Button -->
@@ -1299,15 +1345,15 @@
             <!-- Body -->
             <div class="p-3 flex-1 flex flex-col justify-between gap-2">
               <div>
-                <p class="text-base sm:text-lg font-extrabold text-olx-dark leading-tight">${formatBRL(ad.price)}</p>
-                <h3 class="text-xs sm:text-sm font-medium text-gray-800 mt-1 line-clamp-2 leading-snug group-hover:text-olx-purple transition-colors">
+                <p class="text-base sm:text-lg font-extrabold text-clima-dark leading-tight">${formatBRL(ad.price)}</p>
+                <h3 class="text-xs sm:text-sm font-medium text-gray-800 mt-1 line-clamp-2 leading-snug group-hover:text-clima-purple transition-colors">
                   ${ad.title}
                 </h3>
               </div>
 
-              <div class="pt-2 border-t border-gray-100 flex items-center justify-between text-[11px] text-olx-muted gap-1">
+              <div class="pt-2 border-t border-gray-100 flex items-center justify-between text-[11px] text-clima-muted gap-1">
                 <span class="truncate flex items-center gap-1">
-                  <i data-lucide="map-pin" class="w-3 h-3 text-olx-purple shrink-0"></i>
+                  <i data-lucide="map-pin" class="w-3 h-3 text-clima-purple shrink-0"></i>
                   <span class="truncate">${ad.location}</span>
                 </span>
                 <span class="shrink-0 text-[10px]">${ad.timeLabel}</span>
@@ -1345,6 +1391,8 @@
         myAdsBadge.classList.add('hidden');
         myAdsBadge.classList.remove('flex');
       }
+      const profileMyAdsCount = document.getElementById('profileMyAdsCount');
+      if (profileMyAdsCount) profileMyAdsCount.textContent = myAdsCount;
     }
 
     // Favorite Toggle
@@ -1431,7 +1479,7 @@
 
       const cleanPhone = String(ad.phone || '82999999999').replace(/\D/g, '');
       const fullPhone = cleanPhone.startsWith('55') ? cleanPhone : `55${cleanPhone}`;
-      const waMessage = encodeURIComponent(`Olá, ${ad.seller}! Vi seu anúncio "${ad.title}" (${formatBRL(ad.price)}) na OLX Clima Bom e tenho interesse. Ainda está disponível?`);
+      const waMessage = encodeURIComponent(`Olá, ${ad.seller}! Vi seu anúncio "${ad.title}" (${formatBRL(ad.price)}) no Clima Bom Compra e Venda e tenho interesse. Ainda está disponível?`);
       document.getElementById('detailWhatsAppBtn').href = `https://wa.me/${fullPhone}?text=${waMessage}`;
 
       syncDetailFavIcon(adId);
@@ -1455,7 +1503,7 @@
     function copyAdLink() {
       const ad = getAllAds().find(a => a.id === state.activeDetailId);
       if (!ad) return;
-      const text = `${ad.title} — ${formatBRL(ad.price)} (${ad.location}, Clima Bom - Maceió/AL) | Visto na OLX Clima Bom`;
+      const text = `${ad.title} — ${formatBRL(ad.price)} (${ad.location}, Clima Bom - Maceió/AL) | Visto no Clima Bom Compra e Venda`;
       const temp = document.createElement('textarea');
       temp.value = text;
       document.body.appendChild(temp);
@@ -1533,7 +1581,7 @@
         const image = document.createElement('img');
         image.src = preview.url;
         image.alt = 'Foto do anúncio';
-        image.className = 'ad-image-preview w-full bg-olx-bg';
+        image.className = 'ad-image-preview w-full bg-clima-bg';
         const removeButton = document.createElement('button');
         removeButton.type = 'button';
         removeButton.className = 'absolute right-1 top-1 rounded-full bg-black/70 p-1 text-white';
@@ -1805,11 +1853,11 @@
       const tabMy = document.getElementById('tabMyAds');
 
       if (tab === 'favorites') {
-        tabFav.className = 'pb-2.5 text-sm font-bold border-b-2 border-olx-purple text-olx-purple flex items-center gap-1.5';
-        tabMy.className = 'pb-2.5 text-sm font-semibold border-b-2 border-transparent text-olx-muted hover:text-olx-dark flex items-center gap-1.5';
+        tabFav.className = 'pb-2.5 text-sm font-bold border-b-2 border-clima-purple text-clima-purple flex items-center gap-1.5';
+        tabMy.className = 'pb-2.5 text-sm font-semibold border-b-2 border-transparent text-clima-muted hover:text-clima-dark flex items-center gap-1.5';
       } else {
-        tabMy.className = 'pb-2.5 text-sm font-bold border-b-2 border-olx-purple text-olx-purple flex items-center gap-1.5';
-        tabFav.className = 'pb-2.5 text-sm font-semibold border-b-2 border-transparent text-olx-muted hover:text-olx-dark flex items-center gap-1.5';
+        tabMy.className = 'pb-2.5 text-sm font-bold border-b-2 border-clima-purple text-clima-purple flex items-center gap-1.5';
+        tabFav.className = 'pb-2.5 text-sm font-semibold border-b-2 border-transparent text-clima-muted hover:text-clima-dark flex items-center gap-1.5';
       }
       renderSavedModalContent();
     }
@@ -1826,10 +1874,10 @@
           container.innerHTML = `
             <div class="text-center py-12">
               <div class="w-14 h-14 rounded-full bg-purple-50 flex items-center justify-center mx-auto mb-3">
-                <i data-lucide="heart" class="w-7 h-7 text-olx-purple"></i>
+                <i data-lucide="heart" class="w-7 h-7 text-clima-purple"></i>
               </div>
-              <p class="font-bold text-olx-dark">Nenhum favorito ainda</p>
-              <p class="text-xs text-olx-muted mt-1">Toque no coração em qualquer anúncio para salvar aqui.</p>
+              <p class="font-bold text-clima-dark">Nenhum favorito ainda</p>
+              <p class="text-xs text-clima-muted mt-1">Toque no coração em qualquer anúncio para salvar aqui.</p>
             </div>
           `;
           lucide.createIcons();
@@ -1837,12 +1885,12 @@
         }
 
         container.innerHTML = items.map(ad => `
-          <div class="bg-white rounded-xl border border-olx-border p-3 flex items-center gap-3 shadow-sm">
+          <div class="bg-white rounded-xl border border-clima-border p-3 flex items-center gap-3 shadow-sm">
             <img src="${getAdImages(ad)[0] || ad.image}" alt="" onclick="closeSavedModal(); openDetailModal('${ad.id}')" class="w-20 h-16 rounded-lg object-cover cursor-pointer shrink-0 bg-gray-100" />
             <div class="flex-1 min-w-0 cursor-pointer" onclick="closeSavedModal(); openDetailModal('${ad.id}')">
-              <p class="font-extrabold text-sm text-olx-dark">${formatBRL(ad.price)}</p>
+              <p class="font-extrabold text-sm text-clima-dark">${formatBRL(ad.price)}</p>
               <p class="text-xs font-medium text-gray-800 truncate">${ad.title}</p>
-              <p class="text-[11px] text-olx-muted mt-0.5">${ad.location} • ${ad.timeLabel}</p>
+              <p class="text-[11px] text-clima-muted mt-0.5">${ad.location} • ${ad.timeLabel}</p>
             </div>
             <button onclick="toggleFavorite('${ad.id}')" class="p-2 rounded-lg hover:bg-red-50 text-red-500 transition-colors" title="Remover dos favoritos">
               <i data-lucide="trash-2" class="w-4 h-4"></i>
@@ -1856,10 +1904,10 @@
           container.innerHTML = `
             <div class="text-center py-12">
               <div class="w-14 h-14 rounded-full bg-orange-50 flex items-center justify-center mx-auto mb-3">
-                <i data-lucide="database" class="w-7 h-7 text-olx-orange"></i>
+                <i data-lucide="database" class="w-7 h-7 text-clima-orange"></i>
               </div>
-              <p class="font-bold text-olx-dark">O banco precisa ser atualizado</p>
-              <p class="text-xs text-olx-muted mt-1">${cloudSchemaError || 'Execute o arquivo supabase_setup.sql no SQL Editor do Supabase para ativar a edição, exclusão e até 3 fotos por anúncio.'}</p>
+              <p class="font-bold text-clima-dark">O banco precisa ser atualizado</p>
+              <p class="text-xs text-clima-muted mt-1">${cloudSchemaError || 'Execute o arquivo supabase_setup.sql no SQL Editor do Supabase para ativar a edição, exclusão e até 3 fotos por anúncio.'}</p>
             </div>
           `;
           lucide.createIcons();
@@ -1871,11 +1919,11 @@
           container.innerHTML = `
             <div class="text-center py-12">
               <div class="w-14 h-14 rounded-full bg-orange-50 flex items-center justify-center mx-auto mb-3">
-                <i data-lucide="megaphone" class="w-7 h-7 text-olx-orange"></i>
+                <i data-lucide="megaphone" class="w-7 h-7 text-clima-orange"></i>
               </div>
-              <p class="font-bold text-olx-dark">${isCloudConfigured() && !currentUser ? 'Entre na sua conta para ver seus anúncios' : 'Você ainda não publicou anúncios nesta conta'}</p>
-              <p class="text-xs text-olx-muted mt-1">${isCloudConfigured() && !currentUser ? 'Entre ou crie uma conta para publicar e gerenciar anúncios online.' : hasUnownedAds ? 'Anúncios antigos sem dono associado não podem ser gerenciados pela conta. Novos anúncios ficarão vinculados a ela.' : 'Desapegue ou divulgue seu serviço grátis para o bairro.'}</p>
-              <button onclick="closeSavedModal(); openCreateModal();" class="mt-4 bg-olx-orange hover:bg-olx-orange-dark text-white text-xs font-bold px-5 py-2.5 rounded-full">
+              <p class="font-bold text-clima-dark">${isCloudConfigured() && !currentUser ? 'Entre na sua conta para ver seus anúncios' : isCloudConfigured() ? 'Nenhum anúncio vinculado a esta conta' : 'Você ainda não publicou anúncios'}</p>
+              <p class="text-xs text-clima-muted mt-1">${isCloudConfigured() && !currentUser ? 'Entre ou crie uma conta para publicar e gerenciar anúncios online.' : hasUnownedAds ? 'Anúncios antigos sem dono associado não podem ser gerenciados. Confira também se entrou na conta usada para publicar.' : isCloudConfigured() ? 'Confira se entrou na mesma conta usada para publicar. Só a conta autora pode editar ou excluir o anúncio.' : 'Desapegue ou divulgue seu serviço grátis para o bairro.'}</p>
+              <button onclick="closeSavedModal(); openCreateModal();" class="mt-4 bg-clima-orange hover:bg-clima-orange-dark text-white text-xs font-bold px-5 py-2.5 rounded-full">
                 ${isCloudConfigured() && !currentUser ? 'Entrar / criar conta' : 'Anunciar grátis'}
               </button>
             </div>
@@ -1885,18 +1933,18 @@
         }
 
         container.innerHTML = myAds.map(ad => `
-          <div class="bg-white rounded-xl border border-olx-border p-3 flex items-center gap-3 shadow-sm">
+          <div class="bg-white rounded-xl border border-clima-border p-3 flex items-center gap-3 shadow-sm">
             <img src="${getAdImages(ad)[0] || ad.image}" alt="" onclick="closeSavedModal(); openDetailModal('${ad.id}')" class="w-20 h-16 rounded-lg object-cover cursor-pointer shrink-0 bg-gray-100" />
             <div class="flex-1 min-w-0 cursor-pointer" onclick="closeSavedModal(); openDetailModal('${ad.id}')">
               <div class="flex items-center gap-1.5">
                 <span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full">Ativo</span>
-                <p class="font-extrabold text-sm text-olx-dark">${formatBRL(ad.price)}</p>
+                <p class="font-extrabold text-sm text-clima-dark">${formatBRL(ad.price)}</p>
               </div>
               <p class="text-xs font-medium text-gray-800 truncate mt-0.5">${ad.title}</p>
-              <p class="text-[11px] text-olx-muted mt-0.5">${ad.location} • ${ad.timeLabel}</p>
+              <p class="text-[11px] text-clima-muted mt-0.5">${ad.location} • ${ad.timeLabel}</p>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
-              <button onclick="openCreateModal('${ad.id}')" class="px-2.5 py-2 rounded-lg border border-olx-border text-olx-purple hover:bg-purple-50 text-xs font-semibold flex items-center gap-1 transition-colors" title="Editar anúncio">
+              <button onclick="openCreateModal('${ad.id}')" class="px-2.5 py-2 rounded-lg border border-clima-border text-clima-purple hover:bg-purple-50 text-xs font-semibold flex items-center gap-1 transition-colors" title="Editar anúncio">
                 <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
                 <span class="hidden sm:inline">Editar</span>
               </button>
@@ -1924,9 +1972,9 @@
     function showAuthStatus(message, type = 'info') {
       const status = document.getElementById('authStatus');
       status.textContent = message;
-      status.classList.remove('hidden', 'bg-purple-50', 'text-olx-purple', 'bg-red-50', 'text-red-700');
+      status.classList.remove('hidden', 'bg-purple-50', 'text-clima-purple', 'bg-red-50', 'text-red-700');
       status.classList.add(type === 'error' ? 'bg-red-50' : 'bg-purple-50');
-      status.classList.add(type === 'error' ? 'text-red-700' : 'text-olx-purple');
+      status.classList.add(type === 'error' ? 'text-red-700' : 'text-clima-purple');
     }
 
     function setAuthMode(mode) {
@@ -1949,6 +1997,7 @@
       document.getElementById('authForm').classList.toggle('hidden', signedIn);
       document.getElementById('authModeButton').classList.toggle('hidden', signedIn);
       document.getElementById('signOutButton').classList.toggle('hidden', !signedIn);
+      document.getElementById('accountManagePanel').classList.toggle('hidden', !signedIn);
       if (signedIn) {
         document.getElementById('authTitle').textContent = 'Sua conta';
         showAuthStatus(`Conectado como ${currentUser.email}.`, 'info');
