@@ -61,6 +61,22 @@
       animation: toastSlide 0.22s ease-out forwards;
     }
 
+    html,
+    body {
+      max-width: 100%;
+      overflow-x: clip;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+
+    html::-webkit-scrollbar,
+    body::-webkit-scrollbar,
+    *::-webkit-scrollbar {
+      display: none;
+      width: 0;
+      height: 0;
+    }
+
     :root {
       --page-bg: #f7f7f8;
       --surface: #ffffff;
@@ -141,6 +157,11 @@
       box-shadow: var(--shadow) !important;
     }
 
+    .ad-card-image-frame {
+      height: 128px;
+      flex: none;
+    }
+
     #themeToggle {
       width: 40px;
       height: 40px;
@@ -166,6 +187,10 @@
 
       body .ad-card {
         border-radius: 14px;
+      }
+
+      .ad-card-image-frame {
+        height: clamp(58px, 18vw, 72px);
       }
 
       body #adsGrid {
@@ -292,7 +317,7 @@
           <!-- Anunciar grátis CTA -->
           <button
             onclick="openCreateModal()"
-            class="flex items-center gap-1.5 bg-olx-orange hover:bg-olx-orange-dark text-white font-bold text-xs sm:text-sm px-3 sm:px-5 py-2.5 rounded-full shadow-sm hover:shadow transition-all active:scale-95"
+            class="hidden md:flex items-center gap-1.5 bg-olx-orange hover:bg-olx-orange-dark text-white font-bold text-xs sm:text-sm px-3 sm:px-5 py-2.5 rounded-full shadow-sm hover:shadow transition-all active:scale-95"
           >
             <i data-lucide="plus-circle" class="w-4 h-4 shrink-0"></i>
             <span class="whitespace-nowrap">Anunciar grátis</span>
@@ -314,13 +339,20 @@
             <i data-lucide="search" class="w-4 h-4"></i>
           </button>
         </div>
+        <button
+          onclick="openCreateModal()"
+          class="w-full flex items-center justify-center gap-2 bg-olx-orange hover:bg-olx-orange-dark text-white font-bold text-sm px-4 py-2.5 rounded-xl"
+        >
+          <i data-lucide="plus-circle" class="w-4 h-4"></i>
+          Anunciar grátis
+        </button>
         <div class="flex items-center gap-2">
-          <div class="flex-1 flex items-center bg-olx-bg border border-gray-200 rounded-lg px-2.5 py-1.5">
+          <div class="flex-1 min-w-0 flex items-center bg-olx-bg border border-gray-200 rounded-lg px-2.5 py-1.5">
             <i data-lucide="map-pin" class="w-3.5 h-3.5 text-olx-purple mr-1.5 shrink-0"></i>
             <select
               id="locationSelectMobile"
               onchange="syncLocation(this.value)"
-              class="w-full bg-transparent text-xs font-medium text-olx-dark outline-none"
+              class="w-full min-w-0 bg-transparent text-xs font-medium text-olx-dark outline-none"
             >
               <option value="Todos">Todo o Clima Bom</option>
               <option value="Clima Bom I">Clima Bom I</option>
@@ -1181,7 +1213,7 @@
             class="ad-card group bg-white rounded-2xl border border-olx-border overflow-hidden cursor-pointer flex flex-col"
           >
             <!-- Image -->
-            <div class="relative aspect-[4/3] bg-gray-100 overflow-hidden">
+            <div class="ad-card-image-frame relative bg-gray-100 overflow-hidden">
               <img
                 src="${ad.image || fallbackImg}"
                 alt="${ad.title.replace(/"/g, '&quot;')}"
