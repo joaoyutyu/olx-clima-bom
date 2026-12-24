@@ -10,12 +10,18 @@ create table if not exists public.ads (
   seller text not null,
   phone text not null,
   image_url text,
+  user_id uuid references auth.users(id),
   created_at timestamptz not null default now()
 );
 
+alter table public.ads
+  add column if not exists user_id uuid references auth.users(id);
+
 alter table public.ads enable row level security;
 grant usage on schema public to anon, authenticated;
-grant select, insert on public.ads to anon, authenticated;
+grant select on public.ads to anon, authenticated;
+grant insert, update, delete on public.ads to authenticated;
+revoke insert, update, delete on public.ads from anon;
 
 drop policy if exists "Anyone can view ads" on public.ads;
 create policy "Anyone can view ads"
@@ -24,16 +30,39 @@ create policy "Anyone can view ads"
   using (true);
 
 drop policy if exists "Anyone can publish ads" on public.ads;
-create policy "Anyone can publish ads"
+drop policy if exists "Authenticated users can publish ads" on public.ads;
+create policy "Authenticated users can publish ads"
   on public.ads for insert
-  to anon, authenticated
+  to authenticated
   with check (
+    user_id = (select auth.uid())
+    and
     char_length(btrim(title)) between 1 and 80
     and price >= 0
     and char_length(btrim(description)) > 0
     and char_length(btrim(seller)) > 0
     and char_length(btrim(phone)) > 0
   );
+
+drop policy if exists "Users can update their own ads" on public.ads;
+create policy "Users can update their own ads"
+  on public.ads for update
+  to authenticated
+  using (user_id = (select auth.uid()))
+  with check (
+    user_id = (select auth.uid())
+    and char_length(btrim(title)) between 1 and 80
+    and price >= 0
+    and char_length(btrim(description)) > 0
+    and char_length(btrim(seller)) > 0
+    and char_length(btrim(phone)) > 0
+  );
+
+drop policy if exists "Users can delete their own ads" on public.ads;
+create policy "Users can delete their own ads"
+  on public.ads for delete
+  to authenticated
+  using (user_id = (select auth.uid()));
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
@@ -55,7 +84,20 @@ create policy "Anyone can view ad photos"
   using (bucket_id = 'ad-photos');
 
 drop policy if exists "Anyone can upload ad photos" on storage.objects;
-create policy "Anyone can upload ad photos"
+drop policy if exists "Users can upload their own ad photos" on storage.objects;
+create policy "Users can upload their own ad photos"
   on storage.objects for insert
-  to anon, authenticated
-  with check (bucket_id = 'ad-photos');
+  to authenticated
+  with check (
+    bucket_id = 'ad-photos'
+    and (storage.foldername(name))[1] = (select auth.uid()::text)
+  );
+
+drop policy if exists "Users can delete their own ad photos" on storage.objects;
+create policy "Users can delete their own ad photos"
+  on storage.objects for delete
+  to authenticated
+  using (
+    bucket_id = 'ad-photos'
+    and (storage.foldername(name))[1] = (select auth.uid()::text)
+  );

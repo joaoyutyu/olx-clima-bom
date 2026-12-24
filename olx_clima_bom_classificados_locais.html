@@ -12,6 +12,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Supabase Auth -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     body {
       font-family: 'Inter', sans-serif;
@@ -254,10 +256,21 @@
             <i id="themeIcon" data-lucide="moon" class="w-4 h-4"></i>
           </button>
 
+          <button
+            id="accountButton"
+            type="button"
+            onclick="openAuthModal()"
+            class="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-olx-dark hover:bg-purple-50 hover:text-olx-purple transition-colors text-xs sm:text-sm font-medium"
+            title="Entrar ou criar conta"
+          >
+            <i data-lucide="user-round" class="w-5 h-5"></i>
+            <span id="accountButtonLabel" class="hidden lg:inline">Entrar</span>
+          </button>
+
           <!-- Favoritos -->
           <button
             onclick="openSavedModal('favorites')"
-            class="relative flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-olx-dark hover:bg-purple-50 hover:text-olx-purple transition-colors text-xs sm:text-sm font-medium"
+            class="hidden md:flex relative items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-olx-dark hover:bg-purple-50 hover:text-olx-purple transition-colors text-xs sm:text-sm font-medium"
             title="Meus Favoritos"
           >
             <i data-lucide="heart" class="w-5 h-5"></i>
@@ -268,7 +281,7 @@
           <!-- Meus Anúncios -->
           <button
             onclick="openSavedModal('myads')"
-            class="relative flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-olx-dark hover:bg-purple-50 hover:text-olx-purple transition-colors text-xs sm:text-sm font-medium"
+            class="hidden md:flex relative items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-olx-dark hover:bg-purple-50 hover:text-olx-purple transition-colors text-xs sm:text-sm font-medium"
             title="Meus Anúncios"
           >
             <i data-lucide="layout-list" class="w-5 h-5"></i>
@@ -319,6 +332,22 @@
               <option value="Conjunto Carminha">Conj. Carminha</option>
             </select>
           </div>
+          <button
+            onclick="openSavedModal('favorites')"
+            class="flex items-center justify-center w-9 h-9 bg-white border border-gray-300 rounded-lg text-olx-dark"
+            title="Meus Favoritos"
+            aria-label="Meus Favoritos"
+          >
+            <i data-lucide="heart" class="w-4 h-4"></i>
+          </button>
+          <button
+            onclick="openSavedModal('myads')"
+            class="flex items-center justify-center w-9 h-9 bg-white border border-gray-300 rounded-lg text-olx-dark"
+            title="Meus Anúncios"
+            aria-label="Meus Anúncios"
+          >
+            <i data-lucide="layout-list" class="w-4 h-4"></i>
+          </button>
           <button
             onclick="toggleMobileFilters()"
             class="flex items-center gap-1 bg-white border border-gray-300 rounded-lg px-3 py-1.5 text-xs font-semibold text-olx-dark"
@@ -695,7 +724,7 @@
               </button>
             </div>
           </div>
-          <p class="text-[11px] text-olx-muted mt-1">Se não enviar foto, usaremos uma capa ilustrativa automática da categoria. No modo online, a foto e o anúncio ficam públicos e não podem ser excluídos sem login.</p>
+          <p class="text-[11px] text-olx-muted mt-1">Se não enviar foto, usaremos uma capa ilustrativa automática da categoria. Anúncios e fotos online são públicos; entre na sua conta para editar ou excluir seus anúncios.</p>
         </div>
 
         <!-- Submit -->
@@ -705,10 +734,47 @@
           </button>
           <button type="submit" class="bg-olx-orange hover:bg-olx-orange-dark text-white font-bold text-sm px-6 py-2.5 rounded-full shadow transition-all active:scale-95 flex items-center gap-1.5">
             <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-            Publicar anúncio grátis
+            <span id="submitAdLabel">Publicar anúncio grátis</span>
           </button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ACCOUNT ==================== -->
+  <div id="authModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4" onclick="if(event.target===this) closeAuthModal()">
+    <div class="modal-animate bg-white w-full max-w-md rounded-2xl overflow-hidden shadow-2xl">
+      <div class="bg-olx-purple text-white px-5 py-4 flex items-center justify-between">
+        <div>
+          <h2 id="authTitle" class="text-lg font-extrabold">Entrar na sua conta</h2>
+          <p class="text-xs text-purple-100">Gerencie seus anúncios com segurança.</p>
+        </div>
+        <button type="button" onclick="closeAuthModal()" class="p-1.5 rounded-full hover:bg-white/15" aria-label="Fechar">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <p id="authStatus" role="status" class="hidden rounded-xl bg-purple-50 px-3 py-2 text-xs text-olx-purple"></p>
+        <form id="authForm" onsubmit="handleAuthSubmit(event)" class="space-y-3">
+          <div>
+            <label for="authEmail" class="block text-xs font-bold text-olx-dark mb-1">E-mail</label>
+            <input id="authEmail" type="email" autocomplete="email" required class="w-full px-3.5 py-2.5 bg-olx-bg border border-gray-300 rounded-xl text-sm outline-none focus:border-olx-purple" />
+          </div>
+          <div>
+            <label for="authPassword" class="block text-xs font-bold text-olx-dark mb-1">Senha (mínimo 8 caracteres)</label>
+            <input id="authPassword" type="password" autocomplete="current-password" minlength="8" required class="w-full px-3.5 py-2.5 bg-olx-bg border border-gray-300 rounded-xl text-sm outline-none focus:border-olx-purple" />
+          </div>
+          <button id="authSubmitButton" type="submit" class="w-full bg-olx-orange hover:bg-olx-orange-dark text-white font-bold text-sm px-5 py-2.5 rounded-xl">
+            Entrar
+          </button>
+        </form>
+        <button id="authModeButton" type="button" onclick="toggleAuthMode()" class="w-full text-sm font-semibold text-olx-purple hover:underline">
+          Ainda não tem conta? Criar conta
+        </button>
+        <button id="signOutButton" type="button" onclick="signOut()" class="hidden w-full border border-gray-300 rounded-xl py-2.5 text-sm font-semibold text-olx-dark hover:bg-gray-50">
+          Sair da conta
+        </button>
+      </div>
     </div>
   </div>
 
@@ -718,7 +784,7 @@
       <!-- Header with Tabs -->
       <div class="px-4 sm:px-6 pt-4 border-b border-olx-border shrink-0">
         <div class="flex items-center justify-between mb-3">
-          <h2 class="text-lg font-extrabold text-olx-dark">Minha Conta Local</h2>
+          <h2 class="text-lg font-extrabold text-olx-dark">Minha conta</h2>
           <button onclick="closeSavedModal()" class="p-1.5 rounded-full hover:bg-gray-100 text-gray-500">
             <i data-lucide="x" class="w-5 h-5"></i>
           </button>
@@ -752,6 +818,12 @@
     const SUPABASE_URL = 'https://xnokiwccbzvmrajtzzuz.supabase.co'; // Supabase project URL (Project Settings > API)
     const SUPABASE_ANON_KEY = 'sb_publishable_7UHAN9gNmRafI1S7cKbQ7A_qrFtEs6N'; // Public publishable key; never put the secret key here
     const SUPABASE_BUCKET = 'ad-photos';
+    const supabaseClient = isCloudConfigured() && window.supabase
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
+    let currentSession = null;
+    let currentUser = null;
+    let authMode = 'signin';
     let cloudAds = [];
 
     function isCloudConfigured() {
@@ -792,178 +864,6 @@
       return `https://placehold.co/600x450/${bg}/${fg}?text=${label}`;
     }
 
-    // Realistic Pre-loaded Listings for Clima Bom, Maceió - AL
-    const SEED_ADS = [
-      {
-        id: 'seed-1',
-        title: 'iPhone 13 128GB Meia-Noite - Impecável c/ caixa',
-        category: 'Eletrônicos e Celulares',
-        price: 2650,
-        location: 'Clima Bom I',
-        timeLabel: 'Hoje, 13:40',
-        timestamp: Date.now() - 1000 * 60 * 12,
-        featured: true,
-        seller: 'Matheus Oliveira',
-        phone: '82999123456',
-        description: 'iPhone 13 de 128GB, saúde da bateria em 91%, sem marcas de uso, Face ID funcionando perfeitamente. Acompanha caixa, cabo original e 2 capinhas. Entrego próximo ao Terminal do Clima Bom ou na Av. Principal.',
-        image: 'https://placehold.co/600x450/4C1D95/FFFFFF?text=iPhone+13+128GB'
-      },
-      {
-        id: 'seed-2',
-        title: 'Honda XRE 190 2022 - Único dono, IPVA pago',
-        category: 'Autos e Moto',
-        price: 16800,
-        location: 'Conjunto Rosane Collor',
-        timeLabel: 'Hoje, 12:15',
-        timestamp: Date.now() - 1000 * 60 * 80,
-        featured: true,
-        seller: 'Carlos Eduardo',
-        phone: '82988234567',
-        description: 'Moto muito bem conservada, revisões feitas na Honda, apenas 18.500 km rodados. Pneus novos, pronta para transferir. Aceito cartão com acréscimo da maquininha.',
-        image: 'https://placehold.co/600x450/991B1B/FFFFFF?text=Honda+XRE+190+2022'
-      },
-      {
-        id: 'seed-3',
-        title: 'Alugo Casa 2 Quartos com garagem e quintal',
-        category: 'Imóveis',
-        price: 750,
-        location: 'Osman Loureiro',
-        timeLabel: 'Hoje, 11:05',
-        timestamp: Date.now() - 1000 * 60 * 160,
-        featured: true,
-        seller: 'Dona Maria José',
-        phone: '82996345678',
-        description: 'Casa toda na cerâmica, forrada, 2 quartos, sala ampla, cozinha americana, banheiro social, área de serviço e vaga para 1 carro. Rua tranquila e calçada no Osman Loureiro, perto de mercadinho e ponto de ônibus.',
-        image: 'https://placehold.co/600x450/1E40AF/FFFFFF?text=Casa+2+Quartos+Aluguel'
-      },
-      {
-        id: 'seed-4',
-        title: 'Sofá Retrátil e Reclinável 3 Lugares Suede Cinza',
-        category: 'Móveis e Casa',
-        price: 980,
-        location: 'Clima Bom II',
-        timeLabel: 'Hoje, 10:20',
-        timestamp: Date.now() - 1000 * 60 * 210,
-        featured: false,
-        seller: 'Fernanda Santos',
-        phone: '82991456789',
-        description: 'Sofá super confortável, 2,10m de largura, tecido suede cinza grafite. Higienizado há menos de 1 mês. Retirada no Clima Bom II (indico frete barato do bairro).',
-        image: 'https://placehold.co/600x450/92400E/FFFFFF?text=Sofa+Retratil+3+Lugares'
-      },
-      {
-        id: 'seed-5',
-        title: 'Frete e Pequenas Mudanças no Clima Bom e Maceió',
-        category: 'Serviços Locais',
-        price: 80,
-        location: 'Feirinha do Clima Bom',
-        timeLabel: 'Hoje, 09:50',
-        timestamp: Date.now() - 1000 * 60 * 260,
-        featured: true,
-        seller: 'Roberto Fretes',
-        phone: '82987567890',
-        description: 'Faço fretes, carretos e pequenas mudanças com carroceria aberta. Pontualidade, cuidado com seus móveis e preço justo a partir de R$ 80 dentro do Clima Bom, Benedito Bentes, Tabuleiro e Salvador Lyra.',
-        image: 'https://placehold.co/600x450/047857/FFFFFF?text=Frete+e+Mudancas'
-      },
-      {
-        id: 'seed-6',
-        title: 'Geladeira Brastemp Frost Free Duplex 375L',
-        category: 'Eletrodomésticos',
-        price: 1350,
-        location: 'Conjunto Carminha',
-        timeLabel: 'Hoje, 08:30',
-        timestamp: Date.now() - 1000 * 60 * 320,
-        featured: false,
-        seller: 'Luciana Almeida',
-        phone: '82993678901',
-        description: 'Geladeira gelando muito bem, nunca foi para conserto. Todas as prateleiras e gavetas intactas. Motivo da venda: comprei uma maior.',
-        image: 'https://placehold.co/600x450/0E7490/FFFFFF?text=Geladeira+Brastemp+375L'
-      },
-      {
-        id: 'seed-7',
-        title: 'Manutenção de PC, Notebook e Formatação c/ Backup',
-        category: 'Serviços Locais',
-        price: 70,
-        location: 'Clima Bom I',
-        timeLabel: 'Ontem, 19:45',
-        timestamp: Date.now() - 1000 * 60 * 900,
-        featured: false,
-        seller: 'Rafael Tech',
-        phone: '82999789012',
-        description: 'Formatação Windows 10/11, instalação de SSD, troca de pasta térmica, limpeza preventiva e remoção de vírus. Busco e entrego em domicílio no Clima Bom.',
-        image: 'https://placehold.co/600x450/065F46/FFFFFF?text=Manutencao+de+PC'
-      },
-      {
-        id: 'seed-8',
-        title: 'Kitnet mobiliada próximo ao Terminal do Clima Bom',
-        category: 'Imóveis',
-        price: 550,
-        location: 'Próximo ao Terminal',
-        timeLabel: 'Ontem, 17:10',
-        timestamp: Date.now() - 1000 * 60 * 1100,
-        featured: false,
-        seller: 'José Antônio',
-        phone: '82988890123',
-        description: 'Ideal para solteiro(a) ou casal. Água já inclusa no valor do aluguel. Perto de farmácia, lotérica, padaria e ônibus para o Centro e Ponta Verde.',
-        image: 'https://placehold.co/600x450/1D4ED8/FFFFFF?text=Kitnet+Mobiliada'
-      },
-      {
-        id: 'seed-9',
-        title: 'Tênis Nike Air Max Original Tam 41 (Pouco uso)',
-        category: 'Moda e Calçados',
-        price: 220,
-        location: 'Clima Bom II',
-        timeLabel: 'Ontem, 15:22',
-        timestamp: Date.now() - 1000 * 60 * 1250,
-        featured: false,
-        seller: 'Gabriel Lima',
-        phone: '82994901234',
-        description: 'Usado apenas 3 vezes, ficou apertado. Solado perfeito e muito confortável. Entrego no Clima Bom ou próximo à Feirinha.',
-        image: 'https://placehold.co/600x450/9D174D/FFFFFF?text=Tenis+Esportivo+41'
-      },
-      {
-        id: 'seed-10',
-        title: 'PlayStation 4 Slim 1TB + 2 Controles + 3 Jogos',
-        category: 'Eletrônicos e Celulares',
-        price: 1550,
-        location: 'Conjunto Rosane Collor',
-        timeLabel: 'Ontem, 14:00',
-        timestamp: Date.now() - 1000 * 60 * 1380,
-        featured: false,
-        seller: 'Thiago Costa',
-        phone: '82996012345',
-        description: 'PS4 Slim funcionando 100%, silencioso. Vai com 2 controles originais, cabo HDMI, cabo de força e os jogos FIFA, God of War e GTA V.',
-        image: 'https://placehold.co/600x450/5B21B6/FFFFFF?text=PS4+Slim+1TB'
-      },
-      {
-        id: 'seed-11',
-        title: 'Bicicleta Aro 29 Alumínio Freio a Disco',
-        category: 'Variedades',
-        price: 680,
-        location: 'Osman Loureiro',
-        timeLabel: '2 dias atrás',
-        timestamp: Date.now() - 1000 * 60 * 2400,
-        featured: false,
-        seller: 'Lucas Ferreira',
-        phone: '82987112233',
-        description: 'Bicicleta em ótimo estado, 21 marchas, suspensão dianteira e freio a disco nas duas rodas. Revisada recentemente.',
-        image: 'https://placehold.co/600x450/374151/FFFFFF?text=Bike+Aro+29'
-      },
-      {
-        id: 'seed-12',
-        title: 'Serviço de Marcenaria e Móveis Planejados',
-        category: 'Serviços Locais',
-        price: 0,
-        location: 'Clima Bom I',
-        timeLabel: '2 dias atrás',
-        timestamp: Date.now() - 1000 * 60 * 2700,
-        featured: false,
-        seller: 'Marcenaria Alagoas',
-        phone: '82999223344',
-        description: 'Orçamento sem compromisso! Fazemos armários de cozinha, guarda-roupas, painéis de TV e pequenos reparos em MDF em todo o Clima Bom.',
-        image: 'https://placehold.co/600x450/059669/FFFFFF?text=Moveis+Planejados'
-      }
-    ];
-
     // App State
     let state = {
       selectedCategory: 'Todos',
@@ -973,6 +873,7 @@
       maxPrice: null,
       sortBy: 'recent',
       activeDetailId: null,
+      editingAdId: null,
       uploadedImageBase64: null,
       uploadedImageFile: null,
       savedTab: 'favorites'
@@ -1004,15 +905,21 @@
     }
 
     function getAllAds() {
-      const myAds = getMyAds();
+      const myAds = getMyAds().filter(ad => !ad.cloud);
       const myAdIds = new Set(myAds.map(ad => ad.id));
-      return [...myAds, ...cloudAds.filter(ad => !myAdIds.has(ad.id)), ...SEED_ADS];
+      return [...myAds, ...cloudAds.filter(ad => !myAdIds.has(ad.id))];
+    }
+
+    function getAccountAds() {
+      if (!isCloudConfigured()) return getMyAds().filter(ad => !ad.cloud);
+      if (!currentUser) return [];
+      return cloudAds.filter(ad => ad.userId === currentUser.id);
     }
 
     function supabaseHeaders(extraHeaders = {}) {
       return {
         apikey: SUPABASE_ANON_KEY,
-        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        Authorization: `Bearer ${currentSession ? currentSession.access_token : SUPABASE_ANON_KEY}`,
         ...extraHeaders
       };
     }
@@ -1032,32 +939,38 @@
     async function loadCloudAds() {
       if (!isCloudConfigured()) return;
       const rows = await supabaseRequest('/rest/v1/ads?select=*&order=created_at.desc');
-      cloudAds = rows.map(row => {
-        const timestamp = new Date(row.created_at).getTime();
-        return {
-          id: `cloud-${row.id}`,
-          cloud: true,
-          title: row.title,
-          category: row.category,
-          price: Number(row.price),
-          description: row.description,
-          location: row.location,
-          seller: row.seller,
-          phone: row.phone,
-          timestamp,
-          timeLabel: new Date(timestamp).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }),
-          featured: false,
-          image: row.image_url || getCategoryPlaceholder(row.category, row.title.slice(0, 18))
-        };
-      });
+      cloudAds = rows.map(mapCloudAd);
+      updateBadges();
       applyFilters();
+    }
+
+    function mapCloudAd(row) {
+      const timestamp = new Date(row.created_at).getTime();
+      return {
+        id: `cloud-${row.id}`,
+        cloud: true,
+        userId: row.user_id,
+        title: row.title,
+        category: row.category,
+        price: Number(row.price),
+        description: row.description,
+        location: row.location,
+        seller: row.seller,
+        phone: row.phone,
+        timestamp,
+        timeLabel: new Date(timestamp).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }),
+        featured: false,
+        imageUrl: row.image_url,
+        image: row.image_url || getCategoryPlaceholder(row.category, row.title.slice(0, 18))
+      };
     }
 
     async function uploadCloudImage(dataUrl, file) {
       if (!dataUrl || !file) return null;
       const mimeExtension = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
       const extension = mimeExtension[file.type] || 'jpg';
-      const objectPath = `${Date.now()}-${Math.random().toString(36).slice(2)}.${extension}`;
+      if (!currentUser) throw new Error('Entre na sua conta para enviar uma foto.');
+      const objectPath = `${currentUser.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${extension}`;
       const base64 = dataUrl.split(',')[1];
       const binary = atob(base64);
       const bytes = new Uint8Array(binary.length);
@@ -1068,6 +981,16 @@
         body: new Blob([bytes], { type: file.type || 'image/jpeg' })
       });
       return `${supabaseBaseUrl()}/storage/v1/object/public/${SUPABASE_BUCKET}/${objectPath}`;
+    }
+
+    async function deleteCloudImageIfOwned(imageUrl) {
+      if (!currentUser || !imageUrl) return;
+      const prefix = `${supabaseBaseUrl()}/storage/v1/object/public/${SUPABASE_BUCKET}/`;
+      if (!imageUrl.startsWith(prefix)) return;
+      const objectPath = decodeURIComponent(imageUrl.slice(prefix.length));
+      if (!objectPath.startsWith(`${currentUser.id}/`)) return;
+      const encodedPath = objectPath.split('/').map(encodeURIComponent).join('/');
+      await supabaseRequest(`/storage/v1/object/${SUPABASE_BUCKET}/${encodedPath}`, { method: 'DELETE' });
     }
 
     function formatBRL(value) {
@@ -1308,7 +1231,7 @@
     // Update Header Badges
     function updateBadges() {
       const favCount = getFavorites().length;
-      const myAdsCount = getMyAds().length;
+      const myAdsCount = getAccountAds().length;
 
       const favBadge = document.getElementById('favCountBadge');
       const myAdsBadge = document.getElementById('myAdsCountBadge');
@@ -1433,7 +1356,32 @@
     }
 
     // Create Ad Modal
-    function openCreateModal() {
+    function openCreateModal(adId = null) {
+      if (isCloudConfigured() && !currentUser) {
+        openAuthModal();
+        showAuthStatus('Entre ou crie uma conta antes de publicar ou editar anúncios.', 'info');
+        return;
+      }
+      const ad = adId ? getAccountAds().find(item => item.id === adId) : null;
+      if (adId && !ad) {
+        showToast('Esse anúncio não pertence à sua conta.', 'error');
+        return;
+      }
+      state.editingAdId = adId;
+      document.getElementById('createAdForm').reset();
+      clearUploadedImage();
+      document.getElementById('adTitle').value = ad ? ad.title : '';
+      document.getElementById('adCategory').value = ad ? ad.category : 'Eletrônicos e Celulares';
+      document.getElementById('adPrice').value = ad ? ad.price : '';
+      document.getElementById('adDescription').value = ad ? ad.description : '';
+      document.getElementById('adLocation').value = ad ? ad.location : 'Clima Bom I';
+      document.getElementById('adSeller').value = ad ? ad.seller : '';
+      document.getElementById('adPhone').value = ad ? ad.phone : '';
+      document.getElementById('submitAdLabel').textContent = ad ? 'Salvar alterações' : 'Publicar anúncio grátis';
+      if (ad && ad.image && !ad.image.includes('placehold.co')) {
+        document.getElementById('imagePreview').src = ad.image;
+        document.getElementById('imagePreviewWrap').classList.remove('hidden');
+      }
       const modal = document.getElementById('createModal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
@@ -1446,6 +1394,7 @@
       modal.classList.add('hidden');
       modal.classList.remove('flex');
       document.body.style.overflow = '';
+      state.editingAdId = null;
     }
 
     function previewUploadedImage(event) {
@@ -1484,8 +1433,18 @@
       event.preventDefault();
       const submitButton = document.querySelector('#createAdForm button[type="submit"]');
       submitButton.disabled = true;
+      let imageCleanupFailed = false;
 
       try {
+        if (isCloudConfigured() && !currentUser) {
+          throw new Error('Entre na sua conta para publicar ou editar anúncios.');
+        }
+        const editingAd = state.editingAdId
+          ? getAccountAds().find(ad => ad.id === state.editingAdId)
+          : null;
+        if (state.editingAdId && !editingAd) {
+          throw new Error('Esse anúncio não pertence à sua conta.');
+        }
         const title = document.getElementById('adTitle').value.trim();
         const category = document.getElementById('adCategory').value;
         const price = parseFloat(document.getElementById('adPrice').value) || 0;
@@ -1498,10 +1457,12 @@
         const hh = String(now.getHours()).padStart(2, '0');
         const mm = String(now.getMinutes()).padStart(2, '0');
 
-        const imageUrl = isCloudConfigured()
-            ? await uploadCloudImage(state.uploadedImageBase64, state.uploadedImageFile)
-            : state.uploadedImageBase64;
-        const newAd = {
+        const imageUrl = state.uploadedImageFile
+          ? (isCloudConfigured()
+              ? await uploadCloudImage(state.uploadedImageBase64, state.uploadedImageFile)
+              : state.uploadedImageBase64)
+          : (editingAd ? (editingAd.imageUrl || editingAd.image) : null);
+        const adData = {
             title,
             category,
             price,
@@ -1509,76 +1470,110 @@
             location,
             seller,
             phone,
-            timeLabel: `Hoje, ${hh}:${mm}`,
-            timestamp: Date.now(),
-            featured: false,
-            image: imageUrl || getCategoryPlaceholder(category, title.slice(0, 18))
+            image_url: imageUrl && !imageUrl.includes('placehold.co') ? imageUrl : null
         };
 
         if (isCloudConfigured()) {
-            const rows = await supabaseRequest('/rest/v1/ads', {
-              method: 'POST',
+            const isEditing = Boolean(editingAd);
+            const path = isEditing
+              ? `/rest/v1/ads?id=eq.${encodeURIComponent(state.editingAdId.slice(6))}`
+              : '/rest/v1/ads';
+            const rows = await supabaseRequest(path, {
+              method: isEditing ? 'PATCH' : 'POST',
               headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' },
-              body: JSON.stringify({
-                title,
-                category,
-                price,
-                description,
-                location,
-                seller,
-                phone,
-                image_url: imageUrl
-              })
+              body: JSON.stringify(isEditing ? adData : { ...adData, user_id: currentUser.id })
             });
-            const row = rows[0];
-            newAd.id = `cloud-${row.id}`;
-            newAd.cloud = true;
-            newAd.timestamp = new Date(row.created_at).getTime();
-            newAd.timeLabel = new Date(newAd.timestamp).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-            cloudAds.unshift(newAd);
+            if (!rows || rows.length !== 1) {
+              throw new Error('O anúncio não foi alterado. Confirme que ele pertence à sua conta.');
+            }
+            const updatedAd = mapCloudAd(rows[0]);
+            cloudAds = cloudAds.filter(ad => ad.id !== updatedAd.id);
+            cloudAds.unshift(updatedAd);
+            if (editingAd && editingAd.imageUrl && editingAd.imageUrl !== updatedAd.imageUrl) {
+              try {
+                await deleteCloudImageIfOwned(editingAd.imageUrl);
+              } catch (error) {
+                console.error('Falha ao remover a foto antiga:', error);
+                imageCleanupFailed = true;
+              }
+            }
         } else {
-            newAd.id = 'my-' + Date.now();
+          const localAd = {
+            ...adData,
+            image: imageUrl || getCategoryPlaceholder(category, title.slice(0, 18)),
+            timeLabel: `Hoje, ${hh}:${mm}`,
+            timestamp: Date.now(),
+            featured: false
+          };
+          const myAds = getMyAds();
+          if (editingAd) {
+            const index = myAds.findIndex(ad => ad.id === editingAd.id);
+            myAds[index] = { ...editingAd, ...localAd };
+          } else {
+            localAd.id = 'my-' + Date.now();
+            myAds.unshift(localAd);
+          }
+          saveMyAds(myAds);
         }
 
-        const myAds = getMyAds();
-        myAds.unshift(newAd);
-        saveMyAds(myAds);
-
-        // Reset form
         document.getElementById('createAdForm').reset();
         clearUploadedImage();
         closeCreateModal();
         updateBadges();
-
-        // Show newly published ad at top
         resetFilters();
-        showToast(isCloudConfigured() ? 'Anúncio publicado online para todos!' : 'Anúncio salvo neste navegador. Configure o banco para publicar online.');
+        const successMessage = editingAd
+          ? 'Anúncio atualizado com sucesso!'
+          : (isCloudConfigured() ? 'Anúncio publicado online para todos!' : 'Anúncio salvo neste navegador. Configure o banco para publicar online.');
+        showToast(imageCleanupFailed ? `${successMessage} A foto antiga não foi removida.` : successMessage, imageCleanupFailed ? 'error' : 'success');
       } catch (error) {
-        console.error('Falha ao publicar anúncio:', error);
-        showToast(isCloudConfigured() ? 'Não foi possível salvar online. Confira a configuração do Supabase.' : 'Não foi possível salvar o anúncio neste navegador.', 'error');
+        console.error('Falha ao salvar anúncio:', error);
+        showToast(error.message || 'Não foi possível salvar o anúncio.', 'error');
       } finally {
         submitButton.disabled = false;
       }
     }
 
-    function deleteMyAd(adId) {
-      let myAds = getMyAds();
-      const adToDelete = myAds.find(ad => ad.id === adId);
-      if (adToDelete && adToDelete.cloud) {
-        showToast('Anúncios online não podem ser excluídos sem login.', 'error');
+    async function deleteMyAd(adId) {
+      const ad = getAccountAds().find(item => item.id === adId);
+      if (!ad) {
+        showToast('Esse anúncio não pertence à sua conta.', 'error');
         return;
       }
-      myAds = myAds.filter(ad => ad.id !== adId);
-      saveMyAds(myAds);
+      if (!window.confirm(`Excluir o anúncio "${ad.title}"? Essa ação não pode ser desfeita.`)) return;
+      let imageCleanupFailed = false;
 
-      // Also clean from favorites if present
-      let favs = getFavorites().filter(id => id !== adId);
-      saveFavorites(favs);
+      try {
+        if (ad.cloud) {
+          const rows = await supabaseRequest(`/rest/v1/ads?id=eq.${encodeURIComponent(adId.slice(6))}`, {
+            method: 'DELETE',
+            headers: { Prefer: 'return=representation' }
+          });
+          if (!rows || rows.length !== 1) {
+            throw new Error('O anúncio não foi excluído. Confirme que ele pertence à sua conta.');
+          }
+          cloudAds = cloudAds.filter(item => item.id !== adId);
+          try {
+            await deleteCloudImageIfOwned(ad.imageUrl);
+          } catch (error) {
+            console.error('Anúncio excluído, mas a foto não pôde ser removida:', error);
+            imageCleanupFailed = true;
+          }
+        } else {
+          saveMyAds(getMyAds().filter(item => item.id !== adId));
+        }
 
-      updateBadges();
-      applyFilters();
-      renderSavedModalContent();
-      showToast('Anúncio excluído', 'info');
+        saveFavorites(getFavorites().filter(id => id !== adId));
+        updateBadges();
+        applyFilters();
+        renderSavedModalContent();
+        showToast(
+          imageCleanupFailed ? 'Anúncio excluído; não foi possível remover a foto antiga.' : 'Anúncio excluído.',
+          imageCleanupFailed ? 'error' : 'info'
+        );
+      } catch (error) {
+        console.error('Falha ao excluir anúncio:', error);
+        showToast(error.message || 'Não foi possível excluir o anúncio.', 'error');
+      }
     }
 
     // Saved Modal (Favoritos & Meus Anúncios)
@@ -1649,7 +1644,7 @@
           </div>
         `).join('');
       } else {
-        const myAds = getMyAds();
+        const myAds = getAccountAds();
 
         if (myAds.length === 0) {
           container.innerHTML = `
@@ -1657,10 +1652,10 @@
               <div class="w-14 h-14 rounded-full bg-orange-50 flex items-center justify-center mx-auto mb-3">
                 <i data-lucide="megaphone" class="w-7 h-7 text-olx-orange"></i>
               </div>
-              <p class="font-bold text-olx-dark">Você ainda não publicou anúncios</p>
-              <p class="text-xs text-olx-muted mt-1">Desapegue ou divulgue seu serviço grátis para o bairro.</p>
+              <p class="font-bold text-olx-dark">${isCloudConfigured() && !currentUser ? 'Entre na sua conta para ver seus anúncios' : 'Você ainda não publicou anúncios'}</p>
+              <p class="text-xs text-olx-muted mt-1">${isCloudConfigured() && !currentUser ? 'Entre ou crie uma conta para publicar e gerenciar anúncios online.' : 'Desapegue ou divulgue seu serviço grátis para o bairro.'}</p>
               <button onclick="closeSavedModal(); openCreateModal();" class="mt-4 bg-olx-orange hover:bg-olx-orange-dark text-white text-xs font-bold px-5 py-2.5 rounded-full">
-                Anunciar grátis
+                ${isCloudConfigured() && !currentUser ? 'Entrar / criar conta' : 'Anunciar grátis'}
               </button>
             </div>
           `;
@@ -1679,12 +1674,16 @@
               <p class="text-xs font-medium text-gray-800 truncate mt-0.5">${ad.title}</p>
               <p class="text-[11px] text-olx-muted mt-0.5">${ad.location} • ${ad.timeLabel}</p>
             </div>
-            ${ad.cloud
-              ? '<span class="text-[10px] text-olx-muted text-right max-w-20">Online<br>sem exclusão</span>'
-              : `<button onclick="deleteMyAd('${ad.id}')" class="px-2.5 py-2 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-xs font-semibold flex items-center gap-1 transition-colors" title="Excluir anúncio">
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="openCreateModal('${ad.id}')" class="px-2.5 py-2 rounded-lg border border-olx-border text-olx-purple hover:bg-purple-50 text-xs font-semibold flex items-center gap-1 transition-colors" title="Editar anúncio">
+                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                <span class="hidden sm:inline">Editar</span>
+              </button>
+              <button onclick="deleteMyAd('${ad.id}')" class="px-2.5 py-2 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-xs font-semibold flex items-center gap-1 transition-colors" title="Excluir anúncio">
                   <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                   <span class="hidden sm:inline">Excluir</span>
-                </button>`}
+              </button>
+            </div>
           </div>
         `).join('');
       }
@@ -1697,8 +1696,129 @@
         closeDetailModal();
         closeCreateModal();
         closeSavedModal();
+        closeAuthModal();
       }
     });
+
+    function showAuthStatus(message, type = 'info') {
+      const status = document.getElementById('authStatus');
+      status.textContent = message;
+      status.classList.remove('hidden', 'bg-purple-50', 'text-olx-purple', 'bg-red-50', 'text-red-700');
+      status.classList.add(type === 'error' ? 'bg-red-50' : 'bg-purple-50');
+      status.classList.add(type === 'error' ? 'text-red-700' : 'text-olx-purple');
+    }
+
+    function setAuthMode(mode) {
+      authMode = mode;
+      const isSignup = mode === 'signup';
+      document.getElementById('authTitle').textContent = isSignup ? 'Criar sua conta' : 'Entrar na sua conta';
+      document.getElementById('authSubmitButton').textContent = isSignup ? 'Criar conta' : 'Entrar';
+      document.getElementById('authModeButton').textContent = isSignup
+        ? 'Já tem conta? Entrar'
+        : 'Ainda não tem conta? Criar conta';
+      document.getElementById('authPassword').autocomplete = isSignup ? 'new-password' : 'current-password';
+    }
+
+    function updateAuthUI() {
+      const buttonLabel = document.getElementById('accountButtonLabel');
+      const accountButton = document.getElementById('accountButton');
+      const signedIn = Boolean(currentUser);
+      buttonLabel.textContent = signedIn ? currentUser.email.split('@')[0] : 'Entrar';
+      accountButton.title = signedIn ? `Conta: ${currentUser.email}` : 'Entrar ou criar conta';
+      document.getElementById('authForm').classList.toggle('hidden', signedIn);
+      document.getElementById('authModeButton').classList.toggle('hidden', signedIn);
+      document.getElementById('signOutButton').classList.toggle('hidden', !signedIn);
+      if (signedIn) {
+        document.getElementById('authTitle').textContent = 'Sua conta';
+        showAuthStatus(`Conectado como ${currentUser.email}.`, 'info');
+      } else {
+        setAuthMode('signin');
+      }
+      updateBadges();
+    }
+
+    function openAuthModal() {
+      if (!supabaseClient) {
+        showToast('O serviço de conta não carregou. Atualize a página e tente novamente.', 'error');
+        return;
+      }
+      const modal = document.getElementById('authModal');
+      document.getElementById('authStatus').classList.add('hidden');
+      updateAuthUI();
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+      lucide.createIcons();
+    }
+
+    function closeAuthModal() {
+      const modal = document.getElementById('authModal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      document.body.style.overflow = '';
+    }
+
+    function toggleAuthMode() {
+      setAuthMode(authMode === 'signin' ? 'signup' : 'signin');
+      document.getElementById('authStatus').classList.add('hidden');
+    }
+
+    async function handleAuthSubmit(event) {
+      event.preventDefault();
+      const submitButton = document.getElementById('authSubmitButton');
+      submitButton.disabled = true;
+      document.getElementById('authStatus').classList.add('hidden');
+      const email = document.getElementById('authEmail').value.trim();
+      const password = document.getElementById('authPassword').value;
+
+      try {
+        const result = authMode === 'signup'
+          ? await supabaseClient.auth.signUp({
+              email,
+              password,
+              options: { emailRedirectTo: window.location.origin }
+            })
+          : await supabaseClient.auth.signInWithPassword({ email, password });
+        if (result.error) throw result.error;
+
+        currentSession = result.data.session;
+        currentUser = currentSession ? result.data.user : null;
+        updateAuthUI();
+        if (currentSession) {
+          await loadCloudAds();
+          closeAuthModal();
+          showToast(authMode === 'signup' ? 'Conta criada com sucesso!' : 'Você entrou na sua conta!');
+        } else {
+          showAuthStatus('Cadastro iniciado. Confira seu e-mail para confirmar a conta e depois entre.', 'info');
+        }
+        applyFilters();
+        if (!document.getElementById('savedModal').classList.contains('hidden')) {
+          renderSavedModalContent();
+        }
+      } catch (error) {
+        console.error('Falha na autenticação:', error);
+        showAuthStatus(error.message || 'Não foi possível concluir o acesso.', 'error');
+      } finally {
+        submitButton.disabled = false;
+      }
+    }
+
+    async function signOut() {
+      try {
+        const { error } = await supabaseClient.auth.signOut();
+        if (error) throw error;
+        currentSession = null;
+        currentUser = null;
+        updateAuthUI();
+        applyFilters();
+        closeAuthModal();
+        showToast('Você saiu da sua conta.', 'info');
+      } catch (error) {
+        console.error('Falha ao sair da conta:', error);
+        showAuthStatus(error.message || 'Não foi possível sair da conta.', 'error');
+      }
+    }
 
     function applyTheme(theme) {
       document.documentElement.dataset.theme = theme;
@@ -1716,22 +1836,44 @@
     }
 
     // Initialize App
-    window.addEventListener('DOMContentLoaded', () => {
+    window.addEventListener('DOMContentLoaded', async () => {
       const savedTheme = localStorage.getItem(STORAGE_THEME);
       const preferredTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
       applyTheme(savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : preferredTheme);
       renderCategories();
+      updateAuthUI();
       updateBadges();
       applyFilters();
       lucide.createIcons();
       document.getElementById('databaseStatus').textContent = isCloudConfigured()
-        ? 'Supabase configurado: anúncios e fotos publicados serão compartilhados online.'
+        ? 'Supabase configurado: entre na sua conta para publicar e gerenciar anúncios online.'
         : 'Banco online ainda não configurado. No momento, anúncios ficam salvos apenas neste navegador.';
       if (isCloudConfigured()) {
-        loadCloudAds().catch(error => {
+        if (!supabaseClient) {
+          document.getElementById('databaseStatus').textContent = 'Não foi possível carregar o serviço de contas. Atualize a página e tente novamente.';
+          showToast('O serviço de contas não carregou.', 'error');
+          return;
+        }
+        try {
+          const { data, error } = await supabaseClient.auth.getSession();
+          if (error) throw error;
+          currentSession = data.session;
+          currentUser = currentSession ? currentSession.user : null;
+          supabaseClient.auth.onAuthStateChange((_event, session) => {
+            currentSession = session;
+            currentUser = session ? session.user : null;
+            updateAuthUI();
+            applyFilters();
+            if (!document.getElementById('savedModal').classList.contains('hidden')) {
+              renderSavedModalContent();
+            }
+          });
+          updateAuthUI();
+          await loadCloudAds();
+        } catch (error) {
           console.error('Falha ao carregar anúncios online:', error);
-          showToast('Não foi possível carregar os anúncios online.', 'error');
-        });
+          showToast(error.message || 'Não foi possível carregar os anúncios online.', 'error');
+        }
       }
     });
   </script>
