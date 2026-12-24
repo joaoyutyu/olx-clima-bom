@@ -1132,7 +1132,7 @@
     }
 
     async function verifyCloudSchema() {
-      const response = await fetch(`${supabaseBaseUrl()}/rest/v1/ads?select=id,user_id,image_urls&limit=0`, {
+      const response = await fetch(`${supabaseBaseUrl()}/rest/v1/ads?select=id,user_id,image_urls,moderation_status&limit=0`, {
         headers: supabaseHeaders()
       });
       if (!response.ok) {
@@ -1179,24 +1179,6 @@
         images,
         image: imageUrl || getCategoryPlaceholder(row.category, row.title.slice(0, 18))
       };
-    }
-
-    async function uploadCloudImage(dataUrl, file) {
-      if (!dataUrl || !file) return null;
-      const mimeExtension = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
-      const extension = mimeExtension[file.type] || 'jpg';
-      if (!currentUser) throw new Error('Entre na sua conta para enviar uma foto.');
-      const objectPath = `${currentUser.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${extension}`;
-      const base64 = dataUrl.split(',')[1];
-      const binary = atob(base64);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-      await supabaseRequest(`/storage/v1/object/${SUPABASE_BUCKET}/${objectPath}`, {
-        method: 'POST',
-        headers: { 'Content-Type': file.type || 'image/jpeg' },
-        body: new Blob([bytes], { type: file.type || 'image/jpeg' })
-      });
-      return `${supabaseBaseUrl()}/storage/v1/object/public/${SUPABASE_BUCKET}/${objectPath}`;
     }
 
     async function deleteCloudImagesIfOwned(imageUrls) {
@@ -1759,7 +1741,10 @@
     async function handleCreateAd(event) {
       event.preventDefault();
       const submitButton = document.querySelector('#createAdForm button[type="submit"]');
+      const submitLabel = document.getElementById('submitAdLabel');
+      const previousSubmitLabel = submitLabel.textContent;
       submitButton.disabled = true;
+      submitLabel.textContent = isCloudConfigured() ? 'Verificando...' : 'Salvando...';
       let imageCleanupFailed = false;
 
       try {
@@ -1783,61 +1768,85 @@
         const seller = document.getElementById('adSeller').value.trim();
         const phone = document.getElementById('adPhone').value.trim();
 
-        const now = new Date();
-        const hh = String(now.getHours()).padStart(2, '0');
-        const mm = String(now.getMinutes()).padStart(2, '0');
-
         const keptImages = editingAd
           ? getAdImages(editingAd).filter(url => !state.removedImageUrls.includes(url))
           : [];
         const removedImages = editingAd
           ? getAdImages(editingAd).filter(url => state.removedImageUrls.includes(url))
           : [];
-        const uploadedImageUrls = isCloudConfigured()
-          ? await Promise.all(state.uploadedImages.map(image => uploadCloudImage(image.dataUrl, image.file)))
-          : state.uploadedImages.map(image => image.dataUrl);
-        const imageUrls = [...keptImages, ...uploadedImageUrls];
-        if (imageUrls.length > MAX_AD_IMAGES) {
+        if (keptImages.length + state.uploadedImages.length > MAX_AD_IMAGES) {
           throw new Error(`Cada anúncio pode ter até ${MAX_AD_IMAGES} fotos.`);
         }
-        const imageUrl = imageUrls[0] || null;
         const adData = {
-            title,
-            category,
-            price,
-            description,
-            location,
-            seller,
-            phone,
-            image_url: imageUrl,
-            image_urls: imageUrls
+          title,
+          category,
+          price,
+          description,
+          location,
+          seller,
+          phone
         };
 
         if (isCloudConfigured()) {
-            const isEditing = Boolean(editingAd);
-            const path = isEditing
-              ? `/rest/v1/ads?id=eq.${encodeURIComponent(state.editingAdId.slice(6))}`
-              : '/rest/v1/ads';
-            const rows = await supabaseRequest(path, {
-              method: isEditing ? 'PATCH' : 'POST',
-              headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' },
-              body: JSON.stringify(isEditing ? adData : { ...adData, user_id: currentUser.id })
-            });
-            if (!rows || rows.length !== 1) {
-              throw new Error('O anúncio não foi alterado. Confirme que ele pertence à sua conta.');
-            }
-            const updatedAd = mapCloudAd(rows[0]);
-            cloudAds = cloudAds.filter(ad => ad.id !== updatedAd.id);
-            cloudAds.unshift(updatedAd);
-            try {
-              imageCleanupFailed = !(await deleteCloudImagesIfOwned(removedImages));
-            } catch (error) {
-              console.error('Falha ao remover as fotos antigas do Storage:', error);
-              imageCleanupFailed = true;
-            }
+          const formData = new FormData();
+          formData.append('ad', JSON.stringify({
+            ...adData,
+            id: editingAd ? state.editingAdId.slice(6) : null,
+            kept_image_urls: keptImages
+          }));
+          state.uploadedImages.forEach(({ file }) => {
+            formData.append('images', file, file.name);
+          });
+
+          const response = await fetch(`${supabaseBaseUrl()}/functions/v1/moderate-and-publish-ad`, {
+            method: 'POST',
+            headers: supabaseHeaders({ Accept: 'application/json' }),
+            body: formData
+          });
+          let result;
+          try {
+            result = await response.json();
+          } catch {
+            throw new Error(response.status === 404
+              ? 'A função de moderação ainda não foi publicada no Supabase.'
+              : 'A função de moderação retornou uma resposta inválida.');
+          }
+          if (!response.ok) {
+            const message = typeof result.error === 'string'
+              ? result.error
+              : response.status === 404
+                ? 'A função de moderação ainda não foi publicada no Supabase.'
+                : `Não foi possível verificar o anúncio (HTTP ${response.status}).`;
+            const error = new Error(message);
+            error.status = response.status;
+            throw error;
+          }
+          if (!result.ad || typeof result.ad !== 'object') {
+            throw new Error('A função de moderação não retornou o anúncio salvo.');
+          }
+
+          const updatedAd = mapCloudAd(result.ad);
+          cloudAds = cloudAds.filter(ad => ad.id !== updatedAd.id);
+          cloudAds.unshift(updatedAd);
+          try {
+            imageCleanupFailed = !(await deleteCloudImagesIfOwned(removedImages));
+          } catch (error) {
+            console.error('Falha ao remover as fotos antigas do Storage:', error);
+            imageCleanupFailed = true;
+          }
         } else {
+          const imageUrls = [
+            ...keptImages,
+            ...state.uploadedImages.map(image => image.dataUrl)
+          ];
+          const imageUrl = imageUrls[0] || null;
+          const now = new Date();
+          const hh = String(now.getHours()).padStart(2, '0');
+          const mm = String(now.getMinutes()).padStart(2, '0');
           const localAd = {
             ...adData,
+            image_url: imageUrl,
+            image_urls: imageUrls,
             imageUrl,
             images: imageUrls,
             image: imageUrl || getCategoryPlaceholder(category, title.slice(0, 18)),
@@ -1876,6 +1885,7 @@
         showToast(message, 'error');
       } finally {
         submitButton.disabled = false;
+        submitLabel.textContent = previousSubmitLabel;
       }
     }
 
@@ -2309,7 +2319,7 @@
           updateAuthUI();
           try {
             await verifyCloudSchema();
-            document.getElementById('databaseStatus').textContent = 'Supabase configurado: anúncios e fotos são compartilhados online. Entre na sua conta para publicar ou gerenciar seus anúncios.';
+            document.getElementById('databaseStatus').textContent = 'Supabase conectado: anúncios e fotos passam por verificação automática antes da publicação.';
           } catch (error) {
             cloudSchemaError = error.message || 'Não foi possível verificar a configuração do banco.';
             document.getElementById('databaseStatus').textContent = cloudSchemaError;

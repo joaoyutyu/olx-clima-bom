@@ -12,6 +12,9 @@ create table if not exists public.ads (
   image_url text,
   image_urls text[] not null default '{}'::text[],
   user_id uuid references auth.users(id),
+  moderation_status text not null default 'approved',
+  moderation_reason text,
+  moderated_at timestamptz,
   created_at timestamptz not null default now()
 );
 
@@ -21,10 +24,35 @@ alter table public.ads
 alter table public.ads
   add column if not exists image_urls text[] not null default '{}'::text[];
 
+alter table public.ads
+  add column if not exists moderation_status text not null default 'approved';
+
+alter table public.ads
+  add column if not exists moderation_reason text;
+
+alter table public.ads
+  add column if not exists moderated_at timestamptz;
+
 update public.ads
 set image_urls = array[image_url]
 where image_url is not null
   and cardinality(image_urls) = 0;
+
+update public.ads
+set moderation_status = 'approved'
+where moderation_status is null
+   or moderation_status not in ('approved', 'blocked', 'pending');
+
+alter table public.ads
+  alter column moderation_status set default 'pending',
+  alter column moderation_status set not null;
+
+alter table public.ads
+  drop constraint if exists ads_moderation_status_check;
+
+alter table public.ads
+  add constraint ads_moderation_status_check
+  check (moderation_status in ('approved', 'blocked', 'pending'));
 
 do $$
 begin
@@ -41,46 +69,42 @@ begin
 end
 $$;
 
+create table if not exists public.moderation_logs (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users(id) on delete set null,
+  ad_id uuid references public.ads(id) on delete set null,
+  decision text not null check (decision in ('approved', 'blocked', 'error')),
+  reason text not null check (char_length(reason) <= 240),
+  created_at timestamptz not null default now()
+);
+
+alter table public.moderation_logs enable row level security;
+revoke all on public.moderation_logs from public, anon, authenticated;
+grant all on public.moderation_logs to service_role;
+
+drop policy if exists "Service role can access moderation logs" on public.moderation_logs;
+create policy "Service role can access moderation logs"
+  on public.moderation_logs for all
+  to service_role
+  using (true)
+  with check (true);
+
 alter table public.ads enable row level security;
 grant usage on schema public to anon, authenticated;
 grant select on public.ads to anon, authenticated;
-grant insert, update, delete on public.ads to authenticated;
 revoke insert, update, delete on public.ads from anon;
+revoke insert, update on public.ads from authenticated;
+grant delete on public.ads to authenticated;
 
 drop policy if exists "Anyone can view ads" on public.ads;
 create policy "Anyone can view ads"
   on public.ads for select
   to anon, authenticated
-  using (true);
+  using (moderation_status = 'approved');
 
 drop policy if exists "Anyone can publish ads" on public.ads;
 drop policy if exists "Authenticated users can publish ads" on public.ads;
-create policy "Authenticated users can publish ads"
-  on public.ads for insert
-  to authenticated
-  with check (
-    user_id = (select auth.uid())
-    and
-    char_length(btrim(title)) between 1 and 80
-    and price >= 0
-    and char_length(btrim(description)) > 0
-    and char_length(btrim(seller)) > 0
-    and char_length(btrim(phone)) > 0
-  );
-
 drop policy if exists "Users can update their own ads" on public.ads;
-create policy "Users can update their own ads"
-  on public.ads for update
-  to authenticated
-  using (user_id = (select auth.uid()))
-  with check (
-    user_id = (select auth.uid())
-    and char_length(btrim(title)) between 1 and 80
-    and price >= 0
-    and char_length(btrim(description)) > 0
-    and char_length(btrim(seller)) > 0
-    and char_length(btrim(phone)) > 0
-  );
 
 drop policy if exists "Users can delete their own ads" on public.ads;
 create policy "Users can delete their own ads"
@@ -109,13 +133,12 @@ create policy "Anyone can view ad photos"
 
 drop policy if exists "Anyone can upload ad photos" on storage.objects;
 drop policy if exists "Users can upload their own ad photos" on storage.objects;
-create policy "Users can upload their own ad photos"
-  on storage.objects for insert
-  to authenticated
-  with check (
-    bucket_id = 'ad-photos'
-    and (storage.foldername(name))[1] = (select auth.uid()::text)
-  );
+drop policy if exists "Only the moderation function can upload ad photos" on storage.objects;
+create policy "Only the moderation function can upload ad photos"
+  on storage.objects as restrictive
+  for insert
+  to anon, authenticated
+  with check (bucket_id <> 'ad-photos');
 
 drop policy if exists "Users can delete their own ad photos" on storage.objects;
 create policy "Users can delete their own ad photos"
