@@ -1055,14 +1055,32 @@
       return `${supabaseBaseUrl()}/storage/v1/object/public/${SUPABASE_BUCKET}/${objectPath}`;
     }
 
-    async function deleteCloudImageIfOwned(imageUrl) {
-      if (!currentUser || !imageUrl) return;
+    async function deleteCloudImagesIfOwned(imageUrls) {
+      const images = [...new Set(imageUrls.filter(Boolean))];
+      if (!images.length) return true;
+      if (!currentUser) throw new Error('Entre na conta que publicou o anúncio para remover as fotos.');
       const prefix = `${supabaseBaseUrl()}/storage/v1/object/public/${SUPABASE_BUCKET}/`;
-      if (!imageUrl.startsWith(prefix)) return;
-      const objectPath = decodeURIComponent(imageUrl.slice(prefix.length));
-      if (!objectPath.startsWith(`${currentUser.id}/`)) return;
-      const encodedPath = objectPath.split('/').map(encodeURIComponent).join('/');
-      await supabaseRequest(`/storage/v1/object/${SUPABASE_BUCKET}/${encodedPath}`, { method: 'DELETE' });
+      const objectPaths = [];
+      let skippedOwnedImage = false;
+
+      for (const imageUrl of images) {
+        if (!imageUrl.startsWith(prefix)) continue;
+        const objectPath = decodeURIComponent(imageUrl.slice(prefix.length));
+        if (!objectPath.startsWith(`${currentUser.id}/`)) {
+          skippedOwnedImage = true;
+          continue;
+        }
+        objectPaths.push(objectPath);
+      }
+
+      if (objectPaths.length) {
+        const { error } = await supabaseClient.storage
+          .from(SUPABASE_BUCKET)
+          .remove([...new Set(objectPaths)]);
+        if (error) throw error;
+      }
+
+      return !skippedOwnedImage;
     }
 
     function formatBRL(value) {
@@ -1665,13 +1683,11 @@
             const updatedAd = mapCloudAd(rows[0]);
             cloudAds = cloudAds.filter(ad => ad.id !== updatedAd.id);
             cloudAds.unshift(updatedAd);
-            for (const removedImage of removedImages) {
-              try {
-                await deleteCloudImageIfOwned(removedImage);
-              } catch (error) {
-                console.error('Falha ao remover a foto antiga:', error);
-                imageCleanupFailed = true;
-              }
+            try {
+              imageCleanupFailed = !(await deleteCloudImagesIfOwned(removedImages));
+            } catch (error) {
+              console.error('Falha ao remover as fotos antigas do Storage:', error);
+              imageCleanupFailed = true;
             }
         } else {
           const localAd = {
@@ -1702,7 +1718,10 @@
         const successMessage = editingAd
           ? 'Anúncio atualizado com sucesso!'
           : (isCloudConfigured() ? 'Anúncio publicado online para todos!' : 'Anúncio salvo neste navegador. Configure o banco para publicar online.');
-        showToast(imageCleanupFailed ? `${successMessage} A foto antiga não foi removida.` : successMessage, imageCleanupFailed ? 'error' : 'success');
+        showToast(
+          imageCleanupFailed ? `${successMessage} Uma ou mais fotos não foram removidas do Storage.` : successMessage,
+          imageCleanupFailed ? 'error' : 'success'
+        );
       } catch (error) {
         console.error('Falha ao salvar anúncio:', error);
         const message = error.name === 'QuotaExceededError'
@@ -1737,13 +1756,11 @@
             throw new Error('O anúncio não foi excluído. Confirme que ele pertence à sua conta.');
           }
           cloudAds = cloudAds.filter(item => item.id !== adId);
-          for (const imageUrl of getAdImages(ad)) {
-            try {
-              await deleteCloudImageIfOwned(imageUrl);
-            } catch (error) {
-              console.error('Anúncio excluído, mas uma foto não pôde ser removida:', error);
-              imageCleanupFailed = true;
-            }
+          try {
+            imageCleanupFailed = !(await deleteCloudImagesIfOwned(getAdImages(ad)));
+          } catch (error) {
+            console.error('Anúncio excluído, mas não foi possível remover as fotos do Storage:', error);
+            imageCleanupFailed = true;
           }
         } else {
           saveMyAds(getMyAds().filter(item => item.id !== adId));
@@ -1754,7 +1771,9 @@
         applyFilters();
         renderSavedModalContent();
         showToast(
-          imageCleanupFailed ? 'Anúncio excluído; não foi possível remover uma ou mais fotos.' : 'Anúncio excluído.',
+          imageCleanupFailed
+            ? 'Anúncio excluído, mas uma ou mais fotos não foram removidas do Storage.'
+            : ad.cloud ? 'Anúncio e fotos removidos do Supabase Storage.' : 'Anúncio e fotos excluídos.',
           imageCleanupFailed ? 'error' : 'info'
         );
       } catch (error) {
