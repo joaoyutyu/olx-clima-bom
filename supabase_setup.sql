@@ -15,6 +15,7 @@ create table if not exists public.ads (
   moderation_status text not null default 'approved',
   moderation_reason text,
   moderated_at timestamptz,
+  moderation_job_id uuid,
   created_at timestamptz not null default now()
 );
 
@@ -32,6 +33,9 @@ alter table public.ads
 
 alter table public.ads
   add column if not exists moderated_at timestamptz;
+
+alter table public.ads
+  add column if not exists moderation_job_id uuid;
 
 update public.ads
 set image_urls = array[image_url]
@@ -101,6 +105,12 @@ create policy "Anyone can view ads"
   on public.ads for select
   to anon, authenticated
   using (moderation_status = 'approved');
+
+drop policy if exists ads_owner_select on public.ads;
+create policy ads_owner_select
+  on public.ads for select
+  to authenticated
+  using (user_id = (select auth.uid()));
 
 drop policy if exists "Anyone can publish ads" on public.ads;
 drop policy if exists "Authenticated users can publish ads" on public.ads;

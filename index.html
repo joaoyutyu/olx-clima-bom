@@ -1009,6 +1009,7 @@
     let currentUser = null;
     let authMode = 'signin';
     let cloudAds = [];
+    let moderationRefreshTimer = null;
     let cloudSchemaReady = false;
     let cloudSchemaError = '';
 
@@ -1094,7 +1095,7 @@
     function getAllAds() {
       const myAds = getMyAds().filter(ad => !ad.cloud);
       const myAdIds = new Set(myAds.map(ad => ad.id));
-      return [...myAds, ...cloudAds.filter(ad => !myAdIds.has(ad.id))];
+      return [...myAds, ...cloudAds.filter(ad => ad.moderationStatus === 'approved' && !myAdIds.has(ad.id))];
     }
 
     function getAdImages(ad) {
@@ -1132,7 +1133,7 @@
     }
 
     async function verifyCloudSchema() {
-      const response = await fetch(`${supabaseBaseUrl()}/rest/v1/ads?select=id,user_id,image_urls,moderation_status&limit=0`, {
+      const response = await fetch(`${supabaseBaseUrl()}/rest/v1/ads?select=id,user_id,image_urls,moderation_status,moderation_reason,moderation_job_id&limit=0`, {
         headers: supabaseHeaders()
       });
       if (!response.ok) {
@@ -1153,9 +1154,44 @@
     async function loadCloudAds() {
       if (!isCloudConfigured()) return;
       const rows = await supabaseRequest('/rest/v1/ads?select=*&order=created_at.desc');
+      const previousStatuses = new Map(cloudAds.map(ad => [ad.id, ad.moderationStatus]));
       cloudAds = rows.map(mapCloudAd);
+      for (const ad of cloudAds) {
+        if (previousStatuses.get(ad.id) !== 'pending' || ad.moderationStatus === 'pending') continue;
+        showToast(
+          ad.moderationStatus === 'approved'
+            ? 'Seu anúncio foi aprovado e já está visível para todos.'
+            : 'A análise não aprovou um anúncio. Confira o motivo em Meus anúncios.',
+          ad.moderationStatus === 'approved' ? 'success' : 'error'
+        );
+      }
       updateBadges();
       applyFilters();
+      const savedModal = document.getElementById('savedModal');
+      if (savedModal && !savedModal.classList.contains('hidden') && state.savedTab === 'myads') {
+        renderSavedModalContent();
+      }
+      scheduleModerationRefresh();
+    }
+
+    function scheduleModerationRefresh(delay = 3000) {
+      if (moderationRefreshTimer) clearTimeout(moderationRefreshTimer);
+      moderationRefreshTimer = null;
+      if (!currentUser || !cloudAds.some(ad =>
+        ad.userId === currentUser.id &&
+        ad.moderationStatus === 'pending' &&
+        !ad.moderationReason
+      )) return;
+
+      moderationRefreshTimer = setTimeout(async () => {
+        moderationRefreshTimer = null;
+        try {
+          await loadCloudAds();
+        } catch (error) {
+          console.error('Não foi possível atualizar o status da moderação:', error);
+          scheduleModerationRefresh(8000);
+        }
+      }, delay);
     }
 
     function mapCloudAd(row) {
@@ -1175,6 +1211,8 @@
         location: row.location,
         seller: row.seller,
         phone: row.phone,
+        moderationStatus: row.moderation_status || 'approved',
+        moderationReason: row.moderation_reason || '',
         timestamp,
         timeLabel: new Date(timestamp).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }),
         featured: false,
@@ -1858,6 +1896,7 @@
           const updatedAd = mapCloudAd(result.ad);
           cloudAds = cloudAds.filter(ad => ad.id !== updatedAd.id);
           cloudAds.unshift(updatedAd);
+          scheduleModerationRefresh();
           try {
             imageCleanupFailed = !(await deleteCloudImagesIfOwned(removedImages));
           } catch (error) {
@@ -1900,9 +1939,11 @@
         closeCreateModal();
         updateBadges();
         resetFilters();
-        const successMessage = editingAd
-          ? 'Anúncio atualizado com sucesso!'
-          : (isCloudConfigured() ? 'Anúncio publicado online para todos!' : 'Anúncio salvo neste navegador. Configure o banco para publicar online.');
+        const successMessage = isCloudConfigured()
+          ? (editingAd
+            ? 'Alterações enviadas para verificação. Acompanhe em Meus anúncios.'
+            : 'Anúncio enviado para verificação. Acompanhe em Meus anúncios.')
+          : 'Anúncio salvo neste navegador. Configure o banco para publicar online.';
         showToast(
           imageCleanupFailed ? `${successMessage} Uma ou mais fotos não foram removidas do Storage.` : successMessage,
           imageCleanupFailed ? 'error' : 'success'
@@ -2070,29 +2111,48 @@
           return;
         }
 
-        container.innerHTML = myAds.map(ad => `
-          <div class="bg-white rounded-xl border border-clima-border p-3 flex items-center gap-3 shadow-sm">
-            <img src="${getAdImages(ad)[0] || ad.image}" alt="" onclick="closeSavedModal(); openDetailModal('${ad.id}')" class="w-20 h-16 rounded-lg object-cover cursor-pointer shrink-0 bg-gray-100" />
-            <div class="flex-1 min-w-0 cursor-pointer" onclick="closeSavedModal(); openDetailModal('${ad.id}')">
-              <div class="flex items-center gap-1.5">
-                <span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full">Ativo</span>
-                <p class="font-extrabold text-sm text-clima-dark">${formatBRL(ad.price)}</p>
+        container.innerHTML = myAds.map(ad => {
+          const status = ad.moderationStatus || 'approved';
+          const hasModerationError = status === 'pending' && Boolean(ad.moderationReason);
+          const statusLabel = status === 'approved'
+            ? 'Ativo'
+            : status === 'blocked'
+              ? 'Não aprovado'
+              : hasModerationError
+                ? 'Verificação pausada'
+                : 'Verificando...';
+          const statusClass = status === 'approved'
+            ? 'bg-emerald-100 text-emerald-800'
+            : status === 'blocked'
+              ? 'bg-red-100 text-red-800'
+              : 'bg-amber-100 text-amber-800';
+          const canOpen = status === 'approved';
+
+          return `
+            <div class="bg-white rounded-xl border border-clima-border p-3 flex items-center gap-3 shadow-sm">
+              <img src="${getAdImages(ad)[0] || ad.image}" alt="" ${canOpen ? `onclick="closeSavedModal(); openDetailModal('${ad.id}')"` : ''} class="w-20 h-16 rounded-lg object-cover ${canOpen ? 'cursor-pointer' : ''} shrink-0 bg-gray-100" />
+              <div class="flex-1 min-w-0 ${canOpen ? 'cursor-pointer' : ''}" ${canOpen ? `onclick="closeSavedModal(); openDetailModal('${ad.id}')"` : ''}>
+                <div class="flex items-center gap-1.5">
+                  <span class="${statusClass} text-[10px] font-bold px-2 py-0.5 rounded-full">${statusLabel}</span>
+                  <p class="font-extrabold text-sm text-clima-dark">${formatBRL(ad.price)}</p>
+                </div>
+                <p class="text-xs font-medium text-gray-800 truncate mt-0.5">${ad.title}</p>
+                <p class="text-[11px] text-clima-muted mt-0.5">${ad.location} • ${ad.timeLabel}</p>
+                ${ad.moderationReason ? `<p class="text-[11px] text-red-700 mt-1">${ad.moderationReason}</p>` : ''}
               </div>
-              <p class="text-xs font-medium text-gray-800 truncate mt-0.5">${ad.title}</p>
-              <p class="text-[11px] text-clima-muted mt-0.5">${ad.location} • ${ad.timeLabel}</p>
-            </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button onclick="openCreateModal('${ad.id}')" class="px-2.5 py-2 rounded-lg border border-clima-border text-clima-purple hover:bg-purple-50 text-xs font-semibold flex items-center gap-1 transition-colors" title="Editar anúncio">
-                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-                <span class="hidden sm:inline">Editar</span>
-              </button>
-              <button onclick="deleteMyAd('${ad.id}')" class="px-2.5 py-2 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-xs font-semibold flex items-center gap-1 transition-colors" title="Excluir anúncio">
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button onclick="openCreateModal('${ad.id}')" class="px-2.5 py-2 rounded-lg border border-clima-border text-clima-purple hover:bg-purple-50 text-xs font-semibold flex items-center gap-1 transition-colors" title="Editar anúncio">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                  <span class="hidden sm:inline">Editar</span>
+                </button>
+                <button onclick="deleteMyAd('${ad.id}')" class="px-2.5 py-2 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-xs font-semibold flex items-center gap-1 transition-colors" title="Excluir anúncio">
                   <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                   <span class="hidden sm:inline">Excluir</span>
-              </button>
+                </button>
+              </div>
             </div>
-          </div>
-        `).join('');
+          `;
+        }).join('');
       }
       lucide.createIcons();
     }
