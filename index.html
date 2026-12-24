@@ -162,6 +162,11 @@
       flex: none;
     }
 
+    .ad-image-preview {
+      aspect-ratio: 1;
+      object-fit: cover;
+    }
+
     #themeToggle {
       width: 40px;
       height: 40px;
@@ -557,6 +562,13 @@
           <!-- Image Side -->
           <div class="relative bg-gray-100 aspect-[4/3] md:aspect-auto md:min-h-[340px]">
             <img id="detailImage" src="" alt="" class="w-full h-full object-cover" />
+            <button id="detailImagePrev" type="button" onclick="changeDetailImage(-1)" class="hidden absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 text-gray-800 shadow flex items-center justify-center" aria-label="Foto anterior">
+              <i data-lucide="chevron-left" class="w-5 h-5"></i>
+            </button>
+            <button id="detailImageNext" type="button" onclick="changeDetailImage(1)" class="hidden absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 text-gray-800 shadow flex items-center justify-center" aria-label="Próxima foto">
+              <i data-lucide="chevron-right" class="w-5 h-5"></i>
+            </button>
+            <span id="detailImageCounter" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/65 px-2.5 py-1 text-xs font-semibold text-white" aria-live="polite"></span>
             <button
               id="detailFavBtn"
               onclick="toggleFavoriteFromDetail()"
@@ -742,21 +754,16 @@
 
         <!-- Image Upload -->
         <div>
-          <label class="block text-xs font-bold text-olx-dark mb-1">Foto do anúncio (opcional)</label>
+          <label class="block text-xs font-bold text-olx-dark mb-1">Fotos do anúncio (até 3)</label>
           <div class="flex flex-col sm:flex-row items-start sm:items-center gap-3">
             <label class="flex-1 w-full cursor-pointer flex items-center justify-center gap-2 border-2 border-dashed border-gray-300 hover:border-olx-purple rounded-xl py-4 px-4 bg-olx-bg transition-colors">
               <i data-lucide="image-plus" class="w-5 h-5 text-olx-purple"></i>
-              <span class="text-xs font-semibold text-olx-dark">Escolher foto do dispositivo</span>
-              <input type="file" id="adImageFile" accept="image/*" onchange="previewUploadedImage(event)" class="hidden" />
+              <span class="text-xs font-semibold text-olx-dark">Escolher fotos do dispositivo</span>
+              <input type="file" id="adImageFiles" accept="image/*" multiple onchange="previewUploadedImages(event)" class="hidden" />
             </label>
-            <div id="imagePreviewWrap" class="hidden relative w-24 h-20 rounded-xl overflow-hidden border border-gray-200 shrink-0">
-              <img id="imagePreview" src="" alt="Preview" class="w-full h-full object-cover" />
-              <button type="button" onclick="clearUploadedImage()" class="absolute top-1 right-1 bg-black/70 text-white rounded-full p-0.5 hover:bg-black">
-                <i data-lucide="x" class="w-3 h-3"></i>
-              </button>
-            </div>
           </div>
-          <p class="text-[11px] text-olx-muted mt-1">Se não enviar foto, usaremos uma capa ilustrativa automática da categoria. Anúncios e fotos online são públicos; entre na sua conta para editar ou excluir seus anúncios.</p>
+          <div id="imagePreviewGrid" class="grid grid-cols-3 gap-2 mt-2"></div>
+          <p id="imageHelp" class="text-[11px] text-olx-muted mt-1">Escolha até 3 fotos. Toque no X para remover uma foto. Sem foto, usamos uma capa ilustrativa. Anúncios e fotos são públicos; só a conta autora pode gerenciar o anúncio.</p>
         </div>
 
         <!-- Submit -->
@@ -850,6 +857,7 @@
     const SUPABASE_URL = 'https://xnokiwccbzvmrajtzzuz.supabase.co'; // Supabase project URL (Project Settings > API)
     const SUPABASE_ANON_KEY = 'sb_publishable_7UHAN9gNmRafI1S7cKbQ7A_qrFtEs6N'; // Public publishable key; never put the secret key here
     const SUPABASE_BUCKET = 'ad-photos';
+    const MAX_AD_IMAGES = 3;
     const supabaseClient = isCloudConfigured() && window.supabase
       ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
       : null;
@@ -857,6 +865,8 @@
     let currentUser = null;
     let authMode = 'signin';
     let cloudAds = [];
+    let cloudSchemaReady = false;
+    let cloudSchemaError = '';
 
     function isCloudConfigured() {
       return SUPABASE_URL.startsWith('https://') && SUPABASE_ANON_KEY.length > 0;
@@ -905,9 +915,10 @@
       maxPrice: null,
       sortBy: 'recent',
       activeDetailId: null,
+      detailImageIndex: 0,
       editingAdId: null,
-      uploadedImageBase64: null,
-      uploadedImageFile: null,
+      uploadedImages: [],
+      removedImageUrls: [],
       savedTab: 'favorites'
     };
 
@@ -942,6 +953,14 @@
       return [...myAds, ...cloudAds.filter(ad => !myAdIds.has(ad.id))];
     }
 
+    function getAdImages(ad) {
+      if (!ad) return [];
+      const images = Array.isArray(ad.images)
+        ? ad.images
+        : [ad.imageUrl || ad.image].filter(Boolean);
+      return images.filter(image => typeof image === 'string' && image && !image.includes('placehold.co'));
+    }
+
     function getAccountAds() {
       if (!isCloudConfigured()) return getMyAds().filter(ad => !ad.cloud);
       if (!currentUser) return [];
@@ -968,6 +987,22 @@
       return response.status === 204 ? null : response.json();
     }
 
+    async function verifyCloudSchema() {
+      const response = await fetch(`${supabaseBaseUrl()}/rest/v1/ads?select=id,user_id,image_urls&limit=0`, {
+        headers: supabaseHeaders()
+      });
+      if (!response.ok) {
+        const detail = await response.text();
+        console.error('A estrutura do Supabase precisa ser atualizada:', detail);
+        if (response.status === 400 || response.status === 404) {
+          throw new Error('Para editar/excluir anúncios e salvar até 3 fotos, execute o arquivo supabase_setup.sql no SQL Editor do Supabase.');
+        }
+        throw new Error(`Não foi possível verificar a configuração do Supabase (HTTP ${response.status}). Confira a URL, a chave pública e as permissões.`);
+      }
+      cloudSchemaReady = true;
+      cloudSchemaError = '';
+    }
+
     async function loadCloudAds() {
       if (!isCloudConfigured()) return;
       const rows = await supabaseRequest('/rest/v1/ads?select=*&order=created_at.desc');
@@ -978,6 +1013,10 @@
 
     function mapCloudAd(row) {
       const timestamp = new Date(row.created_at).getTime();
+      const images = Array.isArray(row.image_urls) && row.image_urls.length
+        ? row.image_urls.filter(Boolean)
+        : (row.image_url ? [row.image_url] : []);
+      const imageUrl = row.image_url || images[0] || null;
       return {
         id: `cloud-${row.id}`,
         cloud: true,
@@ -992,8 +1031,9 @@
         timestamp,
         timeLabel: new Date(timestamp).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }),
         featured: false,
-        imageUrl: row.image_url,
-        image: row.image_url || getCategoryPlaceholder(row.category, row.title.slice(0, 18))
+        imageUrl,
+        images,
+        image: imageUrl || getCategoryPlaceholder(row.category, row.title.slice(0, 18))
       };
     }
 
@@ -1204,8 +1244,9 @@
 
       grid.innerHTML = ads.map(ad => {
         const isFav = favs.includes(ad.id);
-        const isMine = myAdIds.has(ad.id) || String(ad.id).startsWith('my-');
+        const isMine = myAdIds.has(ad.id) || String(ad.id).startsWith('my-') || Boolean(currentUser && ad.userId === currentUser.id);
         const fallbackImg = getCategoryPlaceholder(ad.category, ad.title.slice(0, 18));
+        const adImages = getAdImages(ad);
 
         return `
           <article
@@ -1215,7 +1256,7 @@
             <!-- Image -->
             <div class="ad-card-image-frame relative bg-gray-100 overflow-hidden">
               <img
-                src="${ad.image || fallbackImg}"
+                src="${adImages[0] || ad.image || fallbackImg}"
                 alt="${ad.title.replace(/"/g, '&quot;')}"
                 onerror="this.src='${fallbackImg}'"
                 class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
@@ -1226,6 +1267,7 @@
                 ${ad.featured ? `<span class="bg-amber-400 text-amber-950 text-[10px] font-extrabold uppercase tracking-wide px-2 py-0.5 rounded-full shadow-sm">Destaque</span>` : ''}
                 ${isMine ? `<span class="bg-olx-green text-white text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full shadow-sm">Seu anúncio</span>` : ''}
               </div>
+              ${adImages.length > 1 ? `<span class="absolute bottom-2 left-2 bg-black/65 text-white text-[10px] font-bold px-2 py-1 rounded-full">${adImages.length} fotos</span>` : ''}
               <!-- Favorite Button -->
               <button
                 onclick="event.stopPropagation(); toggleFavorite('${ad.id}')"
@@ -1322,15 +1364,36 @@
       lucide.createIcons();
     }
 
+    function updateDetailImage(ad) {
+      const images = getAdImages(ad);
+      const fallback = ad.image || getCategoryPlaceholder(ad.category, ad.title.slice(0, 18));
+      const image = document.getElementById('detailImage');
+      image.src = images.length ? images[state.detailImageIndex] : fallback;
+      image.alt = images.length > 1 ? `${ad.title}, foto ${state.detailImageIndex + 1} de ${images.length}` : ad.title;
+      image.onerror = function() { this.src = fallback; };
+      document.getElementById('detailImagePrev').classList.toggle('hidden', images.length < 2);
+      document.getElementById('detailImageNext').classList.toggle('hidden', images.length < 2);
+      const counter = document.getElementById('detailImageCounter');
+      counter.textContent = images.length > 1 ? `${state.detailImageIndex + 1} / ${images.length}` : '';
+      counter.classList.toggle('hidden', images.length < 2);
+    }
+
+    function changeDetailImage(direction) {
+      const ad = getAllAds().find(item => item.id === state.activeDetailId);
+      if (!ad) return;
+      const images = getAdImages(ad);
+      if (images.length < 2) return;
+      state.detailImageIndex = (state.detailImageIndex + direction + images.length) % images.length;
+      updateDetailImage(ad);
+    }
+
     // Detail Modal
     function openDetailModal(adId) {
       const ad = getAllAds().find(a => a.id === adId);
       if (!ad) return;
       state.activeDetailId = adId;
-
-      const fallbackImg = getCategoryPlaceholder(ad.category, ad.title.slice(0, 18));
-      document.getElementById('detailImage').src = ad.image || fallbackImg;
-      document.getElementById('detailImage').onerror = function() { this.src = fallbackImg; };
+      state.detailImageIndex = 0;
+      updateDetailImage(ad);
       document.getElementById('detailCategoryBadge').textContent = ad.category;
       document.getElementById('detailFeaturedBadge').classList.toggle('hidden', !ad.featured);
       document.getElementById('detailPrice').textContent = formatBRL(ad.price);
@@ -1368,6 +1431,7 @@
       modal.classList.remove('flex');
       document.body.style.overflow = '';
       state.activeDetailId = null;
+      state.detailImageIndex = 0;
     }
 
     function copyAdLink() {
@@ -1389,6 +1453,10 @@
 
     // Create Ad Modal
     function openCreateModal(adId = null) {
+      if (isCloudConfigured() && !cloudSchemaReady) {
+        showToast(cloudSchemaError || 'Atualize a configuração do Supabase antes de publicar anúncios.', 'error');
+        return;
+      }
       if (isCloudConfigured() && !currentUser) {
         openAuthModal();
         showAuthStatus('Entre ou crie uma conta antes de publicar ou editar anúncios.', 'info');
@@ -1410,10 +1478,8 @@
       document.getElementById('adSeller').value = ad ? ad.seller : '';
       document.getElementById('adPhone').value = ad ? ad.phone : '';
       document.getElementById('submitAdLabel').textContent = ad ? 'Salvar alterações' : 'Publicar anúncio grátis';
-      if (ad && ad.image && !ad.image.includes('placehold.co')) {
-        document.getElementById('imagePreview').src = ad.image;
-        document.getElementById('imagePreviewWrap').classList.remove('hidden');
-      }
+      document.getElementById('imageHelp').textContent = `Escolha até ${MAX_AD_IMAGES} fotos (${isCloudConfigured() ? '5 MB' : '1 MB'} cada). Toque no X para remover uma foto.`;
+      renderImagePreviews();
       const modal = document.getElementById('createModal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
@@ -1429,36 +1495,101 @@
       state.editingAdId = null;
     }
 
-    function previewUploadedImage(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
-        clearUploadedImage();
-        showToast('Use uma foto JPG, PNG, WEBP ou GIF', 'error');
-        return;
+    function getEditingAd() {
+      return state.editingAdId ? getAccountAds().find(ad => ad.id === state.editingAdId) : null;
+    }
+
+    function renderImagePreviews() {
+      const container = document.getElementById('imagePreviewGrid');
+      if (!container) return;
+      const existingImages = getAdImages(getEditingAd())
+        .filter(url => !state.removedImageUrls.includes(url));
+      const previews = [
+        ...existingImages.map(url => ({ url, existing: true })),
+        ...state.uploadedImages.map((image, index) => ({ url: image.dataUrl, existing: false, index }))
+      ];
+      container.replaceChildren();
+      previews.forEach(preview => {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'relative overflow-hidden rounded-lg border border-gray-200';
+        const image = document.createElement('img');
+        image.src = preview.url;
+        image.alt = 'Foto do anúncio';
+        image.className = 'ad-image-preview w-full bg-olx-bg';
+        const removeButton = document.createElement('button');
+        removeButton.type = 'button';
+        removeButton.className = 'absolute right-1 top-1 rounded-full bg-black/70 p-1 text-white';
+        removeButton.setAttribute('aria-label', 'Remover foto');
+        removeButton.innerHTML = '<i data-lucide="x" class="w-3 h-3"></i>';
+        removeButton.addEventListener('click', () => {
+          if (preview.existing) {
+            state.removedImageUrls.push(preview.url);
+          } else {
+            state.uploadedImages.splice(preview.index, 1);
+          }
+          renderImagePreviews();
+        });
+        wrapper.append(image, removeButton);
+        container.appendChild(wrapper);
+      });
+      lucide.createIcons();
+    }
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result === 'string') resolve(reader.result);
+          else reject(new Error('Não foi possível ler uma das fotos.'));
+        };
+        reader.onerror = () => reject(reader.error || new Error('Não foi possível ler uma das fotos.'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function previewUploadedImages(event) {
+      const files = Array.from(event.target.files || []);
+      event.target.value = '';
+      const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+      const maxSize = (isCloudConfigured() ? 5 : 1) * 1024 * 1024;
+
+      for (const file of files) {
+        const existingCount = getAdImages(getEditingAd())
+          .filter(url => !state.removedImageUrls.includes(url)).length;
+        if (existingCount + state.uploadedImages.length >= MAX_AD_IMAGES) {
+          showToast(`Cada anúncio pode ter até ${MAX_AD_IMAGES} fotos.`, 'error');
+          break;
+        }
+        if (!allowedTypes.includes(file.type)) {
+          showToast('Use fotos JPG, PNG, WEBP ou GIF.', 'error');
+          continue;
+        }
+        if (file.size > maxSize) {
+          showToast(`Cada foto deve ter no máximo ${isCloudConfigured() ? '5' : '1'} MB.`, 'error');
+          continue;
+        }
+        try {
+          const dataUrl = await readFileAsDataUrl(file);
+          const latestExistingCount = getAdImages(getEditingAd())
+            .filter(url => !state.removedImageUrls.includes(url)).length;
+          if (latestExistingCount + state.uploadedImages.length >= MAX_AD_IMAGES) {
+            showToast(`Cada anúncio pode ter até ${MAX_AD_IMAGES} fotos.`, 'error');
+            break;
+          }
+          state.uploadedImages.push({ file, dataUrl });
+        } catch (error) {
+          console.error('Falha ao ler uma foto:', error);
+          showToast(error.message || 'Não foi possível carregar uma das fotos.', 'error');
+        }
       }
-      const maxSize = (isCloudConfigured() ? 5 : 2.5) * 1024 * 1024;
-      if (file.size > maxSize) {
-        clearUploadedImage();
-        showToast(`A imagem deve ter no máximo ${isCloudConfigured() ? '5' : '2.5'} MB`, 'error');
-        return;
-      }
-      state.uploadedImageFile = file;
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        if (state.uploadedImageFile !== file) return;
-        state.uploadedImageBase64 = e.target.result;
-        document.getElementById('imagePreview').src = e.target.result;
-        document.getElementById('imagePreviewWrap').classList.remove('hidden');
-      };
-      reader.readAsDataURL(file);
+      renderImagePreviews();
     }
 
     function clearUploadedImage() {
-      state.uploadedImageBase64 = null;
-      state.uploadedImageFile = null;
-      document.getElementById('adImageFile').value = '';
-      document.getElementById('imagePreviewWrap').classList.add('hidden');
+      state.uploadedImages = [];
+      state.removedImageUrls = [];
+      document.getElementById('adImageFiles').value = '';
+      renderImagePreviews();
     }
 
     async function handleCreateAd(event) {
@@ -1468,6 +1599,9 @@
       let imageCleanupFailed = false;
 
       try {
+        if (isCloudConfigured() && !cloudSchemaReady) {
+          throw new Error(cloudSchemaError || 'Atualize a configuração do Supabase antes de salvar anúncios.');
+        }
         if (isCloudConfigured() && !currentUser) {
           throw new Error('Entre na sua conta para publicar ou editar anúncios.');
         }
@@ -1489,11 +1623,20 @@
         const hh = String(now.getHours()).padStart(2, '0');
         const mm = String(now.getMinutes()).padStart(2, '0');
 
-        const imageUrl = state.uploadedImageFile
-          ? (isCloudConfigured()
-              ? await uploadCloudImage(state.uploadedImageBase64, state.uploadedImageFile)
-              : state.uploadedImageBase64)
-          : (editingAd ? (editingAd.imageUrl || editingAd.image) : null);
+        const keptImages = editingAd
+          ? getAdImages(editingAd).filter(url => !state.removedImageUrls.includes(url))
+          : [];
+        const removedImages = editingAd
+          ? getAdImages(editingAd).filter(url => state.removedImageUrls.includes(url))
+          : [];
+        const uploadedImageUrls = isCloudConfigured()
+          ? await Promise.all(state.uploadedImages.map(image => uploadCloudImage(image.dataUrl, image.file)))
+          : state.uploadedImages.map(image => image.dataUrl);
+        const imageUrls = [...keptImages, ...uploadedImageUrls];
+        if (imageUrls.length > MAX_AD_IMAGES) {
+          throw new Error(`Cada anúncio pode ter até ${MAX_AD_IMAGES} fotos.`);
+        }
+        const imageUrl = imageUrls[0] || null;
         const adData = {
             title,
             category,
@@ -1502,7 +1645,8 @@
             location,
             seller,
             phone,
-            image_url: imageUrl && !imageUrl.includes('placehold.co') ? imageUrl : null
+            image_url: imageUrl,
+            image_urls: imageUrls
         };
 
         if (isCloudConfigured()) {
@@ -1521,9 +1665,9 @@
             const updatedAd = mapCloudAd(rows[0]);
             cloudAds = cloudAds.filter(ad => ad.id !== updatedAd.id);
             cloudAds.unshift(updatedAd);
-            if (editingAd && editingAd.imageUrl && editingAd.imageUrl !== updatedAd.imageUrl) {
+            for (const removedImage of removedImages) {
               try {
-                await deleteCloudImageIfOwned(editingAd.imageUrl);
+                await deleteCloudImageIfOwned(removedImage);
               } catch (error) {
                 console.error('Falha ao remover a foto antiga:', error);
                 imageCleanupFailed = true;
@@ -1532,6 +1676,8 @@
         } else {
           const localAd = {
             ...adData,
+            imageUrl,
+            images: imageUrls,
             image: imageUrl || getCategoryPlaceholder(category, title.slice(0, 18)),
             timeLabel: `Hoje, ${hh}:${mm}`,
             timestamp: Date.now(),
@@ -1559,13 +1705,20 @@
         showToast(imageCleanupFailed ? `${successMessage} A foto antiga não foi removida.` : successMessage, imageCleanupFailed ? 'error' : 'success');
       } catch (error) {
         console.error('Falha ao salvar anúncio:', error);
-        showToast(error.message || 'Não foi possível salvar o anúncio.', 'error');
+        const message = error.name === 'QuotaExceededError'
+          ? 'O armazenamento deste navegador está cheio. Remova fotos ou configure o Supabase para salvar online.'
+          : error.message || 'Não foi possível salvar o anúncio.';
+        showToast(message, 'error');
       } finally {
         submitButton.disabled = false;
       }
     }
 
     async function deleteMyAd(adId) {
+      if (isCloudConfigured() && !cloudSchemaReady) {
+        showToast(cloudSchemaError || 'Atualize a configuração do Supabase antes de excluir anúncios.', 'error');
+        return;
+      }
       const ad = getAccountAds().find(item => item.id === adId);
       if (!ad) {
         showToast('Esse anúncio não pertence à sua conta.', 'error');
@@ -1584,11 +1737,13 @@
             throw new Error('O anúncio não foi excluído. Confirme que ele pertence à sua conta.');
           }
           cloudAds = cloudAds.filter(item => item.id !== adId);
-          try {
-            await deleteCloudImageIfOwned(ad.imageUrl);
-          } catch (error) {
-            console.error('Anúncio excluído, mas a foto não pôde ser removida:', error);
-            imageCleanupFailed = true;
+          for (const imageUrl of getAdImages(ad)) {
+            try {
+              await deleteCloudImageIfOwned(imageUrl);
+            } catch (error) {
+              console.error('Anúncio excluído, mas uma foto não pôde ser removida:', error);
+              imageCleanupFailed = true;
+            }
           }
         } else {
           saveMyAds(getMyAds().filter(item => item.id !== adId));
@@ -1599,7 +1754,7 @@
         applyFilters();
         renderSavedModalContent();
         showToast(
-          imageCleanupFailed ? 'Anúncio excluído; não foi possível remover a foto antiga.' : 'Anúncio excluído.',
+          imageCleanupFailed ? 'Anúncio excluído; não foi possível remover uma ou mais fotos.' : 'Anúncio excluído.',
           imageCleanupFailed ? 'error' : 'info'
         );
       } catch (error) {
@@ -1664,7 +1819,7 @@
 
         container.innerHTML = items.map(ad => `
           <div class="bg-white rounded-xl border border-olx-border p-3 flex items-center gap-3 shadow-sm">
-            <img src="${ad.image}" alt="" onclick="closeSavedModal(); openDetailModal('${ad.id}')" class="w-20 h-16 rounded-lg object-cover cursor-pointer shrink-0 bg-gray-100" />
+            <img src="${getAdImages(ad)[0] || ad.image}" alt="" onclick="closeSavedModal(); openDetailModal('${ad.id}')" class="w-20 h-16 rounded-lg object-cover cursor-pointer shrink-0 bg-gray-100" />
             <div class="flex-1 min-w-0 cursor-pointer" onclick="closeSavedModal(); openDetailModal('${ad.id}')">
               <p class="font-extrabold text-sm text-olx-dark">${formatBRL(ad.price)}</p>
               <p class="text-xs font-medium text-gray-800 truncate">${ad.title}</p>
@@ -1678,14 +1833,29 @@
       } else {
         const myAds = getAccountAds();
 
+        if (isCloudConfigured() && !cloudSchemaReady) {
+          container.innerHTML = `
+            <div class="text-center py-12">
+              <div class="w-14 h-14 rounded-full bg-orange-50 flex items-center justify-center mx-auto mb-3">
+                <i data-lucide="database" class="w-7 h-7 text-olx-orange"></i>
+              </div>
+              <p class="font-bold text-olx-dark">O banco precisa ser atualizado</p>
+              <p class="text-xs text-olx-muted mt-1">${cloudSchemaError || 'Execute o arquivo supabase_setup.sql no SQL Editor do Supabase para ativar a edição, exclusão e até 3 fotos por anúncio.'}</p>
+            </div>
+          `;
+          lucide.createIcons();
+          return;
+        }
+
         if (myAds.length === 0) {
+          const hasUnownedAds = isCloudConfigured() && cloudAds.some(ad => !ad.userId);
           container.innerHTML = `
             <div class="text-center py-12">
               <div class="w-14 h-14 rounded-full bg-orange-50 flex items-center justify-center mx-auto mb-3">
                 <i data-lucide="megaphone" class="w-7 h-7 text-olx-orange"></i>
               </div>
-              <p class="font-bold text-olx-dark">${isCloudConfigured() && !currentUser ? 'Entre na sua conta para ver seus anúncios' : 'Você ainda não publicou anúncios'}</p>
-              <p class="text-xs text-olx-muted mt-1">${isCloudConfigured() && !currentUser ? 'Entre ou crie uma conta para publicar e gerenciar anúncios online.' : 'Desapegue ou divulgue seu serviço grátis para o bairro.'}</p>
+              <p class="font-bold text-olx-dark">${isCloudConfigured() && !currentUser ? 'Entre na sua conta para ver seus anúncios' : 'Você ainda não publicou anúncios nesta conta'}</p>
+              <p class="text-xs text-olx-muted mt-1">${isCloudConfigured() && !currentUser ? 'Entre ou crie uma conta para publicar e gerenciar anúncios online.' : hasUnownedAds ? 'Anúncios antigos sem dono associado não podem ser gerenciados pela conta. Novos anúncios ficarão vinculados a ela.' : 'Desapegue ou divulgue seu serviço grátis para o bairro.'}</p>
               <button onclick="closeSavedModal(); openCreateModal();" class="mt-4 bg-olx-orange hover:bg-olx-orange-dark text-white text-xs font-bold px-5 py-2.5 rounded-full">
                 ${isCloudConfigured() && !currentUser ? 'Entrar / criar conta' : 'Anunciar grátis'}
               </button>
@@ -1697,7 +1867,7 @@
 
         container.innerHTML = myAds.map(ad => `
           <div class="bg-white rounded-xl border border-olx-border p-3 flex items-center gap-3 shadow-sm">
-            <img src="${ad.image}" alt="" onclick="closeSavedModal(); openDetailModal('${ad.id}')" class="w-20 h-16 rounded-lg object-cover cursor-pointer shrink-0 bg-gray-100" />
+            <img src="${getAdImages(ad)[0] || ad.image}" alt="" onclick="closeSavedModal(); openDetailModal('${ad.id}')" class="w-20 h-16 rounded-lg object-cover cursor-pointer shrink-0 bg-gray-100" />
             <div class="flex-1 min-w-0 cursor-pointer" onclick="closeSavedModal(); openDetailModal('${ad.id}')">
               <div class="flex items-center gap-1.5">
                 <span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full">Ativo</span>
@@ -1901,6 +2071,14 @@
             }
           });
           updateAuthUI();
+          try {
+            await verifyCloudSchema();
+            document.getElementById('databaseStatus').textContent = 'Supabase configurado: anúncios e fotos são compartilhados online. Entre na sua conta para publicar ou gerenciar seus anúncios.';
+          } catch (error) {
+            cloudSchemaError = error.message || 'Não foi possível verificar a configuração do banco.';
+            document.getElementById('databaseStatus').textContent = cloudSchemaError;
+            showToast(cloudSchemaError, 'error');
+          }
           await loadCloudAds();
         } catch (error) {
           console.error('Falha ao carregar anúncios online:', error);

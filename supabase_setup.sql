@@ -10,12 +10,36 @@ create table if not exists public.ads (
   seller text not null,
   phone text not null,
   image_url text,
+  image_urls text[] not null default '{}'::text[],
   user_id uuid references auth.users(id),
   created_at timestamptz not null default now()
 );
 
 alter table public.ads
   add column if not exists user_id uuid references auth.users(id);
+
+alter table public.ads
+  add column if not exists image_urls text[] not null default '{}'::text[];
+
+update public.ads
+set image_urls = array[image_url]
+where image_url is not null
+  and cardinality(image_urls) = 0;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'ads_max_three_images'
+      and conrelid = 'public.ads'::regclass
+  ) then
+    alter table public.ads
+      add constraint ads_max_three_images
+      check (cardinality(image_urls) <= 3);
+  end if;
+end
+$$;
 
 alter table public.ads enable row level security;
 grant usage on schema public to anon, authenticated;
