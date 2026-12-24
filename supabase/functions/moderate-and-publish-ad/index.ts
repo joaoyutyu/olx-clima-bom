@@ -1,0 +1,715 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const PHOTO_BUCKET = "ad-photos";
+const MAX_PHOTOS = 3;
+const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
+const ALLOWED_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+]);
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, accept, content-type",
+};
+
+class HttpError extends Error {
+  status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+type Photo = {
+  bytes: Uint8Array;
+  mimeType: string;
+  base64: string;
+};
+
+function jsonResponse(body: Record<string, unknown>, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+  });
+}
+
+function getDefaultKey(environmentVariable: string) {
+  const value = Deno.env.get(environmentVariable);
+  if (value) return value;
+
+  const keySet = Deno.env.get("SUPABASE_SECRET_KEYS");
+  if (!keySet) return "";
+  try {
+    const parsed = JSON.parse(keySet);
+    return typeof parsed.default === "string" ? parsed.default : "";
+  } catch {
+    return "";
+  }
+}
+
+function getPublishableKey() {
+  const value = Deno.env.get("SUPABASE_ANON_KEY") ||
+    Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+  if (value) return value;
+
+  const keySet = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
+  if (!keySet) return "";
+  try {
+    const parsed = JSON.parse(keySet);
+    return typeof parsed.default === "string" ? parsed.default : "";
+  } catch {
+    return "";
+  }
+}
+
+function normalizeForModeration(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[@]/g, "a")
+    .replace(/[0]/g, "o")
+    .replace(/[1!|]/g, "i")
+    .replace(/[3]/g, "e")
+    .replace(/[4]/g, "a")
+    .replace(/[5$]/g, "s")
+    .replace(/[7]/g, "t")
+    .replace(/[^a-z0-9:/._?=&%-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function detectTextViolation(title: string, description: string) {
+  const rawText = `${title}\n${description}`;
+  const text = normalizeForModeration(rawText);
+  const rules: Array<{ pattern: RegExp; reason: string }> = [
+    {
+      pattern: /\b(?:nsfw|porn|porno|pornografia|pornografico|nudez|nudes|nudity|nua|nuas|nuos|conteudo adulto|conteudo sexual|sexo explicito|material erotico|prostituicao|garota de programa)\b/,
+      reason: "Conteúdo adulto, sexual ou nudez não é permitido.",
+    },
+    {
+      pattern: /\b(?:violencia|gore|decapitacao|assassinato|assassinar|matar|tortura|execucao|corpo mutilado|sangue explicito)\b/,
+      reason: "Conteúdo violento ou gráfico não é permitido.",
+    },
+    {
+      pattern: /\b(?:armas?|armamento|pistola|revolver|fuzil|rifle|espingarda|municao|municoes|granada|explosivo|bomba|taser|soco ingles|arma branca|faca tatica|faca de combate|canivete|espada)\b/,
+      reason: "Armas e itens usados para violência não são permitidos.",
+    },
+    {
+      pattern: /\b(?:maconha|cocaina|crack|heroina|metanfetamina|ecstasy|mdma|lsd|haxixe|entorpecente|entorpecentes|trafico de drogas|venda de drogas|drogas ilicitas)\b/,
+      reason: "Drogas e atividades ilícitas não são permitidas.",
+    },
+    {
+      pattern: /\b(?:golpe|golpes|fraude|fraudes|estelionato|phishing|piramide financeira|comprovante falso|documento falso|identidade falsa)\b/,
+      reason: "Golpes, fraudes e documentos falsos não são permitidos.",
+    },
+    {
+      pattern: /\b(?:pix|taxa|deposito|transferencia|pagamento|sinal)\b.{0,60}\b(?:antecipado|antecipada|para liberar|para desbloquear|para confirmar|garantido|garantida)\b|\b(?:renda|lucro|ganho|retorno|investimento)\b.{0,45}\b(?:garantido|garantida|sem risco|imediato|imediata)\b|\b(?:dinheiro facil|emprestimo facil|credito facil)\b/,
+      reason: "Ofertas com sinais de golpe ou promessa financeira enganosa não são permitidas.",
+    },
+    {
+      pattern: /\b(?:spam|mensagem em massa|grupo vip|clique no link|acesse o link|renda extra|ganhe dinheiro facil|premio gratis|sorteio falso|link na bio|chama no direct|invista agora)\b/,
+      reason: "Spam e ofertas promocionais suspeitas não são permitidos.",
+    },
+  ];
+
+  for (const rule of rules) {
+    if (rule.pattern.test(text)) return rule.reason;
+  }
+
+  if (
+    /\bhxxps?\s*:/i.test(rawText) ||
+    /\bwww\s*(?:\[dot\]|\(dot\)|\s+dot\s+)\b/i.test(rawText) ||
+    /\b[a-z0-9-]+\s*(?:\[dot\]|\(dot\)|\s+dot\s+)\s*(?:com|net|org|br|ly|co)\b/i.test(rawText)
+  ) {
+    return "Links disfarçados ou inseguros não são permitidos.";
+  }
+
+  const urls = rawText.match(/(?:https?:\/\/|www\.)[^\s<>"']+/gi) || [];
+  const knownDomains = rawText.match(/\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com\.br|com|net|org|gov\.br|edu\.br|br|info|site|online|shop|xyz|top|click|icu|work|cam|gq|tk|ml|cf|ga|link|ly|co|gl|gd|at|io|app|dev|cc|biz)(?:\/[^\s<>"']*)?/gi) || [];
+  for (const rawUrl of new Set([...urls, ...knownDomains])) {
+    const cleanedUrl = rawUrl.replace(/[),.;!?]+$/g, "");
+    try {
+      const parsed = new URL(cleanedUrl.startsWith("www.") ? `https://${cleanedUrl}` : cleanedUrl);
+      const hostname = parsed.hostname.toLowerCase();
+      const shorteners = new Set([
+        "bit.ly",
+        "tinyurl.com",
+        "t.co",
+        "goo.gl",
+        "is.gd",
+        "cutt.ly",
+        "rb.gy",
+        "rebrand.ly",
+        "ow.ly",
+        "shorturl.at",
+      ]);
+      const suspiciousTlds = new Set(["xyz", "top", "click", "icu", "work", "cam", "gq", "tk", "ml", "cf", "ga"]);
+      const tld = hostname.split(".").pop() || "";
+      const hasIpAddress = /^\d{1,3}(?:\.\d{1,3}){3}$/.test(hostname);
+      const hasRedirectParameter = [...parsed.searchParams.keys()].some(key =>
+        /^(?:url|redirect|redirect_uri|continue|next|target|destination|return)$/i.test(key)
+      );
+
+      if (
+        parsed.protocol !== "https:" ||
+        parsed.username ||
+        parsed.password ||
+        hostname.includes("xn--") ||
+        hasIpAddress ||
+        [...shorteners].some(domain => hostname === domain || hostname.endsWith(`.${domain}`)) ||
+        suspiciousTlds.has(tld) ||
+        hasRedirectParameter
+      ) {
+        return "O anúncio contém um link suspeito ou inseguro.";
+      }
+    } catch {
+      return "O anúncio contém um link inválido ou suspeito.";
+    }
+  }
+
+  return null;
+}
+
+function matchesImageSignature(bytes: Uint8Array, mimeType: string) {
+  if (mimeType === "image/jpeg") {
+    return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  }
+  if (mimeType === "image/png") {
+    return bytes.length >= 8 &&
+      bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 &&
+      bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a;
+  }
+  if (mimeType === "image/webp") {
+    return bytes.length >= 12 &&
+      String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" &&
+      String.fromCharCode(...bytes.slice(8, 12)) === "WEBP";
+  }
+  if (mimeType === "image/gif") {
+    const signature = String.fromCharCode(...bytes.slice(0, 6));
+    return signature === "GIF87a" || signature === "GIF89a";
+  }
+  return false;
+}
+
+function bytesToBase64(bytes: Uint8Array) {
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+  }
+  return btoa(binary);
+}
+
+async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = 20000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function moderationReason(result: Record<string, unknown>) {
+  const categories = result.categories as Record<string, boolean> | undefined;
+  if (!categories) return "Conteúdo impróprio ou não permitido.";
+  if (categories.sexual || categories["sexual/minors"]) {
+    return "Conteúdo adulto, sexual ou nudez não é permitido.";
+  }
+  if (
+    categories.hate ||
+    categories["hate/threatening"] ||
+    categories.harassment ||
+    categories["harassment/threatening"]
+  ) {
+    return "Conteúdo de ódio, discriminação ou assédio não é permitido.";
+  }
+  if (categories.violence || categories["violence/graphic"]) {
+    return "Conteúdo violento ou gráfico não é permitido.";
+  }
+  if (categories.illicit || categories["illicit/violent"]) {
+    return "Drogas e atividades ilícitas não são permitidas.";
+  }
+  return "Conteúdo impróprio ou não permitido.";
+}
+
+async function runOpenAiModeration(input: Array<Record<string, unknown>>, apiKey: string) {
+  let response: Response;
+  try {
+    response = await fetchWithTimeout("https://api.openai.com/v1/moderations", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ model: "omni-moderation-latest", input }),
+    });
+  } catch (error) {
+    console.error("Falha ao conectar ao serviço de moderação:", error);
+    throw new HttpError(503, "A verificação automática está indisponível. O anúncio não foi publicado.");
+  }
+
+  if (!response.ok) {
+    console.error("Serviço de moderação retornou HTTP", response.status);
+    throw new HttpError(503, "A verificação automática está indisponível. O anúncio não foi publicado.");
+  }
+
+  let payload: Record<string, unknown>;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new HttpError(503, "A verificação automática retornou uma resposta inválida.");
+  }
+
+  const results = payload.results;
+  if (!Array.isArray(results) || results.length === 0) {
+    throw new HttpError(503, "A verificação automática não retornou um resultado válido.");
+  }
+  const flagged = results.find((item: Record<string, unknown>) => item.flagged === true);
+  return flagged ? moderationReason(flagged) : null;
+}
+
+async function runVisualHook(photo: Photo, apiUrl: string, apiKey: string) {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+
+  let response: Response;
+  try {
+    response = await fetchWithTimeout(apiUrl, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        image_base64: photo.base64,
+        mime_type: photo.mimeType,
+      }),
+    });
+  } catch (error) {
+    console.error("Falha ao conectar à API visual configurada:", error);
+    throw new HttpError(503, "A verificação das fotos está indisponível. O anúncio não foi publicado.");
+  }
+
+  if (!response.ok) {
+    console.error("API visual configurada retornou HTTP", response.status);
+    throw new HttpError(503, "A verificação das fotos está indisponível. O anúncio não foi publicado.");
+  }
+
+  let result: Record<string, unknown>;
+  try {
+    result = await response.json();
+  } catch {
+    throw new HttpError(503, "A API visual retornou uma resposta inválida.");
+  }
+  if (typeof result.flagged !== "boolean") {
+    throw new HttpError(503, "A API visual retornou um resultado inválido.");
+  }
+  return result.flagged ? "A foto contém conteúdo impróprio ou não permitido." : null;
+}
+
+function getImageExtension(mimeType: string) {
+  const extensionByType: Record<string, string> = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+    "image/gif": "gif",
+  };
+  return extensionByType[mimeType];
+}
+
+type ModerationJob = {
+  adminClient: ReturnType<typeof createClient>;
+  userId: string;
+  adId: string;
+  jobId: string;
+  title: string;
+  category: string;
+  description: string;
+  keptImageUrls: string[];
+  keptPhotos: Photo[];
+  newPhotos: Photo[];
+  openAiKey: string;
+  visualModerationUrl: string | undefined;
+  visualModerationKey: string;
+};
+
+async function moderatePendingAd(job: ModerationJob) {
+  const uploadedObjectPaths: string[] = [];
+  const failureReason = "Não foi possível concluir a verificação. Edite e envie o anúncio novamente.";
+
+  try {
+    let reason = detectTextViolation(job.title, job.description);
+    if (!reason) {
+      const moderationInput: Array<Record<string, unknown>> = [
+        {
+          type: "text",
+          text: `Título: ${job.title}\nCategoria: ${job.category}\nDescrição: ${job.description}\nTexto normalizado: ${
+            normalizeForModeration(`${job.title}\n${job.description}`)
+          }`,
+        },
+        ...[...job.keptPhotos, ...job.newPhotos].map(photo => ({
+          type: "image_url",
+          image_url: { url: `data:${photo.mimeType};base64,${photo.base64}` },
+        })),
+      ];
+      reason = await runOpenAiModeration(moderationInput, job.openAiKey);
+    }
+
+    const visualModerationUrl = job.visualModerationUrl;
+    if (!reason && visualModerationUrl) {
+      const visualReasons = await Promise.all(
+        [...job.keptPhotos, ...job.newPhotos].map(photo =>
+          runVisualHook(photo, visualModerationUrl, job.visualModerationKey)
+        ),
+      );
+      reason = visualReasons.find(Boolean) || null;
+    }
+
+    const { data: activeAd, error: activeAdError } = await job.adminClient
+      .from("ads")
+      .select("id")
+      .eq("id", job.adId)
+      .eq("moderation_job_id", job.jobId)
+      .maybeSingle();
+    if (activeAdError) throw new Error(`Não foi possível confirmar o anúncio pendente: ${activeAdError.message}`);
+    if (!activeAd) return;
+
+    if (reason) {
+      const { error: logError } = await job.adminClient.from("moderation_logs").insert({
+        user_id: job.userId,
+        ad_id: job.adId,
+        decision: "blocked",
+        reason,
+      });
+      if (logError) throw new Error(`Não foi possível registrar o bloqueio: ${logError.message}`);
+
+      const { error: updateError } = await job.adminClient
+        .from("ads")
+        .update({
+          moderation_status: "blocked",
+          moderation_reason: reason,
+          moderated_at: new Date().toISOString(),
+          moderation_job_id: null,
+        })
+        .eq("id", job.adId)
+        .eq("moderation_job_id", job.jobId);
+      if (updateError) throw new Error(`Não foi possível atualizar o status bloqueado: ${updateError.message}`);
+      return;
+    }
+
+    const uploadResults = await Promise.all(job.newPhotos.map(async (photo) => {
+      const objectPath = `${job.userId}/${crypto.randomUUID()}.${getImageExtension(photo.mimeType)}`;
+      const { error: uploadError } = await job.adminClient.storage
+        .from(PHOTO_BUCKET)
+        .upload(objectPath, photo.bytes, {
+          contentType: photo.mimeType,
+          cacheControl: "31536000",
+          upsert: false,
+        });
+      if (uploadError) return { error: uploadError, publicUrl: null };
+
+      uploadedObjectPaths.push(objectPath);
+      const { data: publicUrl } = job.adminClient.storage.from(PHOTO_BUCKET).getPublicUrl(objectPath);
+      return { error: null, publicUrl: publicUrl.publicUrl };
+    }));
+    const failedUpload = uploadResults.find(result => result.error);
+    if (failedUpload) throw new Error(`Não foi possível salvar uma foto aprovada: ${failedUpload.error?.message}`);
+
+    const imageUrls = [
+      ...job.keptImageUrls,
+      ...uploadResults.map(result => result.publicUrl).filter((url): url is string => Boolean(url)),
+    ];
+    const { data: approvedAd, error: updateError } = await job.adminClient
+      .from("ads")
+      .update({
+        image_url: imageUrls[0] || null,
+        image_urls: imageUrls,
+        moderation_status: "approved",
+        moderation_reason: null,
+        moderated_at: new Date().toISOString(),
+        moderation_job_id: null,
+      })
+      .eq("id", job.adId)
+      .eq("moderation_job_id", job.jobId)
+      .select("id")
+      .maybeSingle();
+    if (updateError) throw new Error(`Não foi possível publicar o anúncio aprovado: ${updateError.message}`);
+    if (!approvedAd) {
+      if (uploadedObjectPaths.length > 0) {
+        const { error: cleanupError } = await job.adminClient.storage.from(PHOTO_BUCKET).remove(uploadedObjectPaths);
+        if (cleanupError) console.error("Falha ao remover fotos de um anúncio alterado durante a moderação:", cleanupError.message);
+      }
+      return;
+    }
+  } catch (error) {
+    console.error("Falha ao concluir a moderação em segundo plano:", error);
+
+    if (uploadedObjectPaths.length > 0) {
+      const { error: cleanupError } = await job.adminClient.storage.from(PHOTO_BUCKET).remove(uploadedObjectPaths);
+      if (cleanupError) console.error("Falha ao remover fotos do anúncio pendente:", cleanupError.message);
+    }
+
+    const { error: updateError } = await job.adminClient
+      .from("ads")
+      .update({ moderation_reason: failureReason })
+      .eq("id", job.adId)
+      .eq("moderation_job_id", job.jobId)
+      .eq("moderation_status", "pending");
+    if (updateError) console.error("Falha ao informar a falha da verificação:", updateError.message);
+
+    const { error: logError } = await job.adminClient.from("moderation_logs").insert({
+      user_id: job.userId,
+      ad_id: job.adId,
+      decision: "error",
+      reason: failureReason,
+    });
+    if (logError) console.error("Falha ao registrar erro de moderação:", logError.message);
+  }
+}
+
+Deno.serve(async (request) => {
+  if (request.method === "OPTIONS") {
+    return new Response("ok", { headers: CORS_HEADERS });
+  }
+  if (request.method !== "POST") {
+    return jsonResponse({ error: "Use POST para enviar um anúncio." }, 405);
+  }
+
+  let adminClient: ReturnType<typeof createClient> | null = null;
+  let userId: string | null = null;
+  let adIdForLog: string | null = null;
+
+  try {
+    const authorization = request.headers.get("Authorization");
+    if (!authorization?.startsWith("Bearer ")) {
+      throw new HttpError(401, "Entre na sua conta para publicar ou editar anúncios.");
+    }
+
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")?.replace(/\/+$/, "");
+    const publishableKey = getPublishableKey();
+    const serviceRoleKey = getDefaultKey("SUPABASE_SERVICE_ROLE_KEY");
+    const openAiKey = Deno.env.get("OPENAI_API_KEY");
+    if (!supabaseUrl || !publishableKey || !serviceRoleKey) {
+      throw new HttpError(503, "A função de moderação não está configurada corretamente.");
+    }
+    if (!openAiKey) {
+      throw new HttpError(503, "A verificação automática está indisponível. O anúncio não foi publicado.");
+    }
+
+    const userClient = createClient(supabaseUrl, publishableKey, {
+      global: { headers: { Authorization: authorization } },
+      auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+    });
+    const { data: userData, error: authError } = await userClient.auth.getUser();
+    if (authError || !userData.user) {
+      throw new HttpError(401, "Sua sessão expirou. Entre novamente para publicar.");
+    }
+    userId = userData.user.id;
+    adminClient = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+    });
+
+    const contentLength = Number(request.headers.get("Content-Length") || 0);
+    if (contentLength > 17 * 1024 * 1024) {
+      throw new HttpError(413, "O envio excede o limite de tamanho permitido.");
+    }
+
+    let form: FormData;
+    try {
+      form = await request.formData();
+    } catch {
+      throw new HttpError(400, "O formulário do anúncio está inválido.");
+    }
+
+    const rawAd = form.get("ad");
+    if (typeof rawAd !== "string") {
+      throw new HttpError(400, "Os dados do anúncio não foram enviados.");
+    }
+    let submitted: Record<string, unknown>;
+    try {
+      submitted = JSON.parse(rawAd);
+    } catch {
+      throw new HttpError(400, "Os dados do anúncio estão em formato inválido.");
+    }
+
+    const title = typeof submitted.title === "string" ? submitted.title.trim() : "";
+    const category = typeof submitted.category === "string" ? submitted.category.trim() : "";
+    const description = typeof submitted.description === "string" ? submitted.description.trim() : "";
+    const location = typeof submitted.location === "string" ? submitted.location.trim() : "";
+    const seller = typeof submitted.seller === "string" ? submitted.seller.trim() : "";
+    const phone = typeof submitted.phone === "string" ? submitted.phone.trim() : "";
+    const price = Number(submitted.price);
+    const adId = submitted.id === null || submitted.id === undefined || submitted.id === ""
+      ? null
+      : String(submitted.id);
+    adIdForLog = adId;
+
+    if (!title || title.length > 80) throw new HttpError(400, "O título deve ter até 80 caracteres.");
+    if (!description || description.length > 5000) {
+      throw new HttpError(400, "A descrição deve ter entre 1 e 5000 caracteres.");
+    }
+    if (!category || category.length > 100) throw new HttpError(400, "A categoria do anúncio é inválida.");
+    if (!location || location.length > 120) throw new HttpError(400, "A localidade do anúncio é inválida.");
+    if (!seller || seller.length > 100) throw new HttpError(400, "Informe um nome válido para o anúncio.");
+    if (!phone || phone.length > 30) throw new HttpError(400, "Informe um telefone válido para o anúncio.");
+    if (!Number.isFinite(price) || price < 0) throw new HttpError(400, "O preço informado é inválido.");
+    if (adId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(adId)) {
+      throw new HttpError(400, "O identificador do anúncio é inválido.");
+    }
+
+    const keptImageUrls = submitted.kept_image_urls;
+    if (!Array.isArray(keptImageUrls) || keptImageUrls.some(url => typeof url !== "string")) {
+      throw new HttpError(400, "A lista de fotos mantidas é inválida.");
+    }
+
+    const rawFiles = form.getAll("images");
+    const newFiles: File[] = [];
+    for (const value of rawFiles) {
+      if (!(value instanceof File) || value.size === 0) {
+        throw new HttpError(422, "Uma das fotos enviadas está vazia ou inválida.");
+      }
+      if (!ALLOWED_MIME_TYPES.has(value.type)) {
+        throw new HttpError(422, "Use somente fotos JPEG, PNG, WEBP ou GIF.");
+      }
+      if (value.size > MAX_PHOTO_SIZE) {
+        throw new HttpError(422, "Cada foto deve ter no máximo 5 MB.");
+      }
+      newFiles.push(value);
+    }
+    if (keptImageUrls.length + newFiles.length > MAX_PHOTOS) {
+      throw new HttpError(422, "Cada anúncio pode ter no máximo 3 fotos.");
+    }
+
+    let existingImages: string[] = [];
+    if (adId) {
+      const { data: existingAd, error: existingError } = await adminClient
+        .from("ads")
+        .select("id,user_id,image_urls,image_url")
+        .eq("id", adId)
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (existingError) {
+        console.error("Falha ao localizar anúncio para edição:", existingError.message);
+        throw new HttpError(500, "Não foi possível localizar o anúncio para edição.");
+      }
+      if (!existingAd) throw new HttpError(404, "Esse anúncio não pertence à sua conta.");
+      existingImages = Array.isArray(existingAd.image_urls) && existingAd.image_urls.length
+        ? existingAd.image_urls.filter(Boolean)
+        : (existingAd.image_url ? [existingAd.image_url] : []);
+      if (keptImageUrls.some(url => !existingImages.includes(url))) {
+        throw new HttpError(403, "Uma das fotos não pertence a este anúncio.");
+      }
+    } else if (keptImageUrls.length > 0) {
+      throw new HttpError(400, "Um anúncio novo não pode reutilizar fotos de outro anúncio.");
+    }
+
+    const publicImagePrefix = `${supabaseUrl}/storage/v1/object/public/${PHOTO_BUCKET}/`;
+    const validateOwnedImageUrl = (url: string) => {
+      let parsed: URL;
+      try {
+        parsed = new URL(url);
+      } catch {
+        throw new HttpError(400, "Uma das fotos do anúncio tem endereço inválido.");
+      }
+      if (
+        parsed.origin !== new URL(supabaseUrl).origin ||
+        !parsed.href.startsWith(publicImagePrefix) ||
+        !parsed.pathname.startsWith(`/storage/v1/object/public/${PHOTO_BUCKET}/${userId}/`)
+      ) {
+        throw new HttpError(403, "Uma das fotos não pertence à sua conta.");
+      }
+    };
+    for (const url of keptImageUrls) validateOwnedImageUrl(url);
+
+    const newPhotos: Photo[] = [];
+    for (const file of newFiles) {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (!matchesImageSignature(bytes, file.type)) {
+        throw new HttpError(422, "O conteúdo de uma foto não corresponde ao formato declarado.");
+      }
+      newPhotos.push({ bytes, mimeType: file.type, base64: bytesToBase64(bytes) });
+    }
+
+    const keptPhotos = await Promise.all(keptImageUrls.map(async (url): Promise<Photo> => {
+      const response = await fetchWithTimeout(url, { method: "GET" });
+      if (!response.ok) {
+        throw new HttpError(503, "Não foi possível verificar uma foto já publicada.");
+      }
+      const mimeType = (response.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+      if (!ALLOWED_MIME_TYPES.has(mimeType)) {
+        throw new HttpError(422, "Uma das fotos mantidas tem um formato não permitido.");
+      }
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (bytes.length > MAX_PHOTO_SIZE || !matchesImageSignature(bytes, mimeType)) {
+        throw new HttpError(422, "Uma das fotos mantidas excede o limite ou tem formato inválido.");
+      }
+      return { bytes, mimeType, base64: bytesToBase64(bytes) };
+    }));
+
+    const jobId = crypto.randomUUID();
+    const row = {
+      title,
+      category,
+      price,
+      description,
+      location,
+      seller,
+      phone,
+      image_url: keptImageUrls[0] || null,
+      image_urls: keptImageUrls,
+      user_id: userId,
+      moderation_status: "pending",
+      moderation_reason: null,
+      moderated_at: null,
+      moderation_job_id: jobId,
+    };
+
+    const saveResult = adId
+      ? await adminClient.from("ads").update(row).eq("id", adId).eq("user_id", userId).select("*").maybeSingle()
+      : await adminClient.from("ads").insert(row).select("*").single();
+    if (saveResult.error || !saveResult.data) {
+      console.error("Falha ao salvar anúncio pendente:", saveResult.error?.message || "registro não encontrado");
+      throw new HttpError(500, "Não foi possível criar o anúncio para verificação.");
+    }
+    adIdForLog = saveResult.data.id;
+
+    EdgeRuntime.waitUntil(moderatePendingAd({
+      adminClient,
+      userId,
+      adId: saveResult.data.id,
+      jobId,
+      title,
+      category,
+      description,
+      keptImageUrls,
+      keptPhotos,
+      newPhotos,
+      openAiKey,
+      visualModerationUrl: Deno.env.get("VISUAL_MODERATION_URL"),
+      visualModerationKey: Deno.env.get("VISUAL_MODERATION_API_KEY") || "",
+    }));
+
+    return jsonResponse({ ad: saveResult.data }, 202);
+  } catch (error) {
+    const status = error instanceof HttpError ? error.status : 500;
+    const message = error instanceof HttpError
+      ? error.message
+      : "Não foi possível verificar ou publicar o anúncio. Ele não foi publicado.";
+    console.error("Falha na função de moderação:", error);
+
+    if (adminClient && userId && status >= 500) {
+      const { error: logError } = await adminClient.from("moderation_logs").insert({
+        user_id: userId,
+        ad_id: adIdForLog,
+        decision: "error",
+        reason: "Falha na verificação ou publicação do anúncio.",
+      });
+      if (logError) console.error("Falha ao gravar erro de moderação:", logError.message);
+    }
+
+    return jsonResponse({ error: message }, status);
+  }
+});

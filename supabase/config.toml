@@ -1,0 +1,4 @@
+project_id = "xnokiwccbzvmrajtzzuz"
+
+[functions.moderate-and-publish-ad]
+verify_jwt = true
