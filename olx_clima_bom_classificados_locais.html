@@ -1,0 +1,1764 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OLX Clima Bom — Classificados e Marketplace Local | Maceió - AL</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            olx: {
+              purple: '#6E0AD6',
+              'purple-dark': '#5506A8',
+              orange: '#F28000',
+              'orange-dark': '#D97200',
+              green: '#00A859',
+              'green-dark': '#008C4A',
+              bg: '#F7F7F7',
+              dark: '#222222',
+              muted: '#666666',
+              border: '#E5E5E5'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #F7F7F7;
+      color: #222222;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* Custom scrollbar for horizontal category strip */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Smooth modal animation */
+    @keyframes modalIn {
+      from { opacity: 0; transform: scale(0.96) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .modal-animate {
+      animation: modalIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    /* Line clamp */
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    /* Subtle card hover lift */
+    .ad-card {
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    .ad-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 4px 10px -2px rgba(0, 0, 0, 0.04);
+    }
+    /* Toast transition */
+    @keyframes toastSlide {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .toast-animate {
+      animation: toastSlide 0.22s ease-out forwards;
+    }
+
+    :root {
+      --page-bg: #f7f7f8;
+      --surface: #ffffff;
+      --surface-soft: #f1f2f4;
+      --text: #202124;
+      --muted: #71717a;
+      --border: #e7e7ea;
+      --shadow: 0 8px 28px rgba(32, 33, 36, 0.08);
+    }
+
+    html[data-theme="dark"] {
+      --page-bg: #151518;
+      --surface: #1d1d21;
+      --surface-soft: #27272c;
+      --text: #f4f4f5;
+      --muted: #a1a1aa;
+      --border: #323238;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+    }
+
+    body {
+      background: var(--page-bg) !important;
+      color: var(--text) !important;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    body header,
+    body footer,
+    body section,
+    body .bg-white,
+    body [id$="Modal"] > div,
+    body #filterBar,
+    body #savedModalContent,
+    body #emptyState {
+      background-color: var(--surface) !important;
+    }
+
+    body .bg-olx-bg {
+      background-color: var(--surface-soft) !important;
+    }
+
+    body .text-olx-dark {
+      color: var(--text) !important;
+    }
+
+    body .text-olx-muted,
+    body .text-gray-400,
+    body .text-gray-500,
+    body .text-gray-700,
+    body .text-gray-800 {
+      color: var(--muted) !important;
+    }
+
+    body .border-olx-border,
+    body .border-gray-100,
+    body .border-gray-200,
+    body .border-gray-300 {
+      border-color: var(--border) !important;
+    }
+
+    body .shadow-sm,
+    body .shadow {
+      box-shadow: var(--shadow) !important;
+    }
+
+    body .ad-card,
+    body #filterBar,
+    body [id$="Modal"] > div,
+    body #emptyState {
+      border-radius: 18px;
+    }
+
+    body .ad-card {
+      border: 1px solid var(--border);
+    }
+
+    body .ad-card:hover {
+      box-shadow: var(--shadow) !important;
+    }
+
+    #themeToggle {
+      width: 40px;
+      height: 40px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: 0.2s ease;
+    }
+
+    #themeToggle:hover {
+      border-color: #6E0AD6;
+      color: #6E0AD6;
+    }
+
+    @media (max-width: 640px) {
+      body header {
+        position: sticky;
+      }
+
+      body .ad-card {
+        border-radius: 14px;
+      }
+
+      body #adsGrid {
+        gap: 10px;
+      }
+
+      body #createAdForm,
+      body #savedModalContent {
+        padding: 14px;
+      }
+
+      #themeToggle {
+        width: 36px;
+        height: 36px;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ==================== HEADER ==================== -->
+  <header class="sticky top-0 z-40 bg-white border-b border-olx-border shadow-sm">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+      <!-- Top Row: Logo + Search (Desktop) + Actions -->
+      <div class="flex items-center justify-between h-16 sm:h-20 gap-3 sm:gap-4">
+        
+        <!-- Logo -->
+        <a href="#" onclick="resetFilters(); return false;" class="flex items-center gap-2 shrink-0 group">
+          <div class="flex items-center">
+            <span class="text-2xl sm:text-3xl font-extrabold tracking-tighter text-olx-purple leading-none">OLX</span>
+          </div>
+          <div class="flex flex-col border-l-2 border-olx-orange pl-2 leading-tight">
+            <span class="text-xs sm:text-sm font-bold text-olx-dark group-hover:text-olx-purple transition-colors">Clima Bom</span>
+            <span class="text-[10px] font-medium text-olx-muted flex items-center gap-0.5">
+              <i data-lucide="map-pin" class="w-2.5 h-2.5 text-olx-green"></i> Maceió - AL
+            </span>
+          </div>
+        </a>
+
+        <!-- Search Bar (Desktop) -->
+        <div class="hidden md:flex flex-1 max-w-2xl items-center bg-olx-bg border border-gray-300 rounded-xl overflow-hidden focus-within:border-olx-purple focus-within:ring-2 focus-within:ring-olx-purple/15 transition-all">
+          <div class="flex-1 flex items-center px-3">
+            <input
+              type="text"
+              id="searchInputDesktop"
+              oninput="syncSearch(this.value)"
+              placeholder="Estou procurando por... (ex: iPhone, moto, frete, casa)"
+              class="w-full py-2.5 bg-transparent text-sm outline-none text-olx-dark placeholder:text-gray-400"
+            />
+          </div>
+          <div class="h-6 w-px bg-gray-300"></div>
+          <div class="flex items-center px-2.5 bg-white/70">
+            <i data-lucide="map-pin" class="w-4 h-4 text-olx-purple mr-1.5 shrink-0"></i>
+            <select
+              id="locationSelectDesktop"
+              onchange="syncLocation(this.value)"
+              class="bg-transparent text-xs font-medium text-olx-dark py-2.5 pr-1 outline-none cursor-pointer max-w-[165px]"
+              aria-label="Filtrar por localidade no Clima Bom"
+            >
+              <option value="Todos">Todo o Clima Bom</option>
+              <option value="Clima Bom I">Clima Bom I</option>
+              <option value="Clima Bom II">Clima Bom II</option>
+              <option value="Conjunto Rosane Collor">Conj. Rosane Collor</option>
+              <option value="Osman Loureiro">Osman Loureiro</option>
+              <option value="Feirinha do Clima Bom">Feirinha</option>
+              <option value="Próximo ao Terminal">Próx. ao Terminal</option>
+              <option value="Conjunto Carminha">Conj. Carminha</option>
+            </select>
+          </div>
+          <button
+            onclick="applyFilters()"
+            class="bg-olx-purple hover:bg-olx-purple-dark text-white px-4 py-2.5 transition-colors flex items-center justify-center"
+            title="Buscar anúncios"
+          >
+            <i data-lucide="search" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button
+            id="themeToggle"
+            type="button"
+            onclick="toggleTheme()"
+            title="Alternar tema"
+            aria-label="Alternar entre tema claro e escuro"
+          >
+            <i id="themeIcon" data-lucide="moon" class="w-4 h-4"></i>
+          </button>
+
+          <!-- Favoritos -->
+          <button
+            onclick="openSavedModal('favorites')"
+            class="relative flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-olx-dark hover:bg-purple-50 hover:text-olx-purple transition-colors text-xs sm:text-sm font-medium"
+            title="Meus Favoritos"
+          >
+            <i data-lucide="heart" class="w-5 h-5"></i>
+            <span class="hidden lg:inline">Favoritos</span>
+            <span id="favCountBadge" class="hidden absolute -top-0.5 -right-0.5 bg-olx-purple text-white text-[10px] font-bold w-4 h-4 rounded-full items-center justify-center">0</span>
+          </button>
+
+          <!-- Meus Anúncios -->
+          <button
+            onclick="openSavedModal('myads')"
+            class="relative flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-olx-dark hover:bg-purple-50 hover:text-olx-purple transition-colors text-xs sm:text-sm font-medium"
+            title="Meus Anúncios"
+          >
+            <i data-lucide="layout-list" class="w-5 h-5"></i>
+            <span class="hidden lg:inline">Meus Anúncios</span>
+            <span id="myAdsCountBadge" class="hidden absolute -top-0.5 -right-0.5 bg-olx-green text-white text-[10px] font-bold w-4 h-4 rounded-full items-center justify-center">0</span>
+          </button>
+
+          <!-- Anunciar grátis CTA -->
+          <button
+            onclick="openCreateModal()"
+            class="flex items-center gap-1.5 bg-olx-orange hover:bg-olx-orange-dark text-white font-bold text-xs sm:text-sm px-3 sm:px-5 py-2.5 rounded-full shadow-sm hover:shadow transition-all active:scale-95"
+          >
+            <i data-lucide="plus-circle" class="w-4 h-4 shrink-0"></i>
+            <span class="whitespace-nowrap">Anunciar grátis</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Search Bar (Mobile) -->
+      <div class="md:hidden pb-3 space-y-2">
+        <div class="flex items-center bg-olx-bg border border-gray-300 rounded-xl overflow-hidden focus-within:border-olx-purple">
+          <input
+            type="text"
+            id="searchInputMobile"
+            oninput="syncSearch(this.value)"
+            placeholder="Buscar no Clima Bom..."
+            class="flex-1 px-3 py-2.5 bg-transparent text-sm outline-none"
+          />
+          <button onclick="applyFilters()" class="bg-olx-purple text-white px-3.5 py-2.5" aria-label="Buscar">
+            <i data-lucide="search" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <div class="flex items-center gap-2">
+          <div class="flex-1 flex items-center bg-olx-bg border border-gray-200 rounded-lg px-2.5 py-1.5">
+            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-olx-purple mr-1.5 shrink-0"></i>
+            <select
+              id="locationSelectMobile"
+              onchange="syncLocation(this.value)"
+              class="w-full bg-transparent text-xs font-medium text-olx-dark outline-none"
+            >
+              <option value="Todos">Todo o Clima Bom</option>
+              <option value="Clima Bom I">Clima Bom I</option>
+              <option value="Clima Bom II">Clima Bom II</option>
+              <option value="Conjunto Rosane Collor">Conj. Rosane Collor</option>
+              <option value="Osman Loureiro">Osman Loureiro</option>
+              <option value="Feirinha do Clima Bom">Feirinha</option>
+              <option value="Próximo ao Terminal">Próx. ao Terminal</option>
+              <option value="Conjunto Carminha">Conj. Carminha</option>
+            </select>
+          </div>
+          <button
+            onclick="toggleMobileFilters()"
+            class="flex items-center gap-1 bg-white border border-gray-300 rounded-lg px-3 py-1.5 text-xs font-semibold text-olx-dark"
+          >
+            <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-olx-purple"></i> Filtros
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== HERO BANNER / CATEGORIES ==================== -->
+  <section class="bg-white border-b border-olx-border">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-4 pb-3">
+      <!-- Local community notice strip -->
+      <div class="hidden sm:flex items-center justify-between bg-gradient-to-r from-olx-purple to-[#8B2BE2] text-white rounded-2xl px-6 py-4 mb-5 shadow-sm">
+        <div class="flex items-center gap-4">
+          <div class="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center shrink-0">
+            <i data-lucide="store" class="w-6 h-6 text-olx-orange bg-white rounded-lg p-1"></i>
+          </div>
+          <div>
+            <h1 class="text-lg font-extrabold tracking-tight">Compre, venda e contrate no Clima Bom!</h1>
+            <p class="text-xs text-purple-100 mt-0.5">O classificado mais rápido de Maceió - AL. Negocie direto com vizinhos pelo WhatsApp, sem taxas.</p>
+          </div>
+        </div>
+        <button
+          onclick="openCreateModal()"
+          class="bg-olx-orange hover:bg-olx-orange-dark text-white text-sm font-bold px-5 py-2.5 rounded-full shadow transition-transform active:scale-95 shrink-0"
+        >
+          Publicar agora
+        </button>
+      </div>
+
+      <!-- Interactive Category Strip -->
+      <div id="categoryStrip" class="flex items-center gap-2 sm:gap-3 overflow-x-auto no-scrollbar pb-2">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-6">
+
+    <!-- Filter & Sort Bar -->
+    <div id="filterBar" class="bg-white rounded-2xl border border-olx-border p-3 sm:p-4 mb-5 shadow-sm hidden md:flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <span class="text-xs font-bold uppercase tracking-wider text-olx-muted flex items-center gap-1.5 mr-1">
+          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-olx-purple"></i> Faixa de Preço
+        </span>
+        <div class="flex items-center gap-1.5">
+          <div class="relative">
+            <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-gray-400">R$</span>
+            <input
+              type="number"
+              id="minPrice"
+              min="0"
+              placeholder="Mín"
+              oninput="applyFilters()"
+              class="w-28 pl-8 pr-2 py-1.5 bg-olx-bg border border-gray-200 rounded-lg text-xs outline-none focus:border-olx-purple"
+            />
+          </div>
+          <span class="text-gray-400 text-xs">até</span>
+          <div class="relative">
+            <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-gray-400">R$</span>
+            <input
+              type="number"
+              id="maxPrice"
+              min="0"
+              placeholder="Máx"
+              oninput="applyFilters()"
+              class="w-28 pl-8 pr-2 py-1.5 bg-olx-bg border border-gray-200 rounded-lg text-xs outline-none focus:border-olx-purple"
+            />
+          </div>
+        </div>
+        <button
+          id="clearFiltersBtn"
+          onclick="resetFilters()"
+          class="hidden text-xs font-semibold text-olx-purple hover:underline ml-1"
+        >
+          Limpar filtros
+        </button>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <label for="sortSelect" class="text-xs font-semibold text-olx-muted">Ordenar por:</label>
+        <select
+          id="sortSelect"
+          onchange="applyFilters()"
+          class="bg-olx-bg border border-gray-200 rounded-lg px-3 py-1.5 text-xs font-semibold text-olx-dark outline-none focus:border-olx-purple cursor-pointer"
+        >
+          <option value="recent">Mais recentes</option>
+          <option value="price_asc">Menor preço</option>
+          <option value="price_desc">Maior preço</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Results Header -->
+    <div class="flex items-center justify-between mb-4">
+      <div>
+        <h2 id="resultsTitle" class="text-base sm:text-xl font-bold text-olx-dark">Anúncios no Clima Bom</h2>
+        <p id="resultsCount" class="text-xs text-olx-muted mt-0.5">Carregando anúncios...</p>
+      </div>
+      <div class="hidden sm:flex items-center gap-1.5 text-xs font-medium text-olx-green bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-full">
+        <span class="w-2 h-2 rounded-full bg-olx-green animate-pulse"></span>
+        Atualizado agora
+      </div>
+    </div>
+
+    <!-- Listings Grid -->
+    <div id="adsGrid" class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+      <!-- Populated by JS -->
+    </div>
+
+    <!-- Empty State -->
+    <div id="emptyState" class="hidden flex-col items-center justify-center py-16 px-4 text-center bg-white rounded-2xl border border-olx-border mt-2">
+      <div class="w-16 h-16 rounded-full bg-purple-50 flex items-center justify-center mb-4">
+        <i data-lucide="search-x" class="w-8 h-8 text-olx-purple"></i>
+      </div>
+      <h3 class="text-lg font-bold text-olx-dark">Nenhum anúncio encontrado</h3>
+      <p class="text-sm text-olx-muted max-w-sm mt-1">Tente buscar com outras palavras, mudar a região do Clima Bom ou limpar os filtros de preço.</p>
+      <div class="flex flex-wrap justify-center gap-2 mt-5">
+        <button onclick="resetFilters()" class="px-4 py-2 rounded-xl border border-olx-purple text-olx-purple font-semibold text-sm hover:bg-purple-50 transition-colors">
+          Limpar filtros
+        </button>
+        <button onclick="openCreateModal()" class="px-4 py-2 rounded-xl bg-olx-orange text-white font-semibold text-sm hover:bg-olx-orange-dark transition-colors">
+          Anunciar grátis
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- ==================== FOOTER ==================== -->
+  <footer class="bg-white border-t border-olx-border mt-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div class="flex flex-col md:flex-row items-center justify-between gap-4">
+        <div class="flex items-center gap-3 text-center md:text-left">
+          <span class="text-2xl font-extrabold tracking-tighter text-olx-purple">OLX</span>
+          <div class="border-l-2 border-olx-orange pl-3">
+            <p class="text-sm font-bold text-olx-dark">OLX Clima Bom — Maceió, AL</p>
+            <p class="text-xs text-olx-muted">Marketplace comunitário e classificados locais do nosso bairro.</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-4 text-xs text-olx-muted">
+          <button onclick="openCreateModal()" class="hover:text-olx-purple font-medium">Publicar anúncio</button>
+          <button onclick="openSavedModal('favorites')" class="hover:text-olx-purple font-medium">Favoritos</button>
+          <button onclick="openSavedModal('myads')" class="hover:text-olx-purple font-medium">Meus anúncios</button>
+          <span class="text-gray-300">|</span>
+          <span>© 2026 OLX Clima Bom</span>
+        </div>
+      </div>
+      <p class="text-[11px] text-center text-gray-400 mt-5">
+        Dica de segurança: ao comprar ou vender no bairro, prefira locais movimentados e iluminados (como próximo ao Terminal do Clima Bom, praças ou avenidas principais) e só faça o pagamento após conferir o produto.
+      </p>
+    </div>
+  </footer>
+
+  <!-- ==================== MODAL: AD DETAILS ==================== -->
+  <div id="detailModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto" onclick="if(event.target===this) closeDetailModal()">
+    <div class="modal-animate bg-white w-full max-w-3xl rounded-2xl overflow-hidden shadow-2xl my-auto max-h-[92vh] flex flex-col">
+      <!-- Modal Header -->
+      <div class="flex items-center justify-between px-4 sm:px-6 py-3 border-b border-olx-border shrink-0">
+        <div class="flex items-center gap-2">
+          <span id="detailCategoryBadge" class="text-xs font-semibold text-olx-purple bg-purple-50 px-2.5 py-1 rounded-full">Categoria</span>
+          <span id="detailFeaturedBadge" class="hidden text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">Destaque</span>
+        </div>
+        <button onclick="closeDetailModal()" class="p-1.5 rounded-full hover:bg-gray-100 text-gray-500 transition-colors" aria-label="Fechar">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="overflow-y-auto flex-1">
+        <div class="grid grid-cols-1 md:grid-cols-2">
+          <!-- Image Side -->
+          <div class="relative bg-gray-100 aspect-[4/3] md:aspect-auto md:min-h-[340px]">
+            <img id="detailImage" src="" alt="" class="w-full h-full object-cover" />
+            <button
+              id="detailFavBtn"
+              onclick="toggleFavoriteFromDetail()"
+              class="absolute top-3 right-3 w-10 h-10 rounded-full bg-white/95 shadow-md flex items-center justify-center hover:scale-105 transition-transform"
+              title="Favoritar anúncio"
+            >
+              <i data-lucide="heart" class="w-5 h-5 text-gray-600"></i>
+            </button>
+          </div>
+
+          <!-- Info Side -->
+          <div class="p-4 sm:p-6 flex flex-col justify-between gap-4">
+            <div>
+              <p id="detailPrice" class="text-2xl sm:text-3xl font-extrabold text-olx-dark">R$ 0</p>
+              <h2 id="detailTitle" class="text-lg sm:text-xl font-bold text-olx-dark mt-1 leading-snug">Título do Anúncio</h2>
+
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-olx-muted mt-3">
+                <span class="flex items-center gap-1"><i data-lucide="map-pin" class="w-3.5 h-3.5 text-olx-purple"></i> <span id="detailLocation">Clima Bom</span>, Maceió - AL</span>
+                <span class="flex items-center gap-1"><i data-lucide="clock" class="w-3.5 h-3.5 text-gray-400"></i> <span id="detailTime">Hoje</span></span>
+              </div>
+
+              <div class="mt-4 pt-4 border-t border-gray-100">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-olx-muted mb-1.5">Descrição</h3>
+                <p id="detailDescription" class="text-sm text-gray-700 leading-relaxed whitespace-pre-line"></p>
+              </div>
+            </div>
+
+            <!-- Seller Box & CTA -->
+            <div class="bg-olx-bg rounded-xl p-3.5 border border-gray-200">
+              <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-10 h-10 rounded-full bg-olx-purple text-white font-bold flex items-center justify-center text-sm" id="detailSellerInitials">VC</div>
+                  <div>
+                    <p id="detailSellerName" class="text-sm font-bold text-olx-dark">Vendedor</p>
+                    <p class="text-[11px] text-olx-muted">Anunciante local • Clima Bom</p>
+                  </div>
+                </div>
+                <span class="text-[11px] font-semibold text-olx-green flex items-center gap-1">
+                  <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Verificado
+                </span>
+              </div>
+
+              <div class="flex flex-col sm:flex-row gap-2">
+                <a
+                  id="detailWhatsAppBtn"
+                  href="#"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="flex-1 bg-olx-green hover:bg-olx-green-dark text-white font-bold text-sm py-3 px-4 rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95"
+                >
+                  <i data-lucide="message-circle" class="w-5 h-5"></i>
+                  Chamar no WhatsApp
+                </a>
+                <button
+                  onclick="copyAdLink()"
+                  class="px-3.5 py-3 rounded-xl border border-gray-300 bg-white hover:bg-gray-50 text-olx-dark text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors"
+                  title="Copiar resumo"
+                >
+                  <i data-lucide="share-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CREATE AD (ANUNCIAR GRÁTIS) ==================== -->
+  <div id="createModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto" onclick="if(event.target===this) closeCreateModal()">
+    <div class="modal-animate bg-white w-full max-w-2xl rounded-2xl overflow-hidden shadow-2xl my-auto max-h-[92vh] flex flex-col">
+      <!-- Header -->
+      <div class="bg-olx-purple text-white px-5 py-4 flex items-center justify-between shrink-0">
+        <div>
+          <h2 class="text-lg font-extrabold">Anunciar grátis no Clima Bom</h2>
+          <p class="text-xs text-purple-100">Seu anúncio aparece na hora para os vizinhos do bairro!</p>
+        </div>
+        <button onclick="closeCreateModal()" class="p-1.5 rounded-full hover:bg-white/15 text-white transition-colors">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Form -->
+      <form id="createAdForm" onsubmit="handleCreateAd(event)" class="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1">
+        <p id="databaseStatus" role="status" class="rounded-xl bg-purple-50 px-3 py-2 text-xs text-olx-purple"></p>
+        <!-- Title -->
+        <div>
+          <label class="block text-xs font-bold text-olx-dark mb-1">Título do anúncio *</label>
+          <input
+            type="text"
+            id="adTitle"
+            required
+            maxlength="80"
+            placeholder="Ex: iPhone 12 128GB novo, Frete com Saveiro, Sofá 3 lugares..."
+            class="w-full px-3.5 py-2.5 bg-olx-bg border border-gray-300 rounded-xl text-sm outline-none focus:border-olx-purple focus:bg-white transition-all"
+          />
+        </div>
+
+        <!-- Category & Price -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-bold text-olx-dark mb-1">Categoria *</label>
+            <select
+              id="adCategory"
+              required
+              class="w-full px-3.5 py-2.5 bg-olx-bg border border-gray-300 rounded-xl text-sm outline-none focus:border-olx-purple focus:bg-white"
+            >
+              <option value="Imóveis">Imóveis</option>
+              <option value="Autos e Moto">Autos e Moto</option>
+              <option value="Eletrônicos e Celulares" selected>Eletrônicos e Celulares</option>
+              <option value="Móveis e Casa">Móveis e Casa</option>
+              <option value="Eletrodomésticos">Eletrodomésticos</option>
+              <option value="Serviços Locais">Serviços Locais</option>
+              <option value="Moda e Calçados">Moda e Calçados</option>
+              <option value="Variedades">Variedades</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-olx-dark mb-1">Preço (R$) *</label>
+            <input
+              type="number"
+              id="adPrice"
+              required
+              min="0"
+              step="0.01"
+              placeholder="Ex: 1500 (ou 0 para a combinar)"
+              class="w-full px-3.5 py-2.5 bg-olx-bg border border-gray-300 rounded-xl text-sm outline-none focus:border-olx-purple focus:bg-white"
+            />
+          </div>
+        </div>
+
+        <!-- Description -->
+        <div>
+          <label class="block text-xs font-bold text-olx-dark mb-1">Descrição detalhada *</label>
+          <textarea
+            id="adDescription"
+            required
+            rows="3"
+            placeholder="Informe o estado do produto, tempo de uso, se aceita troca/PIX/cartão, ou detalhes do serviço..."
+            class="w-full px-3.5 py-2.5 bg-olx-bg border border-gray-300 rounded-xl text-sm outline-none focus:border-olx-purple focus:bg-white resize-none"
+          ></textarea>
+        </div>
+
+        <!-- Location & Seller Info -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <div>
+            <label class="block text-xs font-bold text-olx-dark mb-1">Região no Clima Bom *</label>
+            <select
+              id="adLocation"
+              required
+              class="w-full px-3 py-2.5 bg-olx-bg border border-gray-300 rounded-xl text-sm outline-none focus:border-olx-purple focus:bg-white"
+            >
+              <option value="Clima Bom I">Clima Bom I</option>
+              <option value="Clima Bom II">Clima Bom II</option>
+              <option value="Conjunto Rosane Collor">Conj. Rosane Collor</option>
+              <option value="Osman Loureiro">Osman Loureiro</option>
+              <option value="Feirinha do Clima Bom">Feirinha</option>
+              <option value="Próximo ao Terminal">Próx. ao Terminal</option>
+              <option value="Conjunto Carminha">Conj. Carminha</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-olx-dark mb-1">Seu nome *</label>
+            <input
+              type="text"
+              id="adSeller"
+              required
+              placeholder="Ex: João Silva"
+              class="w-full px-3 py-2.5 bg-olx-bg border border-gray-300 rounded-xl text-sm outline-none focus:border-olx-purple focus:bg-white"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-olx-dark mb-1">WhatsApp (com DDD) *</label>
+            <input
+              type="tel"
+              id="adPhone"
+              required
+              placeholder="82 99999-9999"
+              class="w-full px-3 py-2.5 bg-olx-bg border border-gray-300 rounded-xl text-sm outline-none focus:border-olx-purple focus:bg-white"
+            />
+          </div>
+        </div>
+
+        <!-- Image Upload -->
+        <div>
+          <label class="block text-xs font-bold text-olx-dark mb-1">Foto do anúncio (opcional)</label>
+          <div class="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+            <label class="flex-1 w-full cursor-pointer flex items-center justify-center gap-2 border-2 border-dashed border-gray-300 hover:border-olx-purple rounded-xl py-4 px-4 bg-olx-bg transition-colors">
+              <i data-lucide="image-plus" class="w-5 h-5 text-olx-purple"></i>
+              <span class="text-xs font-semibold text-olx-dark">Escolher foto do dispositivo</span>
+              <input type="file" id="adImageFile" accept="image/*" onchange="previewUploadedImage(event)" class="hidden" />
+            </label>
+            <div id="imagePreviewWrap" class="hidden relative w-24 h-20 rounded-xl overflow-hidden border border-gray-200 shrink-0">
+              <img id="imagePreview" src="" alt="Preview" class="w-full h-full object-cover" />
+              <button type="button" onclick="clearUploadedImage()" class="absolute top-1 right-1 bg-black/70 text-white rounded-full p-0.5 hover:bg-black">
+                <i data-lucide="x" class="w-3 h-3"></i>
+              </button>
+            </div>
+          </div>
+          <p class="text-[11px] text-olx-muted mt-1">Se não enviar foto, usaremos uma capa ilustrativa automática da categoria. No modo online, a foto e o anúncio ficam públicos e não podem ser excluídos sem login.</p>
+        </div>
+
+        <!-- Submit -->
+        <div class="pt-2 flex items-center justify-end gap-2 border-t border-gray-100">
+          <button type="button" onclick="closeCreateModal()" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-olx-muted hover:bg-gray-100 transition-colors">
+            Cancelar
+          </button>
+          <button type="submit" class="bg-olx-orange hover:bg-olx-orange-dark text-white font-bold text-sm px-6 py-2.5 rounded-full shadow transition-all active:scale-95 flex items-center gap-1.5">
+            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+            Publicar anúncio grátis
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: FAVORITOS / MEUS ANÚNCIOS ==================== -->
+  <div id="savedModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto" onclick="if(event.target===this) closeSavedModal()">
+    <div class="modal-animate bg-white w-full max-w-2xl rounded-2xl overflow-hidden shadow-2xl my-auto max-h-[88vh] flex flex-col">
+      <!-- Header with Tabs -->
+      <div class="px-4 sm:px-6 pt-4 border-b border-olx-border shrink-0">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-lg font-extrabold text-olx-dark">Minha Conta Local</h2>
+          <button onclick="closeSavedModal()" class="p-1.5 rounded-full hover:bg-gray-100 text-gray-500">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+        <div class="flex gap-4">
+          <button id="tabFavorites" onclick="switchSavedTab('favorites')" class="pb-2.5 text-sm font-bold border-b-2 border-olx-purple text-olx-purple flex items-center gap-1.5">
+            <i data-lucide="heart" class="w-4 h-4"></i> Favoritos
+          </button>
+          <button id="tabMyAds" onclick="switchSavedTab('myads')" class="pb-2.5 text-sm font-semibold border-b-2 border-transparent text-olx-muted hover:text-olx-dark flex items-center gap-1.5">
+            <i data-lucide="layout-list" class="w-4 h-4"></i> Meus Anúncios
+          </button>
+        </div>
+      </div>
+
+      <!-- Content -->
+      <div id="savedModalContent" class="p-4 sm:p-6 overflow-y-auto space-y-3 flex-1 bg-olx-bg/50">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toastContainer" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] pointer-events-none flex flex-col items-center gap-2"></div>
+
+  <!-- ==================== JAVASCRIPT ==================== -->
+  <script>
+    // Storage Keys
+    const STORAGE_MY_ADS = 'olx_climabom_my_ads_v1';
+    const STORAGE_FAVS = 'olx_climabom_favs_v1';
+    const STORAGE_THEME = 'olx_climabom_theme_v1';
+    const SUPABASE_URL = 'https://xnokiwccbzvmrajtzzuz.supabase.co'; // Supabase project URL (Project Settings > API)
+    const SUPABASE_ANON_KEY = 'sb_publishable_7UHAN9gNmRafI1S7cKbQ7A_qrFtEs6N'; // Public publishable key; never put the secret key here
+    const SUPABASE_BUCKET = 'ad-photos';
+    let cloudAds = [];
+
+    function isCloudConfigured() {
+      return SUPABASE_URL.startsWith('https://') && SUPABASE_ANON_KEY.length > 0;
+    }
+
+    function supabaseBaseUrl() {
+      return SUPABASE_URL.replace(/\/+$/, '');
+    }
+
+    // Categories Configuration
+    const CATEGORIES = [
+      { id: 'Todos', label: 'Todos', icon: 'layout-grid', color: '#6E0AD6' },
+      { id: 'Imóveis', label: 'Imóveis', icon: 'home', color: '#2563EB' },
+      { id: 'Autos e Moto', label: 'Autos e Moto', icon: 'bike', color: '#DC2626' },
+      { id: 'Eletrônicos e Celulares', label: 'Eletrônicos', icon: 'smartphone', color: '#7C3AED' },
+      { id: 'Móveis e Casa', label: 'Móveis e Casa', icon: 'sofa', color: '#D97706' },
+      { id: 'Eletrodomésticos', label: 'Eletro', icon: 'refrigerator', color: '#0891B2' },
+      { id: 'Serviços Locais', label: 'Serviços', icon: 'wrench', color: '#00A859' },
+      { id: 'Moda e Calçados', label: 'Moda', icon: 'shirt', color: '#DB2777' },
+      { id: 'Variedades', label: 'Variedades', icon: 'package', color: '#4B5563' }
+    ];
+
+    // Helper: Placeholder image URL by category
+    function getCategoryPlaceholder(category, text) {
+      const palette = {
+        'Imóveis': ['1D4ED8', 'FFFFFF'],
+        'Autos e Moto': ['B91C1C', 'FFFFFF'],
+        'Eletrônicos e Celulares': ['6E0AD6', 'FFFFFF'],
+        'Móveis e Casa': ['B45309', 'FFFFFF'],
+        'Eletrodomésticos': ['0E7490', 'FFFFFF'],
+        'Serviços Locais': ['00A859', 'FFFFFF'],
+        'Moda e Calçados': ['BE185D', 'FFFFFF'],
+        'Variedades': ['374151', 'FFFFFF']
+      };
+      const [bg, fg] = palette[category] || ['6E0AD6', 'FFFFFF'];
+      const label = encodeURIComponent(text || category);
+      return `https://placehold.co/600x450/${bg}/${fg}?text=${label}`;
+    }
+
+    // Realistic Pre-loaded Listings for Clima Bom, Maceió - AL
+    const SEED_ADS = [
+      {
+        id: 'seed-1',
+        title: 'iPhone 13 128GB Meia-Noite - Impecável c/ caixa',
+        category: 'Eletrônicos e Celulares',
+        price: 2650,
+        location: 'Clima Bom I',
+        timeLabel: 'Hoje, 13:40',
+        timestamp: Date.now() - 1000 * 60 * 12,
+        featured: true,
+        seller: 'Matheus Oliveira',
+        phone: '82999123456',
+        description: 'iPhone 13 de 128GB, saúde da bateria em 91%, sem marcas de uso, Face ID funcionando perfeitamente. Acompanha caixa, cabo original e 2 capinhas. Entrego próximo ao Terminal do Clima Bom ou na Av. Principal.',
+        image: 'https://placehold.co/600x450/4C1D95/FFFFFF?text=iPhone+13+128GB'
+      },
+      {
+        id: 'seed-2',
+        title: 'Honda XRE 190 2022 - Único dono, IPVA pago',
+        category: 'Autos e Moto',
+        price: 16800,
+        location: 'Conjunto Rosane Collor',
+        timeLabel: 'Hoje, 12:15',
+        timestamp: Date.now() - 1000 * 60 * 80,
+        featured: true,
+        seller: 'Carlos Eduardo',
+        phone: '82988234567',
+        description: 'Moto muito bem conservada, revisões feitas na Honda, apenas 18.500 km rodados. Pneus novos, pronta para transferir. Aceito cartão com acréscimo da maquininha.',
+        image: 'https://placehold.co/600x450/991B1B/FFFFFF?text=Honda+XRE+190+2022'
+      },
+      {
+        id: 'seed-3',
+        title: 'Alugo Casa 2 Quartos com garagem e quintal',
+        category: 'Imóveis',
+        price: 750,
+        location: 'Osman Loureiro',
+        timeLabel: 'Hoje, 11:05',
+        timestamp: Date.now() - 1000 * 60 * 160,
+        featured: true,
+        seller: 'Dona Maria José',
+        phone: '82996345678',
+        description: 'Casa toda na cerâmica, forrada, 2 quartos, sala ampla, cozinha americana, banheiro social, área de serviço e vaga para 1 carro. Rua tranquila e calçada no Osman Loureiro, perto de mercadinho e ponto de ônibus.',
+        image: 'https://placehold.co/600x450/1E40AF/FFFFFF?text=Casa+2+Quartos+Aluguel'
+      },
+      {
+        id: 'seed-4',
+        title: 'Sofá Retrátil e Reclinável 3 Lugares Suede Cinza',
+        category: 'Móveis e Casa',
+        price: 980,
+        location: 'Clima Bom II',
+        timeLabel: 'Hoje, 10:20',
+        timestamp: Date.now() - 1000 * 60 * 210,
+        featured: false,
+        seller: 'Fernanda Santos',
+        phone: '82991456789',
+        description: 'Sofá super confortável, 2,10m de largura, tecido suede cinza grafite. Higienizado há menos de 1 mês. Retirada no Clima Bom II (indico frete barato do bairro).',
+        image: 'https://placehold.co/600x450/92400E/FFFFFF?text=Sofa+Retratil+3+Lugares'
+      },
+      {
+        id: 'seed-5',
+        title: 'Frete e Pequenas Mudanças no Clima Bom e Maceió',
+        category: 'Serviços Locais',
+        price: 80,
+        location: 'Feirinha do Clima Bom',
+        timeLabel: 'Hoje, 09:50',
+        timestamp: Date.now() - 1000 * 60 * 260,
+        featured: true,
+        seller: 'Roberto Fretes',
+        phone: '82987567890',
+        description: 'Faço fretes, carretos e pequenas mudanças com carroceria aberta. Pontualidade, cuidado com seus móveis e preço justo a partir de R$ 80 dentro do Clima Bom, Benedito Bentes, Tabuleiro e Salvador Lyra.',
+        image: 'https://placehold.co/600x450/047857/FFFFFF?text=Frete+e+Mudancas'
+      },
+      {
+        id: 'seed-6',
+        title: 'Geladeira Brastemp Frost Free Duplex 375L',
+        category: 'Eletrodomésticos',
+        price: 1350,
+        location: 'Conjunto Carminha',
+        timeLabel: 'Hoje, 08:30',
+        timestamp: Date.now() - 1000 * 60 * 320,
+        featured: false,
+        seller: 'Luciana Almeida',
+        phone: '82993678901',
+        description: 'Geladeira gelando muito bem, nunca foi para conserto. Todas as prateleiras e gavetas intactas. Motivo da venda: comprei uma maior.',
+        image: 'https://placehold.co/600x450/0E7490/FFFFFF?text=Geladeira+Brastemp+375L'
+      },
+      {
+        id: 'seed-7',
+        title: 'Manutenção de PC, Notebook e Formatação c/ Backup',
+        category: 'Serviços Locais',
+        price: 70,
+        location: 'Clima Bom I',
+        timeLabel: 'Ontem, 19:45',
+        timestamp: Date.now() - 1000 * 60 * 900,
+        featured: false,
+        seller: 'Rafael Tech',
+        phone: '82999789012',
+        description: 'Formatação Windows 10/11, instalação de SSD, troca de pasta térmica, limpeza preventiva e remoção de vírus. Busco e entrego em domicílio no Clima Bom.',
+        image: 'https://placehold.co/600x450/065F46/FFFFFF?text=Manutencao+de+PC'
+      },
+      {
+        id: 'seed-8',
+        title: 'Kitnet mobiliada próximo ao Terminal do Clima Bom',
+        category: 'Imóveis',
+        price: 550,
+        location: 'Próximo ao Terminal',
+        timeLabel: 'Ontem, 17:10',
+        timestamp: Date.now() - 1000 * 60 * 1100,
+        featured: false,
+        seller: 'José Antônio',
+        phone: '82988890123',
+        description: 'Ideal para solteiro(a) ou casal. Água já inclusa no valor do aluguel. Perto de farmácia, lotérica, padaria e ônibus para o Centro e Ponta Verde.',
+        image: 'https://placehold.co/600x450/1D4ED8/FFFFFF?text=Kitnet+Mobiliada'
+      },
+      {
+        id: 'seed-9',
+        title: 'Tênis Nike Air Max Original Tam 41 (Pouco uso)',
+        category: 'Moda e Calçados',
+        price: 220,
+        location: 'Clima Bom II',
+        timeLabel: 'Ontem, 15:22',
+        timestamp: Date.now() - 1000 * 60 * 1250,
+        featured: false,
+        seller: 'Gabriel Lima',
+        phone: '82994901234',
+        description: 'Usado apenas 3 vezes, ficou apertado. Solado perfeito e muito confortável. Entrego no Clima Bom ou próximo à Feirinha.',
+        image: 'https://placehold.co/600x450/9D174D/FFFFFF?text=Tenis+Esportivo+41'
+      },
+      {
+        id: 'seed-10',
+        title: 'PlayStation 4 Slim 1TB + 2 Controles + 3 Jogos',
+        category: 'Eletrônicos e Celulares',
+        price: 1550,
+        location: 'Conjunto Rosane Collor',
+        timeLabel: 'Ontem, 14:00',
+        timestamp: Date.now() - 1000 * 60 * 1380,
+        featured: false,
+        seller: 'Thiago Costa',
+        phone: '82996012345',
+        description: 'PS4 Slim funcionando 100%, silencioso. Vai com 2 controles originais, cabo HDMI, cabo de força e os jogos FIFA, God of War e GTA V.',
+        image: 'https://placehold.co/600x450/5B21B6/FFFFFF?text=PS4+Slim+1TB'
+      },
+      {
+        id: 'seed-11',
+        title: 'Bicicleta Aro 29 Alumínio Freio a Disco',
+        category: 'Variedades',
+        price: 680,
+        location: 'Osman Loureiro',
+        timeLabel: '2 dias atrás',
+        timestamp: Date.now() - 1000 * 60 * 2400,
+        featured: false,
+        seller: 'Lucas Ferreira',
+        phone: '82987112233',
+        description: 'Bicicleta em ótimo estado, 21 marchas, suspensão dianteira e freio a disco nas duas rodas. Revisada recentemente.',
+        image: 'https://placehold.co/600x450/374151/FFFFFF?text=Bike+Aro+29'
+      },
+      {
+        id: 'seed-12',
+        title: 'Serviço de Marcenaria e Móveis Planejados',
+        category: 'Serviços Locais',
+        price: 0,
+        location: 'Clima Bom I',
+        timeLabel: '2 dias atrás',
+        timestamp: Date.now() - 1000 * 60 * 2700,
+        featured: false,
+        seller: 'Marcenaria Alagoas',
+        phone: '82999223344',
+        description: 'Orçamento sem compromisso! Fazemos armários de cozinha, guarda-roupas, painéis de TV e pequenos reparos em MDF em todo o Clima Bom.',
+        image: 'https://placehold.co/600x450/059669/FFFFFF?text=Moveis+Planejados'
+      }
+    ];
+
+    // App State
+    let state = {
+      selectedCategory: 'Todos',
+      searchQuery: '',
+      location: 'Todos',
+      minPrice: null,
+      maxPrice: null,
+      sortBy: 'recent',
+      activeDetailId: null,
+      uploadedImageBase64: null,
+      uploadedImageFile: null,
+      savedTab: 'favorites'
+    };
+
+    // LocalStorage helpers
+    function getMyAds() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_MY_ADS)) || [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveMyAds(list) {
+      localStorage.setItem(STORAGE_MY_ADS, JSON.stringify(list));
+    }
+
+    function getFavorites() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_FAVS)) || [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveFavorites(list) {
+      localStorage.setItem(STORAGE_FAVS, JSON.stringify(list));
+    }
+
+    function getAllAds() {
+      const myAds = getMyAds();
+      const myAdIds = new Set(myAds.map(ad => ad.id));
+      return [...myAds, ...cloudAds.filter(ad => !myAdIds.has(ad.id)), ...SEED_ADS];
+    }
+
+    function supabaseHeaders(extraHeaders = {}) {
+      return {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        ...extraHeaders
+      };
+    }
+
+    async function supabaseRequest(path, options = {}) {
+      const response = await fetch(`${supabaseBaseUrl()}${path}`, {
+        ...options,
+        headers: supabaseHeaders(options.headers || {})
+      });
+      if (!response.ok) {
+        const detail = await response.text();
+        throw new Error(detail || `Erro HTTP ${response.status}`);
+      }
+      return response.status === 204 ? null : response.json();
+    }
+
+    async function loadCloudAds() {
+      if (!isCloudConfigured()) return;
+      const rows = await supabaseRequest('/rest/v1/ads?select=*&order=created_at.desc');
+      cloudAds = rows.map(row => {
+        const timestamp = new Date(row.created_at).getTime();
+        return {
+          id: `cloud-${row.id}`,
+          cloud: true,
+          title: row.title,
+          category: row.category,
+          price: Number(row.price),
+          description: row.description,
+          location: row.location,
+          seller: row.seller,
+          phone: row.phone,
+          timestamp,
+          timeLabel: new Date(timestamp).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }),
+          featured: false,
+          image: row.image_url || getCategoryPlaceholder(row.category, row.title.slice(0, 18))
+        };
+      });
+      applyFilters();
+    }
+
+    async function uploadCloudImage(dataUrl, file) {
+      if (!dataUrl || !file) return null;
+      const mimeExtension = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
+      const extension = mimeExtension[file.type] || 'jpg';
+      const objectPath = `${Date.now()}-${Math.random().toString(36).slice(2)}.${extension}`;
+      const base64 = dataUrl.split(',')[1];
+      const binary = atob(base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      await supabaseRequest(`/storage/v1/object/${SUPABASE_BUCKET}/${objectPath}`, {
+        method: 'POST',
+        headers: { 'Content-Type': file.type || 'image/jpeg' },
+        body: new Blob([bytes], { type: file.type || 'image/jpeg' })
+      });
+      return `${supabaseBaseUrl()}/storage/v1/object/public/${SUPABASE_BUCKET}/${objectPath}`;
+    }
+
+    function formatBRL(value) {
+      if (value === 0 || value === '0') return 'A combinar';
+      return Number(value).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    }
+
+    // Toast feedback
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const bg = type === 'success' ? 'bg-olx-dark' : type === 'error' ? 'bg-red-600' : 'bg-olx-purple';
+      el.className = `toast-animate ${bg} text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 pointer-events-auto`;
+      el.innerHTML = `<i data-lucide="${type === 'error' ? 'alert-circle' : 'check-circle'}" class="w-4 h-4 text-olx-green"></i><span>${message}</span>`;
+      container.appendChild(el);
+      lucide.createIcons();
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 250);
+      }, 2800);
+    }
+
+    // Render Category Strip
+    function renderCategories() {
+      const strip = document.getElementById('categoryStrip');
+      strip.innerHTML = CATEGORIES.map(cat => {
+        const active = state.selectedCategory === cat.id;
+        return `
+          <button
+            onclick="selectCategory('${cat.id}')"
+            class="flex flex-col items-center justify-center gap-1.5 min-w-[74px] sm:min-w-[88px] px-2 py-2.5 rounded-2xl border transition-all shrink-0 ${
+              active
+                ? 'bg-purple-50 border-olx-purple text-olx-purple shadow-sm'
+                : 'bg-white border-transparent hover:bg-gray-50 text-olx-dark'
+            }"
+          >
+            <div class="w-10 h-10 rounded-full flex items-center justify-center transition-colors ${
+              active ? 'bg-olx-purple text-white' : 'bg-olx-bg text-gray-700'
+            }">
+              <i data-lucide="${cat.icon}" class="w-5 h-5"></i>
+            </div>
+            <span class="text-[11px] font-semibold leading-tight text-center whitespace-nowrap">${cat.label}</span>
+          </button>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function selectCategory(categoryId) {
+      state.selectedCategory = categoryId;
+      renderCategories();
+      applyFilters();
+    }
+
+    // Sync desktop & mobile search/location inputs
+    function syncSearch(val) {
+      state.searchQuery = val.trim();
+      const d = document.getElementById('searchInputDesktop');
+      const m = document.getElementById('searchInputMobile');
+      if (d && d.value !== val) d.value = val;
+      if (m && m.value !== val) m.value = val;
+      applyFilters();
+    }
+
+    function syncLocation(val) {
+      state.location = val;
+      const d = document.getElementById('locationSelectDesktop');
+      const m = document.getElementById('locationSelectMobile');
+      if (d && d.value !== val) d.value = val;
+      if (m && m.value !== val) m.value = val;
+      applyFilters();
+    }
+
+    function toggleMobileFilters() {
+      const bar = document.getElementById('filterBar');
+      bar.classList.toggle('hidden');
+      bar.classList.toggle('flex');
+    }
+
+    function resetFilters() {
+      state.selectedCategory = 'Todos';
+      state.searchQuery = '';
+      state.location = 'Todos';
+      state.minPrice = null;
+      state.maxPrice = null;
+      state.sortBy = 'recent';
+
+      document.getElementById('searchInputDesktop').value = '';
+      document.getElementById('searchInputMobile').value = '';
+      document.getElementById('locationSelectDesktop').value = 'Todos';
+      document.getElementById('locationSelectMobile').value = 'Todos';
+      document.getElementById('minPrice').value = '';
+      document.getElementById('maxPrice').value = '';
+      document.getElementById('sortSelect').value = 'recent';
+
+      renderCategories();
+      applyFilters();
+    }
+
+    // Filter, Sort & Render Listings
+    function applyFilters() {
+      const minVal = document.getElementById('minPrice').value;
+      const maxVal = document.getElementById('maxPrice').value;
+      state.minPrice = minVal !== '' ? Number(minVal) : null;
+      state.maxPrice = maxVal !== '' ? Number(maxVal) : null;
+      state.sortBy = document.getElementById('sortSelect').value;
+
+      const hasFilters = state.selectedCategory !== 'Todos' || state.searchQuery !== '' || state.location !== 'Todos' || state.minPrice !== null || state.maxPrice !== null;
+      document.getElementById('clearFiltersBtn').classList.toggle('hidden', !hasFilters);
+
+      let ads = getAllAds();
+
+      // Category
+      if (state.selectedCategory !== 'Todos') {
+        ads = ads.filter(ad => ad.category === state.selectedCategory);
+      }
+
+      // Location
+      if (state.location !== 'Todos') {
+        ads = ads.filter(ad => ad.location === state.location);
+      }
+
+      // Keyword search
+      if (state.searchQuery) {
+        const q = state.searchQuery.toLowerCase();
+        ads = ads.filter(ad =>
+          ad.title.toLowerCase().includes(q) ||
+          ad.description.toLowerCase().includes(q) ||
+          ad.category.toLowerCase().includes(q) ||
+          ad.location.toLowerCase().includes(q)
+        );
+      }
+
+      // Price Range
+      if (state.minPrice !== null) {
+        ads = ads.filter(ad => ad.price >= state.minPrice);
+      }
+      if (state.maxPrice !== null) {
+        ads = ads.filter(ad => ad.price <= state.maxPrice);
+      }
+
+      // Sort
+      if (state.sortBy === 'price_asc') {
+        ads.sort((a, b) => a.price - b.price);
+      } else if (state.sortBy === 'price_desc') {
+        ads.sort((a, b) => b.price - a.price);
+      } else {
+        ads.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+      }
+
+      renderAds(ads);
+    }
+
+    function renderAds(ads) {
+      const grid = document.getElementById('adsGrid');
+      const empty = document.getElementById('emptyState');
+      const title = document.getElementById('resultsTitle');
+      const count = document.getElementById('resultsCount');
+
+      const locLabel = state.location === 'Todos' ? 'no Clima Bom' : `em ${state.location}`;
+      const catLabel = state.selectedCategory === 'Todos' ? 'Anúncios' : state.selectedCategory;
+      title.textContent = `${catLabel} ${locLabel}`;
+      count.textContent = `${ads.length} ${ads.length === 1 ? 'anúncio encontrado' : 'anúncios encontrados'}`;
+
+      if (ads.length === 0) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+        empty.classList.add('flex');
+        lucide.createIcons();
+        return;
+      }
+
+      empty.classList.add('hidden');
+      empty.classList.remove('flex');
+
+      const favs = getFavorites();
+      const myAdIds = new Set(getMyAds().map(ad => ad.id));
+
+      grid.innerHTML = ads.map(ad => {
+        const isFav = favs.includes(ad.id);
+        const isMine = myAdIds.has(ad.id) || String(ad.id).startsWith('my-');
+        const fallbackImg = getCategoryPlaceholder(ad.category, ad.title.slice(0, 18));
+
+        return `
+          <article
+            onclick="openDetailModal('${ad.id}')"
+            class="ad-card group bg-white rounded-2xl border border-olx-border overflow-hidden cursor-pointer flex flex-col"
+          >
+            <!-- Image -->
+            <div class="relative aspect-[4/3] bg-gray-100 overflow-hidden">
+              <img
+                src="${ad.image || fallbackImg}"
+                alt="${ad.title.replace(/"/g, '&quot;')}"
+                onerror="this.src='${fallbackImg}'"
+                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                loading="lazy"
+              />
+              <!-- Badges -->
+              <div class="absolute top-2 left-2 flex flex-col gap-1">
+                ${ad.featured ? `<span class="bg-amber-400 text-amber-950 text-[10px] font-extrabold uppercase tracking-wide px-2 py-0.5 rounded-full shadow-sm">Destaque</span>` : ''}
+                ${isMine ? `<span class="bg-olx-green text-white text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full shadow-sm">Seu anúncio</span>` : ''}
+              </div>
+              <!-- Favorite Button -->
+              <button
+                onclick="event.stopPropagation(); toggleFavorite('${ad.id}')"
+                class="absolute top-2 right-2 w-8 h-8 rounded-full bg-white/90 hover:bg-white shadow flex items-center justify-center transition-transform active:scale-90"
+                title="${isFav ? 'Remover dos favoritos' : 'Salvar nos favoritos'}"
+              >
+                <i data-lucide="heart" class="w-4 h-4 ${isFav ? 'fill-red-500 text-red-500' : 'text-gray-600'}"></i>
+              </button>
+            </div>
+
+            <!-- Body -->
+            <div class="p-3 flex-1 flex flex-col justify-between gap-2">
+              <div>
+                <p class="text-base sm:text-lg font-extrabold text-olx-dark leading-tight">${formatBRL(ad.price)}</p>
+                <h3 class="text-xs sm:text-sm font-medium text-gray-800 mt-1 line-clamp-2 leading-snug group-hover:text-olx-purple transition-colors">
+                  ${ad.title}
+                </h3>
+              </div>
+
+              <div class="pt-2 border-t border-gray-100 flex items-center justify-between text-[11px] text-olx-muted gap-1">
+                <span class="truncate flex items-center gap-1">
+                  <i data-lucide="map-pin" class="w-3 h-3 text-olx-purple shrink-0"></i>
+                  <span class="truncate">${ad.location}</span>
+                </span>
+                <span class="shrink-0 text-[10px]">${ad.timeLabel}</span>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    // Update Header Badges
+    function updateBadges() {
+      const favCount = getFavorites().length;
+      const myAdsCount = getMyAds().length;
+
+      const favBadge = document.getElementById('favCountBadge');
+      const myAdsBadge = document.getElementById('myAdsCountBadge');
+
+      if (favCount > 0) {
+        favBadge.textContent = favCount;
+        favBadge.classList.remove('hidden');
+        favBadge.classList.add('flex');
+      } else {
+        favBadge.classList.add('hidden');
+        favBadge.classList.remove('flex');
+      }
+
+      if (myAdsCount > 0) {
+        myAdsBadge.textContent = myAdsCount;
+        myAdsBadge.classList.remove('hidden');
+        myAdsBadge.classList.add('flex');
+      } else {
+        myAdsBadge.classList.add('hidden');
+        myAdsBadge.classList.remove('flex');
+      }
+    }
+
+    // Favorite Toggle
+    function toggleFavorite(adId) {
+      let favs = getFavorites();
+      if (favs.includes(adId)) {
+        favs = favs.filter(id => id !== adId);
+        showToast('Removido dos favoritos', 'info');
+      } else {
+        favs.push(adId);
+        showToast('Adicionado aos favoritos!');
+      }
+      saveFavorites(favs);
+      updateBadges();
+      applyFilters();
+
+      if (state.activeDetailId === adId) {
+        syncDetailFavIcon(adId);
+      }
+      if (!document.getElementById('savedModal').classList.contains('hidden')) {
+        renderSavedModalContent();
+      }
+    }
+
+    function toggleFavoriteFromDetail() {
+      if (state.activeDetailId) {
+        toggleFavorite(state.activeDetailId);
+      }
+    }
+
+    function syncDetailFavIcon(adId) {
+      const isFav = getFavorites().includes(adId);
+      const btn = document.getElementById('detailFavBtn');
+      btn.innerHTML = `<i data-lucide="heart" class="w-5 h-5 ${isFav ? 'fill-red-500 text-red-500' : 'text-gray-600'}"></i>`;
+      lucide.createIcons();
+    }
+
+    // Detail Modal
+    function openDetailModal(adId) {
+      const ad = getAllAds().find(a => a.id === adId);
+      if (!ad) return;
+      state.activeDetailId = adId;
+
+      const fallbackImg = getCategoryPlaceholder(ad.category, ad.title.slice(0, 18));
+      document.getElementById('detailImage').src = ad.image || fallbackImg;
+      document.getElementById('detailImage').onerror = function() { this.src = fallbackImg; };
+      document.getElementById('detailCategoryBadge').textContent = ad.category;
+      document.getElementById('detailFeaturedBadge').classList.toggle('hidden', !ad.featured);
+      document.getElementById('detailPrice').textContent = formatBRL(ad.price);
+      document.getElementById('detailTitle').textContent = ad.title;
+      document.getElementById('detailLocation').textContent = ad.location;
+      document.getElementById('detailTime').textContent = ad.timeLabel;
+      document.getElementById('detailDescription').textContent = ad.description;
+      document.getElementById('detailSellerName').textContent = ad.seller;
+
+      const initials = ad.seller
+        .split(' ')
+        .filter(Boolean)
+        .slice(0, 2)
+        .map(w => w[0].toUpperCase())
+        .join('') || 'CL';
+      document.getElementById('detailSellerInitials').textContent = initials;
+
+      const cleanPhone = String(ad.phone || '82999999999').replace(/\D/g, '');
+      const fullPhone = cleanPhone.startsWith('55') ? cleanPhone : `55${cleanPhone}`;
+      const waMessage = encodeURIComponent(`Olá, ${ad.seller}! Vi seu anúncio "${ad.title}" (${formatBRL(ad.price)}) na OLX Clima Bom e tenho interesse. Ainda está disponível?`);
+      document.getElementById('detailWhatsAppBtn').href = `https://wa.me/${fullPhone}?text=${waMessage}`;
+
+      syncDetailFavIcon(adId);
+
+      const modal = document.getElementById('detailModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+      lucide.createIcons();
+    }
+
+    function closeDetailModal() {
+      const modal = document.getElementById('detailModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      document.body.style.overflow = '';
+      state.activeDetailId = null;
+    }
+
+    function copyAdLink() {
+      const ad = getAllAds().find(a => a.id === state.activeDetailId);
+      if (!ad) return;
+      const text = `${ad.title} — ${formatBRL(ad.price)} (${ad.location}, Clima Bom - Maceió/AL) | Visto na OLX Clima Bom`;
+      const temp = document.createElement('textarea');
+      temp.value = text;
+      document.body.appendChild(temp);
+      temp.select();
+      try {
+        document.execCommand('copy');
+        showToast('Resumo do anúncio copiado!');
+      } catch {
+        showToast('Não foi possível copiar', 'error');
+      }
+      document.body.removeChild(temp);
+    }
+
+    // Create Ad Modal
+    function openCreateModal() {
+      const modal = document.getElementById('createModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+      lucide.createIcons();
+    }
+
+    function closeCreateModal() {
+      const modal = document.getElementById('createModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      document.body.style.overflow = '';
+    }
+
+    function previewUploadedImage(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
+        clearUploadedImage();
+        showToast('Use uma foto JPG, PNG, WEBP ou GIF', 'error');
+        return;
+      }
+      const maxSize = (isCloudConfigured() ? 5 : 2.5) * 1024 * 1024;
+      if (file.size > maxSize) {
+        clearUploadedImage();
+        showToast(`A imagem deve ter no máximo ${isCloudConfigured() ? '5' : '2.5'} MB`, 'error');
+        return;
+      }
+      state.uploadedImageFile = file;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        if (state.uploadedImageFile !== file) return;
+        state.uploadedImageBase64 = e.target.result;
+        document.getElementById('imagePreview').src = e.target.result;
+        document.getElementById('imagePreviewWrap').classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearUploadedImage() {
+      state.uploadedImageBase64 = null;
+      state.uploadedImageFile = null;
+      document.getElementById('adImageFile').value = '';
+      document.getElementById('imagePreviewWrap').classList.add('hidden');
+    }
+
+    async function handleCreateAd(event) {
+      event.preventDefault();
+      const submitButton = document.querySelector('#createAdForm button[type="submit"]');
+      submitButton.disabled = true;
+
+      try {
+        const title = document.getElementById('adTitle').value.trim();
+        const category = document.getElementById('adCategory').value;
+        const price = parseFloat(document.getElementById('adPrice').value) || 0;
+        const description = document.getElementById('adDescription').value.trim();
+        const location = document.getElementById('adLocation').value;
+        const seller = document.getElementById('adSeller').value.trim();
+        const phone = document.getElementById('adPhone').value.trim();
+
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+
+        const imageUrl = isCloudConfigured()
+            ? await uploadCloudImage(state.uploadedImageBase64, state.uploadedImageFile)
+            : state.uploadedImageBase64;
+        const newAd = {
+            title,
+            category,
+            price,
+            description,
+            location,
+            seller,
+            phone,
+            timeLabel: `Hoje, ${hh}:${mm}`,
+            timestamp: Date.now(),
+            featured: false,
+            image: imageUrl || getCategoryPlaceholder(category, title.slice(0, 18))
+        };
+
+        if (isCloudConfigured()) {
+            const rows = await supabaseRequest('/rest/v1/ads', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' },
+              body: JSON.stringify({
+                title,
+                category,
+                price,
+                description,
+                location,
+                seller,
+                phone,
+                image_url: imageUrl
+              })
+            });
+            const row = rows[0];
+            newAd.id = `cloud-${row.id}`;
+            newAd.cloud = true;
+            newAd.timestamp = new Date(row.created_at).getTime();
+            newAd.timeLabel = new Date(newAd.timestamp).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+            cloudAds.unshift(newAd);
+        } else {
+            newAd.id = 'my-' + Date.now();
+        }
+
+        const myAds = getMyAds();
+        myAds.unshift(newAd);
+        saveMyAds(myAds);
+
+        // Reset form
+        document.getElementById('createAdForm').reset();
+        clearUploadedImage();
+        closeCreateModal();
+        updateBadges();
+
+        // Show newly published ad at top
+        resetFilters();
+        showToast(isCloudConfigured() ? 'Anúncio publicado online para todos!' : 'Anúncio salvo neste navegador. Configure o banco para publicar online.');
+      } catch (error) {
+        console.error('Falha ao publicar anúncio:', error);
+        showToast(isCloudConfigured() ? 'Não foi possível salvar online. Confira a configuração do Supabase.' : 'Não foi possível salvar o anúncio neste navegador.', 'error');
+      } finally {
+        submitButton.disabled = false;
+      }
+    }
+
+    function deleteMyAd(adId) {
+      let myAds = getMyAds();
+      const adToDelete = myAds.find(ad => ad.id === adId);
+      if (adToDelete && adToDelete.cloud) {
+        showToast('Anúncios online não podem ser excluídos sem login.', 'error');
+        return;
+      }
+      myAds = myAds.filter(ad => ad.id !== adId);
+      saveMyAds(myAds);
+
+      // Also clean from favorites if present
+      let favs = getFavorites().filter(id => id !== adId);
+      saveFavorites(favs);
+
+      updateBadges();
+      applyFilters();
+      renderSavedModalContent();
+      showToast('Anúncio excluído', 'info');
+    }
+
+    // Saved Modal (Favoritos & Meus Anúncios)
+    function openSavedModal(tab = 'favorites') {
+      state.savedTab = tab;
+      const modal = document.getElementById('savedModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+      switchSavedTab(tab);
+    }
+
+    function closeSavedModal() {
+      const modal = document.getElementById('savedModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      document.body.style.overflow = '';
+    }
+
+    function switchSavedTab(tab) {
+      state.savedTab = tab;
+      const tabFav = document.getElementById('tabFavorites');
+      const tabMy = document.getElementById('tabMyAds');
+
+      if (tab === 'favorites') {
+        tabFav.className = 'pb-2.5 text-sm font-bold border-b-2 border-olx-purple text-olx-purple flex items-center gap-1.5';
+        tabMy.className = 'pb-2.5 text-sm font-semibold border-b-2 border-transparent text-olx-muted hover:text-olx-dark flex items-center gap-1.5';
+      } else {
+        tabMy.className = 'pb-2.5 text-sm font-bold border-b-2 border-olx-purple text-olx-purple flex items-center gap-1.5';
+        tabFav.className = 'pb-2.5 text-sm font-semibold border-b-2 border-transparent text-olx-muted hover:text-olx-dark flex items-center gap-1.5';
+      }
+      renderSavedModalContent();
+    }
+
+    function renderSavedModalContent() {
+      const container = document.getElementById('savedModalContent');
+      const allAds = getAllAds();
+
+      if (state.savedTab === 'favorites') {
+        const favIds = getFavorites();
+        const items = allAds.filter(ad => favIds.includes(ad.id));
+
+        if (items.length === 0) {
+          container.innerHTML = `
+            <div class="text-center py-12">
+              <div class="w-14 h-14 rounded-full bg-purple-50 flex items-center justify-center mx-auto mb-3">
+                <i data-lucide="heart" class="w-7 h-7 text-olx-purple"></i>
+              </div>
+              <p class="font-bold text-olx-dark">Nenhum favorito ainda</p>
+              <p class="text-xs text-olx-muted mt-1">Toque no coração em qualquer anúncio para salvar aqui.</p>
+            </div>
+          `;
+          lucide.createIcons();
+          return;
+        }
+
+        container.innerHTML = items.map(ad => `
+          <div class="bg-white rounded-xl border border-olx-border p-3 flex items-center gap-3 shadow-sm">
+            <img src="${ad.image}" alt="" onclick="closeSavedModal(); openDetailModal('${ad.id}')" class="w-20 h-16 rounded-lg object-cover cursor-pointer shrink-0 bg-gray-100" />
+            <div class="flex-1 min-w-0 cursor-pointer" onclick="closeSavedModal(); openDetailModal('${ad.id}')">
+              <p class="font-extrabold text-sm text-olx-dark">${formatBRL(ad.price)}</p>
+              <p class="text-xs font-medium text-gray-800 truncate">${ad.title}</p>
+              <p class="text-[11px] text-olx-muted mt-0.5">${ad.location} • ${ad.timeLabel}</p>
+            </div>
+            <button onclick="toggleFavorite('${ad.id}')" class="p-2 rounded-lg hover:bg-red-50 text-red-500 transition-colors" title="Remover dos favoritos">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        `).join('');
+      } else {
+        const myAds = getMyAds();
+
+        if (myAds.length === 0) {
+          container.innerHTML = `
+            <div class="text-center py-12">
+              <div class="w-14 h-14 rounded-full bg-orange-50 flex items-center justify-center mx-auto mb-3">
+                <i data-lucide="megaphone" class="w-7 h-7 text-olx-orange"></i>
+              </div>
+              <p class="font-bold text-olx-dark">Você ainda não publicou anúncios</p>
+              <p class="text-xs text-olx-muted mt-1">Desapegue ou divulgue seu serviço grátis para o bairro.</p>
+              <button onclick="closeSavedModal(); openCreateModal();" class="mt-4 bg-olx-orange hover:bg-olx-orange-dark text-white text-xs font-bold px-5 py-2.5 rounded-full">
+                Anunciar grátis
+              </button>
+            </div>
+          `;
+          lucide.createIcons();
+          return;
+        }
+
+        container.innerHTML = myAds.map(ad => `
+          <div class="bg-white rounded-xl border border-olx-border p-3 flex items-center gap-3 shadow-sm">
+            <img src="${ad.image}" alt="" onclick="closeSavedModal(); openDetailModal('${ad.id}')" class="w-20 h-16 rounded-lg object-cover cursor-pointer shrink-0 bg-gray-100" />
+            <div class="flex-1 min-w-0 cursor-pointer" onclick="closeSavedModal(); openDetailModal('${ad.id}')">
+              <div class="flex items-center gap-1.5">
+                <span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full">Ativo</span>
+                <p class="font-extrabold text-sm text-olx-dark">${formatBRL(ad.price)}</p>
+              </div>
+              <p class="text-xs font-medium text-gray-800 truncate mt-0.5">${ad.title}</p>
+              <p class="text-[11px] text-olx-muted mt-0.5">${ad.location} • ${ad.timeLabel}</p>
+            </div>
+            ${ad.cloud
+              ? '<span class="text-[10px] text-olx-muted text-right max-w-20">Online<br>sem exclusão</span>'
+              : `<button onclick="deleteMyAd('${ad.id}')" class="px-2.5 py-2 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-xs font-semibold flex items-center gap-1 transition-colors" title="Excluir anúncio">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  <span class="hidden sm:inline">Excluir</span>
+                </button>`}
+          </div>
+        `).join('');
+      }
+      lucide.createIcons();
+    }
+
+    // Keyboard ESC to close modals
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeDetailModal();
+        closeCreateModal();
+        closeSavedModal();
+      }
+    });
+
+    function applyTheme(theme) {
+      document.documentElement.dataset.theme = theme;
+      const button = document.getElementById('themeToggle');
+      if (!button) return;
+      button.innerHTML = `<i id="themeIcon" data-lucide="${theme === 'dark' ? 'sun' : 'moon'}" class="w-4 h-4"></i>`;
+      lucide.createIcons();
+    }
+
+    function toggleTheme() {
+      const current = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+      const next = current === 'dark' ? 'light' : 'dark';
+      localStorage.setItem(STORAGE_THEME, next);
+      applyTheme(next);
+    }
+
+    // Initialize App
+    window.addEventListener('DOMContentLoaded', () => {
+      const savedTheme = localStorage.getItem(STORAGE_THEME);
+      const preferredTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      applyTheme(savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : preferredTheme);
+      renderCategories();
+      updateBadges();
+      applyFilters();
+      lucide.createIcons();
+      document.getElementById('databaseStatus').textContent = isCloudConfigured()
+        ? 'Supabase configurado: anúncios e fotos publicados serão compartilhados online.'
+        : 'Banco online ainda não configurado. No momento, anúncios ficam salvos apenas neste navegador.';
+      if (isCloudConfigured()) {
+        loadCloudAds().catch(error => {
+          console.error('Falha ao carregar anúncios online:', error);
+          showToast('Não foi possível carregar os anúncios online.', 'error');
+        });
+      }
+    });
+  </script>
+</body>
+</html>
