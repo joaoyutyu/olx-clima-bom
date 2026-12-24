@@ -88,7 +88,7 @@
       --border: #e8e4ef;
       --brand-purple-text: #341d91;
       --brand-orange-text: #b64600;
-      --shadow: 0 8px 28px rgba(35, 32, 43, 0.07);
+      --shadow: 0 1px 6px rgba(35, 32, 43, 0.035);
     }
 
     html[data-theme="dark"] {
@@ -100,13 +100,27 @@
       --border: #393442;
       --brand-purple-text: #b9a9ff;
       --brand-orange-text: #ffab78;
-      --shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+      --shadow: 0 1px 6px rgba(0, 0, 0, 0.1);
     }
 
     body {
       background: var(--page-bg) !important;
       color: var(--text) !important;
       transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    select {
+      color: var(--text);
+      color-scheme: light;
+    }
+
+    select option {
+      background-color: var(--surface);
+      color: var(--text);
+    }
+
+    html[data-theme="dark"] select {
+      color-scheme: dark;
     }
 
     body header,
@@ -194,6 +208,71 @@
       justify-content: center;
     }
 
+    .brand-logo-link {
+      margin-left: -0.5rem;
+    }
+
+    .location-select-wrap {
+      background-color: var(--surface);
+    }
+
+    .auth-backdrop {
+      background: rgba(10, 9, 14, 0.54);
+      backdrop-filter: blur(4px);
+    }
+
+    .auth-card {
+      border: 1px solid var(--border);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.24);
+    }
+
+    .auth-brand-mark {
+      width: 42px;
+      height: 42px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+      color: var(--brand-purple-text);
+      background: var(--surface-soft);
+    }
+
+    .auth-close-button {
+      width: 36px;
+      height: 36px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      background: var(--surface-soft);
+      transition: color 0.18s ease, background-color 0.18s ease;
+    }
+
+    .auth-close-button:hover {
+      color: var(--text);
+      background: var(--border);
+    }
+
+    .auth-input {
+      color: var(--text);
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+    }
+
+    .auth-input::placeholder {
+      color: var(--muted);
+      opacity: 0.75;
+    }
+
+    .auth-input:focus {
+      background: var(--surface);
+      border-color: var(--brand-purple-text);
+      box-shadow: 0 0 0 3px rgba(112, 80, 210, 0.14);
+    }
+
     .ad-card-image-frame {
       height: 128px;
       flex: none;
@@ -248,6 +327,10 @@
         width: 36px;
         height: 36px;
       }
+
+      .brand-logo-link {
+        margin-left: -0.75rem;
+      }
     }
   </style>
 </head>
@@ -260,7 +343,7 @@
       <div class="flex items-center justify-between h-20 sm:h-24 gap-3 sm:gap-4">
         
         <!-- Logo -->
-        <a href="#" onclick="resetFilters(); return false;" class="flex items-center shrink-0" aria-label="Clima Bom Compra e Venda - início">
+        <a href="#" onclick="resetFilters(); return false;" class="brand-logo-link flex items-center shrink-0" aria-label="Clima Bom Compra e Venda - início">
           <span class="brand-logo-frame">
             <img src="./imagem/1.png" alt="Clima Bom Compra e Venda" class="w-[130px] sm:w-[162px] h-auto object-contain" />
           </span>
@@ -278,7 +361,7 @@
             />
           </div>
           <div class="h-6 w-px bg-gray-300"></div>
-          <div class="flex items-center px-2.5 bg-white/70">
+          <div class="flex items-center px-2.5 bg-transparent">
             <i data-lucide="map-pin" class="w-4 h-4 text-clima-purple mr-1.5 shrink-0"></i>
             <select
               id="locationSelectDesktop"
@@ -383,7 +466,7 @@
           Anunciar grátis
         </button>
         <div class="flex items-center gap-2">
-          <div class="flex-1 min-w-0 flex items-center bg-clima-bg border border-gray-200 rounded-lg px-2.5 py-1.5">
+          <div class="location-select-wrap flex-1 min-w-0 flex items-center border border-gray-200 rounded-lg px-2.5 py-1.5">
             <i data-lucide="map-pin" class="w-3.5 h-3.5 text-clima-purple mr-1.5 shrink-0"></i>
             <select
               id="locationSelectMobile"
@@ -814,18 +897,24 @@
   </div>
 
   <!-- ==================== MODAL: ACCOUNT ==================== -->
-  <div id="authModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4" onclick="if(event.target===this) closeAuthModal()">
-    <div class="modal-animate bg-white w-full max-w-md rounded-2xl overflow-hidden shadow-2xl">
-      <div class="bg-clima-purple text-white px-5 py-4 flex items-center justify-between">
-        <div>
-          <h2 id="authTitle" class="text-lg font-extrabold">Entrar na sua conta</h2>
-          <p class="text-xs text-purple-100">Gerencie seus anúncios com segurança.</p>
+  <div id="authModal" class="auth-backdrop fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) closeAuthModal()">
+    <div class="auth-card modal-animate bg-white w-full max-w-md rounded-3xl overflow-hidden" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+      <div class="px-5 sm:px-6 pt-5 sm:pt-6 pb-4 flex items-start justify-between gap-4">
+        <div class="flex items-start gap-3">
+          <span class="auth-brand-mark">
+            <i data-lucide="shield-check" class="w-5 h-5"></i>
+          </span>
+          <div class="min-w-0">
+            <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-clima-purple mb-1">Clima Bom</p>
+            <h2 id="authTitle" class="text-lg sm:text-xl font-bold tracking-tight text-clima-dark">Entrar na sua conta</h2>
+            <p class="text-xs sm:text-sm text-clima-muted mt-1">Gerencie seus anúncios com segurança.</p>
+          </div>
         </div>
-        <button type="button" onclick="closeAuthModal()" class="p-1.5 rounded-full hover:bg-white/15" aria-label="Fechar">
+        <button type="button" onclick="closeAuthModal()" class="auth-close-button shrink-0" aria-label="Fechar">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
-      <div class="p-5 space-y-4">
+      <div class="px-5 sm:px-6 pb-5 sm:pb-6 pt-1 space-y-4">
         <p id="authStatus" role="status" class="hidden rounded-xl bg-purple-50 px-3 py-2 text-xs text-clima-purple"></p>
         <div id="accountManagePanel" class="hidden space-y-3">
           <div>
@@ -841,19 +930,28 @@
           </button>
         </div>
         <form id="authForm" onsubmit="handleAuthSubmit(event)" class="space-y-3">
-          <div>
+          <div id="authEmailField">
             <label for="authEmail" class="block text-xs font-bold text-clima-dark mb-1">E-mail</label>
-            <input id="authEmail" type="email" autocomplete="email" required class="w-full px-3.5 py-2.5 bg-clima-bg border border-gray-300 rounded-xl text-sm outline-none focus:border-clima-purple" />
+            <input id="authEmail" type="email" autocomplete="email" placeholder="seu@email.com" required class="auth-input w-full px-3.5 py-3 rounded-xl text-sm outline-none" />
           </div>
           <div>
-            <label for="authPassword" class="block text-xs font-bold text-clima-dark mb-1">Senha (mínimo 8 caracteres)</label>
-            <input id="authPassword" type="password" autocomplete="current-password" minlength="8" required class="w-full px-3.5 py-2.5 bg-clima-bg border border-gray-300 rounded-xl text-sm outline-none focus:border-clima-purple" />
+            <label id="authPasswordLabel" for="authPassword" class="block text-xs font-bold text-clima-dark mb-1">Senha (mínimo 8 caracteres)</label>
+            <input id="authPassword" type="password" autocomplete="current-password" placeholder="Sua senha" minlength="8" required class="auth-input w-full px-3.5 py-3 rounded-xl text-sm outline-none" />
           </div>
-          <button id="authSubmitButton" type="submit" class="w-full bg-clima-orange hover:bg-clima-orange-dark text-white font-bold text-sm px-5 py-2.5 rounded-xl">
+          <div id="authPasswordConfirmField" class="hidden">
+            <label for="authPasswordConfirm" class="block text-xs font-bold text-clima-dark mb-1">Confirme a nova senha</label>
+            <input id="authPasswordConfirm" type="password" autocomplete="new-password" placeholder="Digite a senha novamente" minlength="8" class="auth-input w-full px-3.5 py-3 rounded-xl text-sm outline-none" />
+          </div>
+          <div class="flex justify-end">
+            <button id="forgotPasswordButton" type="button" onclick="sendPasswordReset()" class="hidden text-xs font-semibold text-clima-purple hover:underline">
+              Esqueci minha senha
+            </button>
+          </div>
+          <button id="authSubmitButton" type="submit" class="w-full bg-clima-orange hover:bg-clima-orange-dark text-white font-bold text-sm px-5 py-3 rounded-xl transition-colors">
             Entrar
           </button>
         </form>
-        <button id="authModeButton" type="button" onclick="toggleAuthMode()" class="w-full text-sm font-semibold text-clima-purple hover:underline">
+        <button id="authModeButton" type="button" onclick="toggleAuthMode()" class="w-full border-t border-clima-border pt-4 text-sm font-semibold text-clima-purple hover:underline">
           Ainda não tem conta? Criar conta
         </button>
         <button id="signOutButton" type="button" onclick="signOut()" class="hidden w-full border border-gray-300 rounded-xl py-2.5 text-sm font-semibold text-clima-dark hover:bg-gray-50">
@@ -1980,29 +2078,48 @@
     function setAuthMode(mode) {
       authMode = mode;
       const isSignup = mode === 'signup';
-      document.getElementById('authTitle').textContent = isSignup ? 'Criar sua conta' : 'Entrar na sua conta';
-      document.getElementById('authSubmitButton').textContent = isSignup ? 'Criar conta' : 'Entrar';
+      const isRecovery = mode === 'recovery';
+      document.getElementById('authTitle').textContent = isSignup
+        ? 'Criar sua conta'
+        : isRecovery ? 'Redefinir senha' : 'Entrar na sua conta';
+      document.getElementById('authSubmitButton').textContent = isSignup
+        ? 'Criar conta'
+        : isRecovery ? 'Salvar nova senha' : 'Entrar';
       document.getElementById('authModeButton').textContent = isSignup
         ? 'Já tem conta? Entrar'
         : 'Ainda não tem conta? Criar conta';
-      document.getElementById('authPassword').autocomplete = isSignup ? 'new-password' : 'current-password';
+      document.getElementById('authEmailField').classList.toggle('hidden', isRecovery);
+      document.getElementById('authEmail').required = !isRecovery;
+      document.getElementById('authPasswordLabel').textContent = isRecovery
+        ? 'Nova senha (mínimo 8 caracteres)'
+        : 'Senha (mínimo 8 caracteres)';
+      document.getElementById('authPassword').placeholder = isRecovery ? 'Digite a nova senha' : 'Sua senha';
+      document.getElementById('authPassword').autocomplete = isSignup || isRecovery ? 'new-password' : 'current-password';
+      document.getElementById('authPasswordConfirmField').classList.toggle('hidden', !isRecovery);
+      document.getElementById('authPasswordConfirm').required = isRecovery;
+      document.getElementById('forgotPasswordButton').classList.toggle('hidden', mode !== 'signin');
     }
 
     function updateAuthUI() {
       const buttonLabel = document.getElementById('accountButtonLabel');
       const accountButton = document.getElementById('accountButton');
       const signedIn = Boolean(currentUser);
+      const isRecovery = authMode === 'recovery';
       buttonLabel.textContent = signedIn ? currentUser.email.split('@')[0] : 'Entrar';
       accountButton.title = signedIn ? `Conta: ${currentUser.email}` : 'Entrar ou criar conta';
-      document.getElementById('authForm').classList.toggle('hidden', signedIn);
-      document.getElementById('authModeButton').classList.toggle('hidden', signedIn);
-      document.getElementById('signOutButton').classList.toggle('hidden', !signedIn);
-      document.getElementById('accountManagePanel').classList.toggle('hidden', !signedIn);
-      if (signedIn) {
+      document.getElementById('authForm').classList.toggle('hidden', signedIn && !isRecovery);
+      document.getElementById('authModeButton').classList.toggle('hidden', signedIn || isRecovery);
+      document.getElementById('signOutButton').classList.toggle('hidden', !signedIn || isRecovery);
+      document.getElementById('accountManagePanel').classList.toggle('hidden', !signedIn || isRecovery);
+      document.getElementById('forgotPasswordButton').classList.toggle('hidden', signedIn || authMode !== 'signin');
+      if (isRecovery) {
+        setAuthMode('recovery');
+        showAuthStatus('Digite e confirme sua nova senha para recuperar o acesso.', 'info');
+      } else if (signedIn) {
         document.getElementById('authTitle').textContent = 'Sua conta';
         showAuthStatus(`Conectado como ${currentUser.email}.`, 'info');
       } else {
-        setAuthMode('signin');
+        setAuthMode(authMode === 'signup' ? 'signup' : 'signin');
       }
       updateBadges();
     }
@@ -2034,6 +2151,33 @@
       document.getElementById('authStatus').classList.add('hidden');
     }
 
+    function getAuthRedirectUrl() {
+      const redirectUrl = new URL(window.location.href);
+      redirectUrl.search = '';
+      redirectUrl.hash = '';
+      return redirectUrl.toString();
+    }
+
+    async function sendPasswordReset() {
+      const emailInput = document.getElementById('authEmail');
+      if (!emailInput.reportValidity()) return;
+
+      const button = document.getElementById('forgotPasswordButton');
+      button.disabled = true;
+      try {
+        const { error } = await supabaseClient.auth.resetPasswordForEmail(emailInput.value.trim(), {
+          redirectTo: getAuthRedirectUrl()
+        });
+        if (error) throw error;
+        showAuthStatus('Se este e-mail estiver cadastrado, enviaremos um link para redefinir a senha.', 'info');
+      } catch (error) {
+        console.error('Falha ao solicitar redefinição de senha:', error);
+        showAuthStatus(error.message || 'Não foi possível enviar o link de redefinição.', 'error');
+      } finally {
+        button.disabled = false;
+      }
+    }
+
     async function handleAuthSubmit(event) {
       event.preventDefault();
       const submitButton = document.getElementById('authSubmitButton');
@@ -2043,11 +2187,28 @@
       const password = document.getElementById('authPassword').value;
 
       try {
+        if (authMode === 'recovery') {
+          const passwordConfirmation = document.getElementById('authPasswordConfirm').value;
+          if (password !== passwordConfirmation) {
+            showAuthStatus('As senhas não coincidem. Confira os dois campos.', 'error');
+            return;
+          }
+          const { data, error } = await supabaseClient.auth.updateUser({ password });
+          if (error) throw error;
+          currentUser = data.user || currentUser;
+          authMode = 'signin';
+          updateAuthUI();
+          closeAuthModal();
+          showToast('Sua senha foi redefinida com sucesso.', 'success');
+          applyFilters();
+          return;
+        }
+
         const result = authMode === 'signup'
           ? await supabaseClient.auth.signUp({
               email,
               password,
-              options: { emailRedirectTo: window.location.origin }
+              options: { emailRedirectTo: getAuthRedirectUrl() }
             })
           : await supabaseClient.auth.signInWithPassword({ email, password });
         if (result.error) throw result.error;
@@ -2125,19 +2286,26 @@
           return;
         }
         try {
-          const { data, error } = await supabaseClient.auth.getSession();
-          if (error) throw error;
-          currentSession = data.session;
-          currentUser = currentSession ? currentSession.user : null;
-          supabaseClient.auth.onAuthStateChange((_event, session) => {
+          supabaseClient.auth.onAuthStateChange((event, session) => {
             currentSession = session;
             currentUser = session ? session.user : null;
-            updateAuthUI();
+            if (event === 'PASSWORD_RECOVERY') {
+              setAuthMode('recovery');
+              openAuthModal();
+              showAuthStatus('Digite e confirme sua nova senha para recuperar o acesso.', 'info');
+            } else {
+              updateAuthUI();
+            }
             applyFilters();
             if (!document.getElementById('savedModal').classList.contains('hidden')) {
               renderSavedModalContent();
             }
           });
+
+          const { data, error } = await supabaseClient.auth.getSession();
+          if (error) throw error;
+          currentSession = data.session;
+          currentUser = currentSession ? currentSession.user : null;
           updateAuthUI();
           try {
             await verifyCloudSchema();
