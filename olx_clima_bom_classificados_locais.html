@@ -1741,13 +1741,57 @@
       renderImagePreviews();
     }
 
+    function submitModeratedAd(formData, onUploadProgress, onUploadComplete) {
+      return new Promise((resolve, reject) => {
+        const request = new XMLHttpRequest();
+        request.open('POST', `${supabaseBaseUrl()}/functions/v1/moderate-and-publish-ad`);
+        Object.entries(supabaseHeaders({ Accept: 'application/json' }))
+          .forEach(([name, value]) => request.setRequestHeader(name, value));
+
+        request.upload.addEventListener('progress', event => {
+          if (event.lengthComputable) onUploadProgress(Math.round((event.loaded / event.total) * 100));
+        });
+        request.upload.addEventListener('load', onUploadComplete, { once: true });
+        request.addEventListener('error', () => {
+          reject(new Error('Não foi possível conectar à verificação. Confirme se a Edge Function moderate-and-publish-ad está implantada e se o CORS foi configurado.'));
+        }, { once: true });
+        request.addEventListener('load', () => {
+          let result;
+          try {
+            result = JSON.parse(request.responseText);
+          } catch {
+            reject(new Error(request.status === 404
+              ? 'A função de moderação ainda não foi publicada no Supabase.'
+              : 'A função de moderação retornou uma resposta inválida.'));
+            return;
+          }
+          if (request.status < 200 || request.status >= 300) {
+            const error = new Error(typeof result.error === 'string'
+              ? result.error
+              : `Não foi possível verificar o anúncio (HTTP ${request.status}).`);
+            error.status = request.status;
+            reject(error);
+            return;
+          }
+          if (!result.ad || typeof result.ad !== 'object') {
+            reject(new Error('A função de moderação não retornou o anúncio salvo.'));
+            return;
+          }
+          resolve(result);
+        }, { once: true });
+        request.send(formData);
+      });
+    }
+
     async function handleCreateAd(event) {
       event.preventDefault();
       const submitButton = document.querySelector('#createAdForm button[type="submit"]');
       const submitLabel = document.getElementById('submitAdLabel');
       const previousSubmitLabel = submitLabel.textContent;
       submitButton.disabled = true;
-      submitLabel.textContent = isCloudConfigured() ? 'Verificando...' : 'Salvando...';
+      submitLabel.textContent = isCloudConfigured()
+        ? (state.uploadedImages.length ? 'Enviando fotos...' : 'Verificando conteúdo...')
+        : 'Salvando...';
       let imageCleanupFailed = false;
 
       try {
@@ -1801,38 +1845,15 @@
             formData.append('images', file, file.name);
           });
 
-          let response;
-          try {
-            response = await fetch(`${supabaseBaseUrl()}/functions/v1/moderate-and-publish-ad`, {
-              method: 'POST',
-              headers: supabaseHeaders({ Accept: 'application/json' }),
-              body: formData
-            });
-          } catch (error) {
-            console.error('Falha ao conectar à função de moderação:', error);
-            throw new Error('Não foi possível conectar à verificação. Confirme se a Edge Function moderate-and-publish-ad foi implantada no Supabase e se o CORS foi configurado.');
-          }
-          let result;
-          try {
-            result = await response.json();
-          } catch {
-            throw new Error(response.status === 404
-              ? 'A função de moderação ainda não foi publicada no Supabase.'
-              : 'A função de moderação retornou uma resposta inválida.');
-          }
-          if (!response.ok) {
-            const message = typeof result.error === 'string'
-              ? result.error
-              : response.status === 404
-                ? 'A função de moderação ainda não foi publicada no Supabase.'
-                : `Não foi possível verificar o anúncio (HTTP ${response.status}).`;
-            const error = new Error(message);
-            error.status = response.status;
-            throw error;
-          }
-          if (!result.ad || typeof result.ad !== 'object') {
-            throw new Error('A função de moderação não retornou o anúncio salvo.');
-          }
+          const result = await submitModeratedAd(
+            formData,
+            percent => {
+              submitLabel.textContent = `Enviando fotos... ${percent}%`;
+            },
+            () => {
+              submitLabel.textContent = 'Verificando conteúdo...';
+            }
+          );
 
           const updatedAd = mapCloudAd(result.ad);
           cloudAds = cloudAds.filter(ad => ad.id !== updatedAd.id);
