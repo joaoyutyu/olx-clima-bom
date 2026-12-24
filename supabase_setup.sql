@@ -99,6 +99,7 @@ grant select on public.ads to anon, authenticated;
 revoke insert, update, delete on public.ads from anon;
 revoke insert, update on public.ads from authenticated;
 grant delete on public.ads to authenticated;
+grant select, insert, update on public.ads to service_role;
 
 drop policy if exists "Anyone can view ads" on public.ads;
 create policy "Anyone can view ads"
