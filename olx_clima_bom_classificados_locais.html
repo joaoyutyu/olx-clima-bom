@@ -1138,6 +1138,9 @@
       if (!response.ok) {
         const detail = await response.text();
         console.error('A estrutura do Supabase precisa ser atualizada:', detail);
+        if (/moderation_status|image_urls|user_id|column .* does not exist/i.test(detail)) {
+          throw new Error('O banco ainda não está preparado para moderação. Execute o supabase_setup.sql atualizado no SQL Editor do Supabase.');
+        }
         if (response.status === 400 || response.status === 404) {
           throw new Error('Para editar/excluir anúncios e salvar até 3 fotos, execute o arquivo supabase_setup.sql no SQL Editor do Supabase.');
         }
@@ -1798,11 +1801,17 @@
             formData.append('images', file, file.name);
           });
 
-          const response = await fetch(`${supabaseBaseUrl()}/functions/v1/moderate-and-publish-ad`, {
-            method: 'POST',
-            headers: supabaseHeaders({ Accept: 'application/json' }),
-            body: formData
-          });
+          let response;
+          try {
+            response = await fetch(`${supabaseBaseUrl()}/functions/v1/moderate-and-publish-ad`, {
+              method: 'POST',
+              headers: supabaseHeaders({ Accept: 'application/json' }),
+              body: formData
+            });
+          } catch (error) {
+            console.error('Falha ao conectar à função de moderação:', error);
+            throw new Error('Não foi possível conectar à verificação. Confirme se a Edge Function moderate-and-publish-ad foi implantada no Supabase e se o CORS foi configurado.');
+          }
           let result;
           try {
             result = await response.json();
