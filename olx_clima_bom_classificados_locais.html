@@ -219,11 +219,208 @@
     .auth-backdrop {
       background: rgba(10, 9, 14, 0.54);
       backdrop-filter: blur(4px);
+      overflow-y: auto;
     }
 
     .auth-card {
       border: 1px solid var(--border);
       box-shadow: 0 24px 64px rgba(0, 0, 0, 0.24);
+      max-height: calc(100vh - 24px);
+      overflow-x: hidden;
+      overflow-y: auto;
+    }
+
+    .auth-content-padding {
+      padding-left: 28px;
+      padding-right: 28px;
+    }
+
+    .auth-header-padding {
+      padding-top: 20px;
+      padding-bottom: 16px;
+    }
+
+    .auth-form-padding {
+      padding-top: 4px;
+      padding-bottom: 20px;
+    }
+
+    .auth-body {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .profile-summary {
+      min-width: 0;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: var(--surface-soft);
+    }
+
+    .profile-summary:not(.hidden) {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .profile-avatar {
+      width: 42px;
+      height: 42px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+      color: #fff;
+      background: linear-gradient(135deg, #341d91, #7050d2);
+      font-size: 16px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .profile-summary-details {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .profile-label {
+      margin-bottom: 3px;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .profile-email {
+      overflow-wrap: anywhere;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .profile-active-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex: none;
+      background: #16a34a;
+      box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.12);
+    }
+
+    .profile-panel:not(.hidden) {
+      display: grid;
+      gap: 10px;
+    }
+
+    .profile-action {
+      width: 100%;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      color: var(--text);
+      background: var(--surface);
+      text-align: left;
+      transition: border-color 0.18s ease, background-color 0.18s ease;
+    }
+
+    .profile-action:hover {
+      border-color: var(--brand-purple-text);
+      background: var(--surface-soft);
+    }
+
+    .profile-action-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+      color: var(--brand-purple-text);
+      background: var(--surface-soft);
+    }
+
+    .profile-action-copy {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .profile-action-title {
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .profile-action-description {
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.4;
+    }
+
+    .profile-count {
+      min-width: 28px;
+      height: 28px;
+      padding: 0 8px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+      color: var(--brand-purple-text);
+      background: var(--surface-soft);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .profile-action-arrow {
+      width: 16px;
+      height: 16px;
+      flex: none;
+      color: var(--muted);
+    }
+
+    #signOutButton:not(.hidden) {
+      width: 100%;
+      padding: 14px 8px 4px;
+      margin-top: 2px;
+      border: 0;
+      border-top: 1px solid var(--border);
+      border-radius: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      color: var(--muted);
+      background: transparent;
+      font-size: 13px;
+      font-weight: 600;
+      transition: color 0.18s ease;
+    }
+
+    #signOutButton:hover {
+      color: #b91c1c;
+    }
+
+    @media (min-width: 640px) {
+      .auth-content-padding {
+        padding-left: 32px;
+        padding-right: 32px;
+      }
+
+      .auth-header-padding {
+        padding-top: 24px;
+      }
+
+      .auth-form-padding {
+        padding-bottom: 24px;
+      }
     }
 
     .auth-brand-mark {
@@ -880,34 +1077,42 @@
   <!-- ==================== MODAL: ACCOUNT ==================== -->
   <div id="authModal" class="auth-backdrop fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) closeAuthModal()">
     <div class="auth-card modal-animate bg-white w-full max-w-md rounded-3xl overflow-hidden" role="dialog" aria-modal="true" aria-labelledby="authTitle">
-      <div class="px-5 sm:px-6 pt-5 sm:pt-6 pb-4 flex items-start justify-between gap-4">
+      <div class="auth-content-padding auth-header-padding flex items-start justify-between gap-4">
         <div class="flex items-start gap-3">
           <span class="auth-brand-mark">
             <i data-lucide="shield-check" class="w-5 h-5"></i>
           </span>
           <div class="min-w-0">
-            <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-clima-purple mb-1">Clima Bom</p>
+            <p id="authEyebrow" class="text-[10px] font-bold uppercase tracking-[0.16em] text-clima-purple mb-1">Clima Bom</p>
             <h2 id="authTitle" class="text-lg sm:text-xl font-bold tracking-tight text-clima-dark">Entrar na sua conta</h2>
-            <p class="text-xs sm:text-sm text-clima-muted mt-1">Gerencie seus anúncios com segurança.</p>
+            <p id="authSubtitle" class="text-xs sm:text-sm text-clima-muted mt-1">Gerencie seus anúncios com segurança.</p>
           </div>
         </div>
         <button type="button" onclick="closeAuthModal()" class="auth-close-button shrink-0" aria-label="Fechar">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
-      <div class="px-5 sm:px-6 pb-5 sm:pb-6 pt-1 space-y-4">
+      <div class="auth-content-padding auth-form-padding auth-body">
         <p id="authStatus" role="status" class="hidden rounded-xl bg-purple-50 px-3 py-2 text-xs text-clima-purple"></p>
-        <div id="accountManagePanel" class="hidden space-y-3">
-          <div>
-            <p class="text-sm font-bold text-clima-dark">Gerencie suas publicações</p>
-            <p class="text-xs text-clima-muted mt-1">Edite os dados ou exclua os anúncios publicados nesta conta.</p>
-          </div>
-          <button type="button" onclick="closeAuthModal(); openSavedModal('myads')" class="w-full flex items-center justify-between gap-3 rounded-xl border border-clima-border bg-clima-bg px-4 py-3 text-left text-sm font-bold text-clima-purple hover:bg-purple-50 transition-colors">
-            <span class="flex items-center gap-2">
-              <i data-lucide="layout-list" class="w-4 h-4"></i>
-              Editar e apagar meus anúncios
+        <div id="profileSummary" class="profile-summary hidden">
+          <span id="profileAvatar" class="profile-avatar" aria-hidden="true">C</span>
+          <span class="profile-summary-details">
+            <span class="profile-label">Conta conectada</span>
+            <span id="profileEmail" class="profile-email"></span>
+          </span>
+          <span class="profile-active-dot" role="img" aria-label="Conta ativa"></span>
+        </div>
+        <div id="accountManagePanel" class="profile-panel hidden">
+          <button type="button" onclick="closeAuthModal(); openSavedModal('myads')" class="profile-action">
+            <span class="profile-action-icon">
+              <i data-lucide="layout-list" class="w-5 h-5"></i>
             </span>
-            <span id="profileMyAdsCount" class="min-w-6 rounded-full bg-purple-100 px-2 py-0.5 text-center text-xs">0</span>
+            <span class="profile-action-copy">
+              <span class="profile-action-title">Meus anúncios</span>
+              <span class="profile-action-description">Acompanhe, edite ou remova suas publicações.</span>
+            </span>
+            <span id="profileMyAdsCount" class="profile-count">0</span>
+            <i data-lucide="chevron-right" class="profile-action-arrow"></i>
           </button>
         </div>
         <form id="authForm" onsubmit="handleAuthSubmit(event)" class="space-y-3">
@@ -935,7 +1140,8 @@
         <button id="authModeButton" type="button" onclick="toggleAuthMode()" class="w-full border-t border-clima-border pt-4 text-sm font-semibold text-clima-purple hover:underline">
           Ainda não tem conta? Criar conta
         </button>
-        <button id="signOutButton" type="button" onclick="signOut()" class="hidden w-full border border-gray-300 rounded-xl py-2.5 text-sm font-semibold text-clima-dark hover:bg-gray-50">
+        <button id="signOutButton" type="button" onclick="signOut()" class="hidden">
+          <i data-lucide="log-out" class="w-4 h-4"></i>
           Sair da conta
         </button>
       </div>
@@ -1675,6 +1881,10 @@
       document.getElementById('submitAdLabel').textContent = ad ? 'Salvar alterações' : 'Publicar anúncio grátis';
       document.getElementById('imageHelp').textContent = `Escolha até ${MAX_AD_IMAGES} fotos (${isCloudConfigured() ? '5 MB' : '1 MB'} cada). Toque no X para remover uma foto.`;
       renderImagePreviews();
+      if (adId) {
+        const savedModal = document.getElementById('savedModal');
+        if (!savedModal.classList.contains('hidden')) closeSavedModal();
+      }
       const modal = document.getElementById('createModal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
@@ -2218,20 +2428,30 @@
       const accountButton = document.getElementById('accountButton');
       const signedIn = Boolean(currentUser);
       const isRecovery = authMode === 'recovery';
+      const profileVisible = signedIn && !isRecovery;
       buttonLabel.textContent = signedIn ? currentUser.email.split('@')[0] : 'Entrar';
       accountButton.title = signedIn ? `Conta: ${currentUser.email}` : 'Entrar ou criar conta';
       document.getElementById('authForm').classList.toggle('hidden', signedIn && !isRecovery);
       document.getElementById('authModeButton').classList.toggle('hidden', signedIn || isRecovery);
       document.getElementById('signOutButton').classList.toggle('hidden', !signedIn || isRecovery);
-      document.getElementById('accountManagePanel').classList.toggle('hidden', !signedIn || isRecovery);
+      document.getElementById('profileSummary').classList.toggle('hidden', !profileVisible);
+      document.getElementById('accountManagePanel').classList.toggle('hidden', !profileVisible);
       document.getElementById('forgotPasswordButton').classList.toggle('hidden', signedIn || authMode !== 'signin');
       if (isRecovery) {
+        document.getElementById('authEyebrow').textContent = 'SEGURANÇA';
+        document.getElementById('authSubtitle').textContent = 'Atualize sua senha para recuperar o acesso.';
         setAuthMode('recovery');
         showAuthStatus('Digite e confirme sua nova senha para recuperar o acesso.', 'info');
       } else if (signedIn) {
-        document.getElementById('authTitle').textContent = 'Sua conta';
-        showAuthStatus(`Conectado como ${currentUser.email}.`, 'info');
+        document.getElementById('authEyebrow').textContent = 'PERFIL';
+        document.getElementById('authTitle').textContent = 'Minha conta';
+        document.getElementById('authSubtitle').textContent = 'Seus dados e anúncios em um só lugar.';
+        document.getElementById('profileEmail').textContent = currentUser.email || '';
+        document.getElementById('profileAvatar').textContent = (currentUser.email || 'C').trim().charAt(0).toUpperCase();
+        document.getElementById('authStatus').classList.add('hidden');
       } else {
+        document.getElementById('authEyebrow').textContent = 'Clima Bom';
+        document.getElementById('authSubtitle').textContent = 'Gerencie seus anúncios com segurança.';
         setAuthMode(authMode === 'signup' ? 'signup' : 'signin');
       }
       updateBadges();
