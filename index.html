@@ -422,17 +422,6 @@
             <span id="favCountBadge" class="hidden absolute -top-0.5 -right-0.5 bg-clima-purple text-white text-[10px] font-bold w-4 h-4 rounded-full items-center justify-center">0</span>
           </button>
 
-          <!-- Meus Anúncios -->
-          <button
-            onclick="openSavedModal('myads')"
-            class="hidden md:flex relative items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-clima-dark hover:bg-purple-50 hover:text-clima-purple transition-colors text-xs sm:text-sm font-medium"
-            title="Meus Anúncios"
-          >
-            <i data-lucide="layout-list" class="w-5 h-5"></i>
-            <span class="hidden lg:inline">Meus Anúncios</span>
-            <span id="myAdsCountBadge" class="hidden absolute -top-0.5 -right-0.5 bg-clima-green text-white text-[10px] font-bold w-4 h-4 rounded-full items-center justify-center">0</span>
-          </button>
-
           <!-- Anunciar grátis CTA -->
           <button
             onclick="openCreateModal()"
@@ -490,14 +479,6 @@
             aria-label="Meus Favoritos"
           >
             <i data-lucide="heart" class="w-4 h-4"></i>
-          </button>
-          <button
-            onclick="openSavedModal('myads')"
-            class="flex items-center justify-center w-9 h-9 bg-white border border-gray-300 rounded-lg text-clima-dark"
-            title="Meus Anúncios"
-            aria-label="Meus Anúncios"
-          >
-            <i data-lucide="layout-list" class="w-4 h-4"></i>
           </button>
           <button
             onclick="toggleMobileFilters()"
@@ -1530,8 +1511,6 @@
       const myAdsCount = getAccountAds().length;
 
       const favBadge = document.getElementById('favCountBadge');
-      const myAdsBadge = document.getElementById('myAdsCountBadge');
-
       if (favCount > 0) {
         favBadge.textContent = favCount;
         favBadge.classList.remove('hidden');
@@ -1541,14 +1520,6 @@
         favBadge.classList.remove('flex');
       }
 
-      if (myAdsCount > 0) {
-        myAdsBadge.textContent = myAdsCount;
-        myAdsBadge.classList.remove('hidden');
-        myAdsBadge.classList.add('flex');
-      } else {
-        myAdsBadge.classList.add('hidden');
-        myAdsBadge.classList.remove('flex');
-      }
       const profileMyAdsCount = document.getElementById('profileMyAdsCount');
       if (profileMyAdsCount) profileMyAdsCount.textContent = myAdsCount;
     }
