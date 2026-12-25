@@ -961,6 +961,20 @@
     </div>
   </div>
 
+  <div id="emailConfirmationScreen" class="fixed inset-0 z-50 hidden items-center justify-center bg-clima-bg p-4" role="dialog" aria-modal="true" aria-labelledby="emailConfirmationTitle">
+    <div class="modal-animate w-full max-w-md rounded-3xl bg-white p-6 text-center shadow-2xl sm:p-8">
+      <span id="emailConfirmationIcon" class="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-clima-green">
+        <i data-lucide="mail-check" class="h-8 w-8"></i>
+      </span>
+      <p class="mb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-clima-purple">Clima Bom</p>
+      <h1 id="emailConfirmationTitle" class="text-2xl font-extrabold text-clima-dark">E-mail confirmado!</h1>
+      <p id="emailConfirmationMessage" class="mt-3 text-sm leading-relaxed text-clima-muted"></p>
+      <button id="emailConfirmationButton" type="button" onclick="closeEmailConfirmationScreen()" class="mt-6 w-full rounded-xl bg-clima-orange px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-clima-orange-dark">
+        Continuar para o site
+      </button>
+    </div>
+  </div>
+
   <!-- ==================== MODAL: FAVORITOS / MEUS ANÚNCIOS ==================== -->
   <div id="savedModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto" onclick="if(event.target===this) closeSavedModal()">
     <div class="modal-animate bg-white w-full max-w-2xl rounded-2xl overflow-hidden shadow-2xl my-auto max-h-[88vh] flex flex-col">
@@ -1002,6 +1016,22 @@
     const SUPABASE_ANON_KEY = 'sb_publishable_7UHAN9gNmRafI1S7cKbQ7A_qrFtEs6N'; // Public publishable key; never put the secret key here
     const SUPABASE_BUCKET = 'ad-photos';
     const MAX_AD_IMAGES = 3;
+    const authCallback = (() => {
+      const callbackUrl = new URL(window.location.href);
+      const hashParams = new URLSearchParams(callbackUrl.hash.slice(1));
+      const hasError = callbackUrl.searchParams.has('error')
+        || callbackUrl.searchParams.has('error_description')
+        || hashParams.has('error')
+        || hashParams.has('error_description');
+      const callbackType = callbackUrl.searchParams.get('type') || hashParams.get('type');
+      const hasCode = callbackUrl.searchParams.has('code');
+      const hasAccessToken = hashParams.has('access_token');
+      return {
+        hasError,
+        hasCallback: hasError || hasCode || hasAccessToken || callbackType === 'signup',
+        isEmailConfirmation: !hasError && (hasCode || callbackType === 'signup' || (hasAccessToken && callbackType !== 'recovery'))
+      };
+    })();
     const supabaseClient = isCloudConfigured() && window.supabase
       ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
       : null;
@@ -1012,6 +1042,7 @@
     let moderationRefreshTimer = null;
     let cloudSchemaReady = false;
     let cloudSchemaError = '';
+    let emailConfirmationResultShown = false;
 
     function isCloudConfigured() {
       return SUPABASE_URL.startsWith('https://') && SUPABASE_ANON_KEY.length > 0;
@@ -2174,6 +2205,7 @@
         closeCreateModal();
         closeSavedModal();
         closeAuthModal();
+        closeEmailConfirmationScreen();
       }
     });
 
@@ -2254,6 +2286,41 @@
       modal.classList.add('hidden');
       modal.classList.remove('flex');
       document.body.style.overflow = '';
+    }
+
+    function showEmailConfirmationResult(isSuccess) {
+      const screen = document.getElementById('emailConfirmationScreen');
+      const icon = document.getElementById('emailConfirmationIcon');
+      icon.className = `mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full ${isSuccess ? 'bg-emerald-100 text-clima-green' : 'bg-red-50 text-red-600'}`;
+      icon.innerHTML = `<i data-lucide="${isSuccess ? 'mail-check' : 'circle-alert'}" class="h-8 w-8"></i>`;
+      document.getElementById('emailConfirmationTitle').textContent = isSuccess
+        ? 'E-mail confirmado!'
+        : 'Não foi possível validar o link';
+      document.getElementById('emailConfirmationMessage').textContent = isSuccess
+        ? 'Seu e-mail foi confirmado e você já está conectado. Sua conta está pronta para usar o Clima Bom.'
+        : 'Este link pode ter expirado ou já ter sido usado. Solicite um novo e-mail de confirmação e tente novamente.';
+      document.getElementById('emailConfirmationButton').textContent = isSuccess
+        ? 'Continuar para o site'
+        : 'Voltar ao site';
+      screen.classList.remove('hidden');
+      screen.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+      emailConfirmationResultShown = true;
+      lucide.createIcons();
+    }
+
+    function closeEmailConfirmationScreen() {
+      const screen = document.getElementById('emailConfirmationScreen');
+      if (screen.classList.contains('hidden')) return;
+      screen.classList.add('hidden');
+      screen.classList.remove('flex');
+      document.body.style.overflow = '';
+      if (authCallback.hasCallback) {
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.search = '';
+        cleanUrl.hash = '';
+        window.history.replaceState({}, document.title, cleanUrl.toString());
+      }
     }
 
     function toggleAuthMode() {
@@ -2393,6 +2460,7 @@
         if (!supabaseClient) {
           document.getElementById('databaseStatus').textContent = 'Não foi possível carregar o serviço de contas. Atualize a página e tente novamente.';
           showToast('O serviço de contas não carregou.', 'error');
+          if (authCallback.hasCallback) showEmailConfirmationResult(false);
           return;
         }
         try {
@@ -2417,6 +2485,11 @@
           currentSession = data.session;
           currentUser = currentSession ? currentSession.user : null;
           updateAuthUI();
+          if (authCallback.hasError) {
+            showEmailConfirmationResult(false);
+          } else if (authCallback.isEmailConfirmation && authMode !== 'recovery') {
+            showEmailConfirmationResult(Boolean(currentSession));
+          }
           try {
             await verifyCloudSchema();
             document.getElementById('databaseStatus').textContent = 'Supabase conectado: anúncios e fotos passam por verificação automática antes da publicação.';
@@ -2428,6 +2501,9 @@
           await loadCloudAds();
         } catch (error) {
           console.error('Falha ao carregar anúncios online:', error);
+          if (authCallback.hasCallback && !emailConfirmationResultShown) {
+            showEmailConfirmationResult(false);
+          }
           showToast(error.message || 'Não foi possível carregar os anúncios online.', 'error');
         }
       }
