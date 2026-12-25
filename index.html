@@ -1213,10 +1213,13 @@
       const callbackType = callbackUrl.searchParams.get('type') || hashParams.get('type');
       const hasCode = callbackUrl.searchParams.has('code');
       const hasAccessToken = hashParams.has('access_token');
+      const isPasswordRecovery = callbackUrl.searchParams.get('auth') === 'recovery'
+        || callbackType === 'recovery';
       return {
         hasError,
-        hasCallback: hasError || hasCode || hasAccessToken || callbackType === 'signup',
-        isEmailConfirmation: !hasError && (hasCode || callbackType === 'signup' || (hasAccessToken && callbackType !== 'recovery'))
+        hasCallback: hasError || hasCode || hasAccessToken || callbackType === 'signup' || isPasswordRecovery,
+        isPasswordRecovery,
+        isEmailConfirmation: !hasError && !isPasswordRecovery && (hasCode || callbackType === 'signup' || hasAccessToken)
       };
     })();
     const supabaseClient = isCloudConfigured() && window.supabase
@@ -1230,6 +1233,7 @@
     let cloudSchemaReady = false;
     let cloudSchemaError = '';
     let emailConfirmationResultShown = false;
+    let passwordRecoveryResultShown = false;
 
     function isCloudConfigured() {
       return SUPABASE_URL.startsWith('https://') && SUPABASE_ANON_KEY.length > 0;
@@ -2500,6 +2504,23 @@
       lucide.createIcons();
     }
 
+    function showPasswordRecoveryResult(hasSession) {
+      if (!supabaseClient) {
+        showToast('O serviço de contas não carregou. Atualize a página e tente novamente.', 'error');
+        return;
+      }
+      const canResetPassword = hasSession && !authCallback.hasError;
+      setAuthMode(canResetPassword ? 'recovery' : 'signin');
+      openAuthModal();
+      showAuthStatus(
+        canResetPassword
+          ? 'Digite e confirme sua nova senha para recuperar o acesso.'
+          : 'Este link de redefinição expirou ou já foi usado. Solicite um novo e-mail e tente novamente.',
+        canResetPassword ? 'info' : 'error'
+      );
+      passwordRecoveryResultShown = true;
+    }
+
     function closeEmailConfirmationScreen() {
       const screen = document.getElementById('emailConfirmationScreen');
       if (screen.classList.contains('hidden')) return;
@@ -2519,10 +2540,11 @@
       document.getElementById('authStatus').classList.add('hidden');
     }
 
-    function getAuthRedirectUrl() {
+    function getAuthRedirectUrl(flow = '') {
       const redirectUrl = new URL(window.location.href);
       redirectUrl.search = '';
       redirectUrl.hash = '';
+      if (flow) redirectUrl.searchParams.set('auth', flow);
       return redirectUrl.toString();
     }
 
@@ -2534,7 +2556,7 @@
       button.disabled = true;
       try {
         const { error } = await supabaseClient.auth.resetPasswordForEmail(emailInput.value.trim(), {
-          redirectTo: getAuthRedirectUrl()
+          redirectTo: getAuthRedirectUrl('recovery')
         });
         if (error) throw error;
         showAuthStatus('Se este e-mail estiver cadastrado, enviaremos um link para redefinir a senha.', 'info');
@@ -2565,6 +2587,10 @@
           if (error) throw error;
           currentUser = data.user || currentUser;
           authMode = 'signin';
+          const cleanUrl = new URL(window.location.href);
+          cleanUrl.search = '';
+          cleanUrl.hash = '';
+          window.history.replaceState({}, document.title, cleanUrl.toString());
           updateAuthUI();
           closeAuthModal();
           showToast('Sua senha foi redefinida com sucesso.', 'success');
@@ -2651,7 +2677,8 @@
         if (!supabaseClient) {
           document.getElementById('databaseStatus').textContent = 'Não foi possível carregar o serviço de contas. Atualize a página e tente novamente.';
           showToast('O serviço de contas não carregou.', 'error');
-          if (authCallback.hasCallback) showEmailConfirmationResult(false);
+          if (authCallback.isPasswordRecovery) showPasswordRecoveryResult(false);
+          else if (authCallback.hasCallback) showEmailConfirmationResult(false);
           return;
         }
         try {
@@ -2676,7 +2703,9 @@
           currentSession = data.session;
           currentUser = currentSession ? currentSession.user : null;
           updateAuthUI();
-          if (authCallback.hasError) {
+          if (authCallback.isPasswordRecovery) {
+            showPasswordRecoveryResult(Boolean(currentSession));
+          } else if (authCallback.hasError) {
             showEmailConfirmationResult(false);
           } else if (authCallback.isEmailConfirmation && authMode !== 'recovery') {
             showEmailConfirmationResult(Boolean(currentSession));
@@ -2692,7 +2721,9 @@
           await loadCloudAds();
         } catch (error) {
           console.error('Falha ao carregar anúncios online:', error);
-          if (authCallback.hasCallback && !emailConfirmationResultShown) {
+          if (authCallback.isPasswordRecovery && !passwordRecoveryResultShown) {
+            showPasswordRecoveryResult(false);
+          } else if (authCallback.hasCallback && !emailConfirmationResultShown) {
             showEmailConfirmationResult(false);
           }
           showToast(error.message || 'Não foi possível carregar os anúncios online.', 'error');
