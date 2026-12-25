@@ -1174,15 +1174,21 @@
       scheduleModerationRefresh();
     }
 
-    function scheduleModerationRefresh(delay = 3000) {
+    function scheduleModerationRefresh(delay) {
       if (moderationRefreshTimer) clearTimeout(moderationRefreshTimer);
       moderationRefreshTimer = null;
       if (!currentUser || !cloudAds.some(ad =>
         ad.userId === currentUser.id &&
         ad.moderationStatus === 'pending' &&
-        !ad.moderationReason
+        (!ad.moderationReason || ad.moderationReason.startsWith('Nova tentativa automática:'))
       )) return;
 
+      const hasScheduledRetry = cloudAds.some(ad =>
+        ad.userId === currentUser.id &&
+        ad.moderationStatus === 'pending' &&
+        (ad.moderationReason || '').startsWith('Nova tentativa automática:')
+      );
+      const refreshDelay = delay || (hasScheduledRetry ? 30000 : 3000);
       moderationRefreshTimer = setTimeout(async () => {
         moderationRefreshTimer = null;
         try {
@@ -1191,7 +1197,7 @@
           console.error('Não foi possível atualizar o status da moderação:', error);
           scheduleModerationRefresh(8000);
         }
-      }, delay);
+      }, refreshDelay);
     }
 
     function mapCloudAd(row) {
@@ -2113,19 +2119,23 @@
 
         container.innerHTML = myAds.map(ad => {
           const status = ad.moderationStatus || 'approved';
-          const hasModerationError = status === 'pending' && Boolean(ad.moderationReason);
+          const hasScheduledRetry = status === 'pending' && (ad.moderationReason || '').startsWith('Nova tentativa automática:');
+          const hasModerationError = status === 'pending' && Boolean(ad.moderationReason) && !hasScheduledRetry;
           const statusLabel = status === 'approved'
             ? 'Ativo'
             : status === 'blocked'
               ? 'Não aprovado'
-              : hasModerationError
-                ? 'Verificação pausada'
-                : 'Verificando...';
+              : hasScheduledRetry
+                ? 'Em análise'
+                : hasModerationError
+                  ? 'Verificação pausada'
+                  : 'Verificando...';
           const statusClass = status === 'approved'
             ? 'bg-emerald-100 text-emerald-800'
             : status === 'blocked'
               ? 'bg-red-100 text-red-800'
               : 'bg-amber-100 text-amber-800';
+          const statusReasonClass = hasScheduledRetry ? 'text-amber-700' : 'text-red-700';
           const canOpen = status === 'approved';
 
           return `
@@ -2138,7 +2148,7 @@
                 </div>
                 <p class="text-xs font-medium text-gray-800 truncate mt-0.5">${ad.title}</p>
                 <p class="text-[11px] text-clima-muted mt-0.5">${ad.location} • ${ad.timeLabel}</p>
-                ${ad.moderationReason ? `<p class="text-[11px] text-red-700 mt-1">${ad.moderationReason}</p>` : ''}
+                ${ad.moderationReason ? `<p class="text-[11px] ${statusReasonClass} mt-1">${ad.moderationReason}</p>` : ''}
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
                 <button onclick="openCreateModal('${ad.id}')" class="px-2.5 py-2 rounded-lg border border-clima-border text-clima-purple hover:bg-purple-50 text-xs font-semibold flex items-center gap-1 transition-colors" title="Editar anúncio">
