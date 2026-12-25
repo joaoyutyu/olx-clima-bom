@@ -572,7 +572,7 @@
               <option value="Conjunto Rosane Collor">Conj. Rosane Collor</option>
               <option value="Osman Loureiro">Osman Loureiro</option>
               <option value="Feirinha do Clima Bom">Feirinha</option>
-              <option value="Próximo ao Terminal">Próx. ao Terminal</option>
+              <option value="Colina">Colina</option>
               <option value="Conjunto Colibri">Conjunto Colibri</option>
             </select>
           </div>
@@ -665,7 +665,7 @@
               <option value="Conjunto Rosane Collor">Conj. Rosane Collor</option>
               <option value="Osman Loureiro">Osman Loureiro</option>
               <option value="Feirinha do Clima Bom">Feirinha</option>
-              <option value="Próximo ao Terminal">Próx. ao Terminal</option>
+              <option value="Colina">Colina</option>
               <option value="Conjunto Colibri">Conjunto Colibri</option>
             </select>
           </div>
@@ -827,7 +827,7 @@
           <button onclick="openSavedModal('favorites')" class="hover:text-clima-purple font-medium">Favoritos</button>
           <button onclick="openSavedModal('myads')" class="hover:text-clima-purple font-medium">Meus anúncios</button>
           <span class="text-gray-300">|</span>
-          <span>© 2026 Clima Bom Compra e Venda</span>
+          <span>© 2027 Clima Bom Compra e Venda</span>
         </div>
       </div>
       <p class="text-[11px] text-center text-gray-400 mt-5">
@@ -916,13 +916,6 @@
                   <i data-lucide="message-circle" class="w-5 h-5"></i>
                   Chamar no WhatsApp
                 </a>
-                <button
-                  onclick="copyAdLink()"
-                  class="px-3.5 py-3 rounded-xl border border-gray-300 bg-white hover:bg-gray-50 text-clima-dark text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors"
-                  title="Copiar resumo"
-                >
-                  <i data-lucide="share-2" class="w-4 h-4"></i>
-                </button>
               </div>
             </div>
           </div>
@@ -1020,7 +1013,7 @@
               <option value="Conjunto Rosane Collor">Conj. Rosane Collor</option>
               <option value="Osman Loureiro">Osman Loureiro</option>
               <option value="Feirinha do Clima Bom">Feirinha</option>
-              <option value="Próximo ao Terminal">Próx. ao Terminal</option>
+              <option value="Colina">Colina</option>
               <option value="Conjunto Colibri">Conjunto Colibri</option>
             </select>
           </div>
@@ -1837,23 +1830,6 @@
       document.body.style.overflow = '';
       state.activeDetailId = null;
       state.detailImageIndex = 0;
-    }
-
-    function copyAdLink() {
-      const ad = getAllAds().find(a => a.id === state.activeDetailId);
-      if (!ad) return;
-      const text = `${ad.title} — ${formatBRL(ad.price)} (${ad.location}, Clima Bom - Maceió/AL) | Visto no Clima Bom Compra e Venda`;
-      const temp = document.createElement('textarea');
-      temp.value = text;
-      document.body.appendChild(temp);
-      temp.select();
-      try {
-        document.execCommand('copy');
-        showToast('Resumo do anúncio copiado!');
-      } catch {
-        showToast('Não foi possível copiar', 'error');
-      }
-      document.body.removeChild(temp);
     }
 
     // Create Ad Modal
