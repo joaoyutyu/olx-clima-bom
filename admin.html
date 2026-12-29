@@ -323,6 +323,7 @@
     let serverMetricsInterval = null;
     let serverMetricsLoading = false;
     let previousCpuCounters = null;
+    const ADMIN_NAV_HISTORY_KEY = '__climaBomAdminNavigation';
 
     const byId = (id) => document.getElementById(id);
     const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
@@ -355,7 +356,7 @@
       setAdminTheme(nextTheme, true);
     });
 
-    function setDashboardSection(section, focusSearch = false) {
+    function setDashboardSection(section, focusSearch = false, recordHistory = false) {
       const sections = {
         overview: {
           title: 'Visão geral',
@@ -376,6 +377,7 @@
         return;
       }
 
+      const previousSection = byId('dashboardView').dataset.adminSection;
       byId('dashboardView').dataset.adminSection = section;
       byId('dashboardTitle').textContent = selectedSection.title;
       byId('dashboardSubtitle').textContent = selectedSection.subtitle;
@@ -386,14 +388,52 @@
         }
       });
 
+      if (recordHistory && section !== previousSection) saveAdminNavigationHistory();
       if (window.matchMedia('(max-width: 900px)').matches) window.scrollTo(0, 0);
       if (focusSearch) byId('userSearch').focus();
     }
 
+    function saveAdminNavigationHistory(replaceCurrent = false) {
+      const navigation = {
+        section: byId('dashboardView').dataset.adminSection || 'overview',
+        expandedUserIds: Array.from(expandedUserIds),
+      };
+      const nextState = { ...(window.history.state || {}), [ADMIN_NAV_HISTORY_KEY]: navigation };
+      const updateHistory = replaceCurrent ? window.history.replaceState : window.history.pushState;
+      updateHistory.call(window.history, nextState, document.title, window.location.href);
+    }
+
+    function restoreAdminNavigationHistory(historyState) {
+      const navigation = historyState && historyState[ADMIN_NAV_HISTORY_KEY];
+      if (!navigation) return;
+      if (!['overview', 'resources', 'users'].includes(navigation.section)) {
+        console.error('A seção do histórico do painel não existe:', navigation.section);
+        return;
+      }
+
+      setDashboardSection(navigation.section);
+      expandedUserIds.clear();
+      const validUserIds = new Set(currentUsers.map(user => user.id));
+      const expandedIds = Array.isArray(navigation.expandedUserIds)
+        ? navigation.expandedUserIds.filter(userId => validUserIds.has(userId))
+        : [];
+      expandedIds.forEach(userId => expandedUserIds.add(userId));
+      renderUsers(currentUsers);
+      expandedIds.forEach(userId => {
+        if (!loadedUserAds.has(userId)) {
+          loadUserAds(userId).catch(error => showMessage(byId('dashboardMessage'), error.message, true));
+        }
+      });
+    }
+
+    window.addEventListener('popstate', event => {
+      restoreAdminNavigationHistory(event.state);
+    });
+
     byId('adminMobileNav').addEventListener('click', (event) => {
       const button = event.target.closest('button[data-admin-section]');
       if (!button) return;
-      setDashboardSection(button.dataset.adminSection, button.dataset.adminFocus === 'true');
+      setDashboardSection(button.dataset.adminSection, button.dataset.adminFocus === 'true', true);
     });
 
     function showMessage(element, message, isError = false) {
@@ -733,6 +773,8 @@
       byId('loginView').hidden = true;
       byId('dashboardView').hidden = false;
       setDashboardSection('overview');
+      expandedUserIds.clear();
+      saveAdminNavigationHistory(true);
       byId('signOutButton').hidden = false;
       try {
         const { data: userData, error: authError } = await supabaseClient.auth.getUser();
@@ -842,16 +884,24 @@
         const panel = byId(`user-ads-${userId}`);
         const expanded = button.getAttribute('aria-expanded') === 'true';
         if (expanded) {
+          const navigation = window.history.state && window.history.state[ADMIN_NAV_HISTORY_KEY];
+          const historyExpandedIds = navigation && navigation.expandedUserIds;
+          if (Array.isArray(historyExpandedIds) && historyExpandedIds[historyExpandedIds.length - 1] === userId && window.history.length > 1) {
+            window.history.back();
+            return;
+          }
           expandedUserIds.delete(userId);
           button.setAttribute('aria-expanded', 'false');
           button.querySelector('.admin-user-toggle-hint').textContent = 'Ver anúncios por categoria';
           panel.classList.add('hidden');
+          saveAdminNavigationHistory(true);
           return;
         }
         expandedUserIds.add(userId);
         button.setAttribute('aria-expanded', 'true');
         button.querySelector('.admin-user-toggle-hint').textContent = 'Ocultar anúncios';
         panel.classList.remove('hidden');
+        saveAdminNavigationHistory();
         try {
           await loadUserAds(userId);
         } catch (error) {
