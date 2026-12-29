@@ -2,9 +2,13 @@
 
 ## Configuração do Supabase
 
-Execute o arquivo `supabase_setup.sql` no SQL Editor do projeto Supabase para configurar os anúncios, fotos e perfis públicos. O script cria a tabela de perfis, os buckets de fotos usados pelos anúncios e avatares, e a função restrita `admin_runtime_stats` usada para consultar o tamanho do banco e do Storage.
+Execute o arquivo `supabase_setup.sql` no SQL Editor do projeto Supabase para configurar os anúncios, fotos, perfis públicos e planos de conta. Ele cria as contas existentes e novas no Plano Loja Grátis, com limite de 3 anúncios; contas confirmadas manualmente no Plano Loja Parceira podem cadastrar até 50. O limite é conferido na função de publicação e no banco, inclusive para anúncios pendentes.
 
 Implante a função de exclusão de conta com `supabase functions deploy delete-account`. Ela exige uma sessão autenticada e remove anúncios, fotos, perfil, registros de moderação, todos os objetos do Storage pertencentes à conta e a conta de autenticação (incluindo o e-mail ativo).
+
+Implante também as funções atualizadas com `supabase functions deploy moderate-and-publish-ad` e `supabase functions deploy admin-dashboard`. Depois de confirmar a contratação pelo WhatsApp, a equipe ativa ou desativa o Plano Loja Parceira na lista de usuários do painel administrativo. A pessoa deve recarregar o site para ver o plano atualizado.
+
+Contas Loja Parceira têm limite de 50 anúncios e podem turbinar até 2 anúncios por mês, com duração escolhida de 1, 2 ou 3 dias. A contagem mensal e a expiração são validadas no banco Supabase; somente anúncios aprovados podem ser turbinados. Execute primeiro o `supabase_setup.sql` atualizado para criar as tabelas, políticas e funções necessárias.
 
 ## Painel administrativo
 
@@ -21,6 +25,6 @@ O serviço `SUPABASE_SERVICE_ROLE_KEY` é fornecido pelo ambiente das Edge Funct
 
 As páginas registram sessões conectadas pelo Supabase Realtime Presence sem enviar dados pessoais. A contagem representa conexões de navegador, não pessoas únicas. CPU, memória, disco do servidor e conexões são exibidos como percentuais quando as métricas do projeto estão disponíveis; banco e arquivos do Storage aparecem como tamanhos, pois a API não fornece a quota aplicável para calcular esses percentuais.
 
-Na área de conta do anunciante autenticado, a opção “Monetização” abre uma tela em tela cheia com os planos Loja Grátis e Loja Parceira; a escolha preenche uma mensagem para o WhatsApp (82) 99386-9836. As telas internas de conta, anúncios, favoritos e perfis ocupam a tela inteira em qualquer dispositivo. O X e o botão Voltar retornam à tela anterior pelo histórico do navegador; ao editar um anúncio, voltar retorna a “Meus anúncios”, e ao abrir um anúncio pelos favoritos, retorna à lista de favoritos. A alteração de foto do perfil fica recolhida em uma opção compacta. A aba “Meus anúncios” agrupa as publicações por categoria e reorganiza os cards para celulares e tablets.
+Na área de conta do anunciante autenticado, a opção “Monetização” abre uma tela em tela cheia com os planos Loja Grátis e Loja Parceira; a escolha preenche uma mensagem para o WhatsApp (82) 99386-9836. Ao atingir o limite grátis, a tela abre com a Loja Parceira selecionada; a mudança só vale após confirmação manual. As telas internas de conta, anúncios, favoritos e perfis ocupam a tela inteira em qualquer dispositivo. O X e o botão Voltar retornam à tela anterior pelo histórico do navegador; ao editar um anúncio, voltar retorna a “Meus anúncios”, e ao abrir um anúncio pelos favoritos, retorna à lista de favoritos. A alteração de foto do perfil fica recolhida em uma opção compacta. A aba “Meus anúncios” agrupa as publicações por categoria e reorganiza os cards para celulares e tablets.
 
-Anúncios da categoria “Serviços Locais” sempre exibem “A combinar”; o formulário não solicita preço e salva o valor como zero.
+Anúncios da categoria “Serviços Locais” sempre exibem “A combinar”; o formulário não solicita preço e salva o valor como zero. Perfis sem foto exibem o leão como avatar padrão; a única forma de personalizar a foto é escolher uma imagem da galeria.

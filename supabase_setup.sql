@@ -61,10 +61,13 @@ alter table public.ads
 create table if not exists public.user_profiles (
   user_id uuid primary key references auth.users(id) on delete cascade,
   avatar_url text,
-  animal_avatar text not null default '🐶'
+  animal_avatar text not null default '🦁'
     check (animal_avatar in ('🐶', '🐱', '🐰', '🦊', '🐻', '🐼', '🦁', '🐸', '🐵', '🐢')),
   updated_at timestamptz not null default now()
 );
+
+alter table public.user_profiles
+  alter column animal_avatar set default '🦁';
 
 alter table public.user_profiles enable row level security;
 grant select on public.user_profiles to anon, authenticated;
@@ -88,6 +91,93 @@ create policy "Users can update their own profile"
   to authenticated
   using (user_id = (select auth.uid()))
   with check (user_id = (select auth.uid()));
+
+create table if not exists public.account_plans (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  plan text not null default 'free' check (plan in ('free', 'partner')),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.account_plans enable row level security;
+revoke all on public.account_plans from public, anon, authenticated;
+grant select on public.account_plans to anon, authenticated;
+grant all on public.account_plans to service_role;
+
+drop policy if exists "Users can view their own account plan" on public.account_plans;
+create policy "Users can view their own account plan"
+  on public.account_plans for select
+  to authenticated
+  using (user_id = (select auth.uid()));
+
+create or replace function public.create_default_account_plan()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  insert into public.account_plans (user_id, plan)
+  values (new.id, 'free')
+  on conflict (user_id) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists create_default_account_plan on auth.users;
+create trigger create_default_account_plan
+  after insert on auth.users
+  for each row execute function public.create_default_account_plan();
+
+insert into public.account_plans (user_id, plan)
+select id, 'free'
+from auth.users
+on conflict (user_id) do nothing;
+
+create or replace function public.enforce_account_ad_limit()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  account_plan text;
+  account_ad_count bigint;
+  account_ad_limit integer;
+begin
+  if new.user_id is null then
+    return new;
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(new.user_id::text, 0));
+
+  select plan into account_plan
+  from public.account_plans
+  where user_id = new.user_id;
+
+  account_plan := coalesce(account_plan, 'free');
+  account_ad_limit := case when account_plan = 'partner' then 50 else 3 end;
+
+  select count(*) into account_ad_count
+  from public.ads
+  where user_id = new.user_id;
+
+  if account_ad_count >= account_ad_limit then
+    raise exception using
+      errcode = 'P0001',
+      message = case
+        when account_plan = 'partner' then 'AD_PLAN_LIMIT:partner:50'
+        else 'AD_PLAN_LIMIT:free:3'
+      end;
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists ads_enforce_account_ad_limit on public.ads;
+create trigger ads_enforce_account_ad_limit
+  before insert on public.ads
+  for each row execute function public.enforce_account_ad_limit();
 
 create table if not exists public.featured_users (
   user_id uuid primary key references auth.users(id) on delete cascade,
@@ -122,6 +212,153 @@ create policy "Anyone can view featured ads"
   on public.featured_ads for select
   to anon, authenticated
   using (true);
+
+create table if not exists public.ad_boosts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  ad_id uuid not null references public.ads(id) on delete cascade,
+  duration_days integer not null check (duration_days between 1 and 3),
+  started_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  constraint ad_boosts_expiry_max_days_check check (expires_at <= started_at + interval '3 days')
+);
+
+alter table public.ad_boosts drop constraint if exists ad_boosts_check;
+alter table public.ad_boosts drop constraint if exists ad_boosts_expiry_max_days_check;
+alter table public.ad_boosts
+  add constraint ad_boosts_expiry_max_days_check
+  check (expires_at <= started_at + interval '3 days');
+
+create index if not exists ad_boosts_user_started_at_idx
+  on public.ad_boosts (user_id, started_at desc);
+create index if not exists ad_boosts_ad_expires_at_idx
+  on public.ad_boosts (ad_id, expires_at);
+
+alter table public.ad_boosts enable row level security;
+revoke all on public.ad_boosts from public, anon, authenticated;
+grant select on public.ad_boosts to anon, authenticated;
+grant all on public.ad_boosts to service_role;
+
+drop policy if exists "Anyone can view active ad boosts" on public.ad_boosts;
+create policy "Anyone can view active ad boosts"
+  on public.ad_boosts for select
+  to anon, authenticated
+  using (expires_at > now());
+
+drop policy if exists "Users can view their ad boost history" on public.ad_boosts;
+create policy "Users can view their ad boost history"
+  on public.ad_boosts for select
+  to authenticated
+  using (user_id = (select auth.uid()));
+
+create or replace function public.create_ad_boost(target_ad_id uuid, duration_days integer)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  account_id uuid := auth.uid();
+  account_plan text;
+  ad_owner_id uuid;
+  ad_status text;
+  month_start timestamptz;
+  next_month_start timestamptz;
+  used_count integer;
+  created_boost public.ad_boosts%rowtype;
+begin
+  if account_id is null then
+    raise exception using errcode = '42501', message = 'Entre na sua conta para turbinar um anúncio.';
+  end if;
+  if duration_days is null or duration_days < 1 or duration_days > 3 then
+    raise exception using errcode = '22023', message = 'A duração da turbinada deve ser de 1 a 3 dias.';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(account_id::text, 0));
+
+  select plan into account_plan
+  from public.account_plans
+  where user_id = account_id;
+  if coalesce(account_plan, 'free') <> 'partner' then
+    raise exception using errcode = 'P0001', message = 'PARTNER_PLAN_REQUIRED';
+  end if;
+
+  select user_id, moderation_status
+  into ad_owner_id, ad_status
+  from public.ads
+  where id = target_ad_id;
+  if not found or ad_owner_id <> account_id then
+    raise exception using errcode = '42501', message = 'O anúncio não pertence à sua conta.';
+  end if;
+  if ad_status <> 'approved' then
+    raise exception using errcode = 'P0001', message = 'Só anúncios aprovados podem ser turbinados.';
+  end if;
+  if exists (
+    select 1
+    from public.ad_boosts
+    where ad_id = target_ad_id
+      and expires_at > now()
+  ) then
+    raise exception using errcode = 'P0001', message = 'Este anúncio já está turbinado.';
+  end if;
+
+  month_start := date_trunc('month', now() at time zone 'America/Maceio')
+    at time zone 'America/Maceio';
+  next_month_start := month_start + interval '1 month';
+  select count(*) into used_count
+  from public.ad_boosts
+  where user_id = account_id
+    and started_at >= month_start
+    and started_at < next_month_start;
+  if used_count >= 2 then
+    raise exception using errcode = 'P0001', message = 'AD_BOOST_LIMIT:2';
+  end if;
+
+  insert into public.ad_boosts (user_id, ad_id, duration_days, expires_at)
+  values (account_id, target_ad_id, duration_days, now() + make_interval(days => duration_days))
+  returning * into created_boost;
+
+  return jsonb_build_object(
+    'boostId', created_boost.id,
+    'expiresAt', created_boost.expires_at,
+    'usedThisMonth', used_count + 1,
+    'remainingThisMonth', 1 - used_count
+  );
+end;
+$$;
+
+revoke all on function public.create_ad_boost(uuid, integer) from public, anon;
+grant execute on function public.create_ad_boost(uuid, integer) to authenticated;
+
+create or replace function public.admin_set_account_plan(target_user_id uuid, target_plan text)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  changed_at timestamptz := now();
+begin
+  if target_plan not in ('free', 'partner') then
+    raise exception using errcode = '22023', message = 'O plano solicitado não é válido.';
+  end if;
+
+  insert into public.account_plans (user_id, plan, updated_at)
+  values (target_user_id, target_plan, changed_at)
+  on conflict (user_id) do update
+    set plan = excluded.plan, updated_at = excluded.updated_at;
+
+  if target_plan = 'free' then
+    update public.ad_boosts
+    set expires_at = changed_at
+    where user_id = target_user_id
+      and expires_at > changed_at;
+  end if;
+end;
+$$;
+
+revoke all on function public.admin_set_account_plan(uuid, text) from public, anon, authenticated;
+grant execute on function public.admin_set_account_plan(uuid, text) to service_role;
 
 insert into public.featured_ads (ad_id, featured_by)
 select ads.id, featured_users.featured_by

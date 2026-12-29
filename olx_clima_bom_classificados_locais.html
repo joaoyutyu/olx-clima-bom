@@ -779,23 +779,6 @@
       font-size: 20px;
     }
 
-    .profile-animal-option {
-      width: 48px;
-      height: 48px;
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      background: var(--surface);
-      font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
-      font-size: 26px;
-      transition: border-color 0.15s ease, background-color 0.15s ease;
-    }
-
-    .profile-animal-option:hover,
-    .profile-animal-option[aria-pressed="true"] {
-      border-color: var(--brand-purple-text);
-      background: var(--surface-soft);
-    }
-
     .monetization-plan {
       display: block;
       cursor: pointer;
@@ -1476,17 +1459,16 @@
         <div id="accountManagePanel" class="profile-panel hidden">
           <section aria-label="Foto do perfil">
             <button id="profilePhotoButton" type="button" onclick="toggleProfilePhotoOptions()" class="profile-action" aria-expanded="false" aria-controls="profilePhotoOptions">
-              <span id="accountProfileAvatar" class="public-profile-avatar !h-10 !w-10 !border-0 !text-xl shrink-0" aria-hidden="true">🐶</span>
+              <span id="accountProfileAvatar" class="public-profile-avatar !h-10 !w-10 !border-0 !text-xl shrink-0" aria-hidden="true">🦁</span>
               <span class="profile-action-copy">
                 <span class="profile-action-title">Foto do perfil</span>
-                <span class="profile-action-description">Altere sua foto ou escolha um avatar.</span>
+                <span class="profile-action-description">Escolha uma foto da galeria.</span>
               </span>
               <i data-lucide="chevron-down" class="profile-action-arrow"></i>
             </button>
             <div id="profilePhotoOptions" class="hidden mt-2 rounded-xl border border-clima-border bg-white p-3">
-              <div id="profileAnimalChoices" class="flex flex-wrap gap-1.5" role="group" aria-label="Escolha um avatar de animal"></div>
               <input id="profilePhotoInput" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" tabindex="-1" aria-hidden="true" onchange="uploadProfilePhoto(event)" />
-              <button id="profilePhotoGalleryButton" type="button" onclick="openProfilePhotoPicker()" class="mt-3 rounded-lg bg-clima-purple px-3 py-2 text-xs font-semibold text-white hover:opacity-90">
+              <button id="profilePhotoGalleryButton" type="button" onclick="openProfilePhotoPicker()" class="rounded-lg bg-clima-purple px-3 py-2 text-xs font-semibold text-white hover:opacity-90">
                 Escolher foto da galeria
               </button>
               <p class="mt-2 text-[11px] text-clima-muted">JPEG, PNG ou WEBP • até 5 MB • foto otimizada antes de salvar.</p>
@@ -1501,6 +1483,17 @@
             <span class="profile-action-copy">
               <span class="profile-action-title">Monetização</span>
               <span class="profile-action-description">Conheça os planos para sua loja no Clima Bom.</span>
+            </span>
+            <i data-lucide="chevron-right" class="profile-action-arrow"></i>
+          </button>
+
+          <button id="partnerDashboardButton" type="button" onclick="closeAuthModal(); openSavedModal('myads')" class="profile-action hidden">
+            <span class="profile-action-icon">
+              <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+            </span>
+            <span class="profile-action-copy">
+              <span class="profile-action-title">Painel Loja Parceira</span>
+              <span class="profile-action-description">Gerencie até 50 anúncios e suas turbinadas.</span>
             </span>
             <i data-lucide="chevron-right" class="profile-action-arrow"></i>
           </button>
@@ -1622,7 +1615,7 @@
       </header>
       <main class="w-full max-w-5xl mx-auto p-4 sm:p-8 overflow-y-auto flex-1 min-h-0">
         <section class="flex flex-col sm:flex-row items-center sm:items-start gap-5 sm:gap-7">
-          <div id="publicProfileAvatar" class="public-profile-avatar" aria-hidden="true">🐶</div>
+          <div id="publicProfileAvatar" class="public-profile-avatar" aria-hidden="true">🦁</div>
           <div class="min-w-0 flex-1 text-center sm:text-left">
             <h2 id="publicProfileName" class="text-2xl font-extrabold text-clima-dark"></h2>
             <p id="publicProfileMeta" class="mt-1 text-sm text-clima-muted">Anunciante local • Clima Bom</p>
@@ -1656,6 +1649,7 @@
           </button>
         </header>
         <p class="mt-5 text-sm leading-relaxed text-clima-muted">Escolha um plano para sua loja. Ao continuar, o WhatsApp abrirá com uma mensagem sobre o plano selecionado.</p>
+        <p id="monetizationLimitNotice" class="hidden mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900" role="alert" aria-live="assertive"></p>
         <div class="mt-4 grid gap-3 md:grid-cols-2" role="radiogroup" aria-label="Selecione um plano para sua loja">
           <label class="monetization-plan" data-plan-option="free" data-selected="true">
             <input class="sr-only" type="radio" name="monetizationPlan" value="free" checked onchange="selectMonetizationPlan('free')" />
@@ -1706,8 +1700,9 @@
     const SUPABASE_BUCKET = 'ad-photos';
     const PROFILE_PHOTO_BUCKET = 'profile-photos';
     const MAX_AD_IMAGES = 3;
+    const ACCOUNT_AD_LIMITS = { free: 3, partner: 50 };
     const MAX_PROFILE_PHOTO_SIZE = 5 * 1024 * 1024;
-    const PROFILE_ANIMALS = ['🐶', '🐱', '🐰', '🦊', '🐻', '🐼', '🦁', '🐸', '🐵', '🐢'];
+    const DEFAULT_PROFILE_AVATAR = '🦁';
     const authCallback = (() => {
       const callbackUrl = new URL(window.location.href);
       const hashParams = new URLSearchParams(callbackUrl.hash.slice(1));
@@ -1732,9 +1727,17 @@
       : null;
     let currentSession = null;
     let currentUser = null;
+    let currentAccountPlan = 'free';
     let authMode = 'signin';
     let cloudAds = [];
     let featuredAdIds = new Set();
+    let activeBoostsByAdId = new Map();
+    let accountBoosts = [];
+    let accountBoostsLoaded = false;
+    let accountBoostsLoading = false;
+    let accountBoostsError = '';
+    let boostingAdIds = new Set();
+    let boostExpiryTimer = null;
     const profileCache = new Map();
     let activePublicProfile = null;
     let publicProfileRequestId = 0;
@@ -1926,8 +1929,54 @@
         console.error('A estrutura de anúncios em destaque precisa ser atualizada:', detail);
         throw new Error('Execute o supabase_setup.sql atualizado no SQL Editor do Supabase para ativar os destaques por anúncio.');
       }
+      const accountPlansResponse = await fetch(`${supabaseBaseUrl()}/rest/v1/account_plans?select=user_id,plan&limit=0`, {
+        headers: supabaseHeaders()
+      });
+      if (!accountPlansResponse.ok) {
+        const detail = await accountPlansResponse.text();
+        console.error('A estrutura de planos de conta precisa ser atualizada:', detail);
+        throw new Error('Execute o supabase_setup.sql atualizado no SQL Editor do Supabase para configurar os planos e o limite de anúncios.');
+      }
+      const boostsResponse = await fetch(`${supabaseBaseUrl()}/rest/v1/ad_boosts?select=id,ad_id,expires_at&limit=0`, {
+        headers: supabaseHeaders()
+      });
+      if (!boostsResponse.ok) {
+        const detail = await boostsResponse.text();
+        console.error('A estrutura de turbinadas precisa ser atualizada:', detail);
+        throw new Error('Execute o supabase_setup.sql atualizado no SQL Editor do Supabase para configurar as turbinadas.');
+      }
       cloudSchemaReady = true;
       cloudSchemaError = '';
+    }
+
+    async function loadAccountPlan() {
+      currentAccountPlan = 'free';
+      accountBoosts = [];
+      accountBoostsLoaded = false;
+      accountBoostsLoading = false;
+      accountBoostsError = '';
+      updatePartnerDashboardButton();
+      if (!currentUser || !supabaseClient || !isCloudConfigured() || !cloudSchemaReady) return;
+
+      const userId = currentUser.id;
+      const { data, error } = await supabaseClient
+        .from('account_plans')
+        .select('plan')
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (error) {
+        console.error('Não foi possível carregar o plano da conta:', error);
+        showToast('Não foi possível verificar seu plano. O limite do Plano Loja Grátis será aplicado.', 'error');
+        return;
+      }
+      if (!currentUser || currentUser.id !== userId) return;
+      currentAccountPlan = data && data.plan === 'partner' ? 'partner' : 'free';
+      updatePartnerDashboardButton();
+    }
+
+    function updatePartnerDashboardButton() {
+      const button = document.getElementById('partnerDashboardButton');
+      if (button) button.classList.toggle('hidden', !currentUser || currentAccountPlan !== 'partner');
     }
 
     async function loadCloudAds() {
@@ -1964,9 +2013,44 @@
         throw new Error('Não foi possível carregar os anúncios em destaque.');
       }
       featuredAdIds = new Set((data || []).map(ad => `cloud-${ad.ad_id}`));
+      const { data: activeBoosts, error: boostError } = await supabaseClient
+        .from('ad_boosts')
+        .select('ad_id,expires_at')
+        .gt('expires_at', new Date().toISOString());
+      if (boostError) {
+        console.error('Não foi possível carregar as turbinadas ativas:', boostError);
+        throw new Error('Não foi possível carregar as turbinadas ativas.');
+      }
+      activeBoostsByAdId = new Map((activeBoosts || []).map(boost => [`cloud-${boost.ad_id}`, boost.expires_at]));
       for (const ad of cloudAds) {
         ad.featured = featuredAdIds.has(ad.id);
+        ad.boosted = activeBoostsByAdId.has(ad.id);
+        ad.boostExpiresAt = activeBoostsByAdId.get(ad.id) || null;
       }
+      scheduleBoostExpiryRefresh();
+    }
+
+    function scheduleBoostExpiryRefresh() {
+      if (boostExpiryTimer) clearTimeout(boostExpiryTimer);
+      boostExpiryTimer = null;
+      const nextExpiry = cloudAds
+        .map(ad => ad.boostExpiresAt ? new Date(ad.boostExpiresAt).getTime() : 0)
+        .filter(expiry => expiry > Date.now())
+        .sort((a, b) => a - b)[0];
+      if (!nextExpiry) return;
+
+      boostExpiryTimer = setTimeout(async () => {
+        try {
+          await loadFeaturedAds();
+          applyFilters();
+          if (!document.getElementById('savedModal').classList.contains('hidden') && state.savedTab === 'myads') {
+            renderSavedModalContent();
+          }
+        } catch (error) {
+          console.error('Falha ao atualizar o fim de uma turbinada:', error);
+          showToast(error.message || 'Não foi possível atualizar as turbinadas.', 'error');
+        }
+      }, Math.max(1000, nextExpiry - Date.now() + 500));
     }
 
     async function loadAdProfiles(ads) {
@@ -1985,7 +2069,7 @@
           batch.forEach(userId => {
             profileCache.set(userId, profiles.get(userId) || {
               avatar_url: null,
-              animal_avatar: PROFILE_ANIMALS[0]
+              animal_avatar: DEFAULT_PROFILE_AVATAR
             });
           });
         }
@@ -2244,7 +2328,7 @@
 
       // Sort
       ads.sort((a, b) => {
-        const featuredOrder = Number(Boolean(b.featured)) - Number(Boolean(a.featured));
+        const featuredOrder = Number(Boolean(b.featured || b.boosted)) - Number(Boolean(a.featured || a.boosted));
         if (featuredOrder) return featuredOrder;
         if (state.sortBy === 'price_asc') return (isServiceAd(a) ? 0 : a.price) - (isServiceAd(b) ? 0 : b.price);
         if (state.sortBy === 'price_desc') return (isServiceAd(b) ? 0 : b.price) - (isServiceAd(a) ? 0 : a.price);
@@ -2302,6 +2386,7 @@
               <!-- Badges -->
               <div class="absolute top-2 left-2 flex flex-col gap-1">
                 ${ad.featured ? `<span class="bg-amber-400 text-amber-950 text-[10px] font-extrabold uppercase tracking-wide px-2 py-0.5 rounded-full shadow-sm">Destaque</span>` : ''}
+                ${ad.boosted ? `<span class="bg-clima-purple text-white text-[10px] font-extrabold uppercase tracking-wide px-2 py-0.5 rounded-full shadow-sm">Turbinado</span>` : ''}
                 ${isMine ? `<span class="bg-clima-green text-white text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full shadow-sm">Seu anúncio</span>` : ''}
               </div>
               <!-- Favorite Button -->
@@ -2423,7 +2508,9 @@
       state.detailImageIndex = 0;
       updateDetailImage(ad);
       document.getElementById('detailCategoryBadge').textContent = ad.category;
-      document.getElementById('detailFeaturedBadge').classList.toggle('hidden', !ad.featured);
+      const featuredBadge = document.getElementById('detailFeaturedBadge');
+      featuredBadge.textContent = ad.featured ? 'Destaque' : 'Turbinado';
+      featuredBadge.classList.toggle('hidden', !ad.featured && !ad.boosted);
       document.getElementById('detailPrice').textContent = formatAdPrice(ad);
       document.getElementById('detailTitle').textContent = ad.title;
       document.getElementById('detailLocation').textContent = ad.location;
@@ -2431,16 +2518,9 @@
       document.getElementById('detailDescription').textContent = ad.description;
       document.getElementById('detailSellerName').textContent = ad.seller;
 
-      const initials = ad.seller
-        .split(' ')
-        .filter(Boolean)
-        .slice(0, 2)
-        .map(w => w[0].toUpperCase())
-        .join('') || 'CL';
       setProfileAvatarElement(
         document.getElementById('detailSellerInitials'),
-        profileCache.get(ad.userId),
-        initials
+        profileCache.get(ad.userId)
       );
 
       const cleanPhone = String(ad.phone || '82999999999').replace(/\D/g, '');
@@ -2470,26 +2550,23 @@
 
     function renderPublicProfileAvatar(profile) {
       const avatar = document.getElementById('publicProfileAvatar');
-      setProfileAvatarElement(avatar, profile, PROFILE_ANIMALS[0], 'Foto do perfil');
+      setProfileAvatarElement(avatar, profile, 'Foto do perfil');
     }
 
-    function setProfileAvatarElement(element, profile, fallback = PROFILE_ANIMALS[0], imageAlt = 'Foto do perfil') {
+    function setProfileAvatarElement(element, profile, imageAlt = 'Foto do perfil') {
       if (!element) return;
-      const animal = profile && PROFILE_ANIMALS.includes(profile.animal_avatar)
-        ? profile.animal_avatar
-        : PROFILE_ANIMALS[0];
       element.replaceChildren();
       if (profile && profile.avatar_url) {
         const image = document.createElement('img');
         image.src = profile.avatar_url;
         image.alt = imageAlt;
         image.onerror = () => {
-          element.textContent = animal || fallback;
+          element.textContent = DEFAULT_PROFILE_AVATAR;
         };
         element.appendChild(image);
         return;
       }
-      element.textContent = animal || fallback;
+      element.textContent = DEFAULT_PROFILE_AVATAR;
     }
 
     function toggleProfilePhotoOptions() {
@@ -2517,10 +2594,6 @@
       if (!profileSchemaReady) {
         status.textContent = profileSchemaError || 'Atualize o supabase_setup.sql para configurar a foto do perfil.';
         status.classList.remove('hidden');
-        renderProfileAnimalChoices(profileCache.get(currentUser.id) || {
-          avatar_url: null,
-          animal_avatar: PROFILE_ANIMALS[0]
-        });
         return;
       }
 
@@ -2529,33 +2602,12 @@
         const profile = await loadPublicProfile(userId);
         if (!currentUser || currentUser.id !== userId) return;
         setProfileAvatarElement(document.getElementById('accountProfileAvatar'), profile);
-        setProfileAvatarElement(
-          document.getElementById('profileAvatar'),
-          profile,
-          (currentUser.email || 'C').trim().charAt(0).toUpperCase()
-        );
-        renderProfileAnimalChoices(profile);
+        setProfileAvatarElement(document.getElementById('profileAvatar'), profile);
       } catch (error) {
         console.error('Não foi possível carregar as configurações de foto do perfil:', error);
         status.textContent = 'Não foi possível carregar sua foto de perfil.';
         status.classList.remove('hidden');
       }
-    }
-
-    function renderProfileAnimalChoices(profile) {
-      const choices = document.getElementById('profileAnimalChoices');
-      choices.replaceChildren();
-      PROFILE_ANIMALS.forEach(animal => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'profile-animal-option';
-        button.textContent = animal;
-        button.setAttribute('aria-label', `Usar avatar ${animal}`);
-        button.setAttribute('aria-pressed', String(!profile.avatar_url && profile.animal_avatar === animal));
-        button.disabled = profileSaving || !profileSchemaReady;
-        button.addEventListener('click', () => selectProfileAnimal(animal));
-        choices.appendChild(button);
-      });
     }
 
     function renderProfileAds(ads) {
@@ -2605,7 +2657,7 @@
     }
 
     async function loadPublicProfile(userId) {
-      const fallback = { avatar_url: null, animal_avatar: PROFILE_ANIMALS[0] };
+      const fallback = { avatar_url: null, animal_avatar: DEFAULT_PROFILE_AVATAR };
       if (!userId || !supabaseClient || !profileSchemaReady) return fallback;
       const { data, error } = await supabaseClient
         .from('user_profiles')
@@ -2631,7 +2683,7 @@
         : 'Carregando perfil...';
       document.getElementById('publicProfileAds').replaceChildren();
       document.getElementById('publicProfileEmpty').classList.add('hidden');
-      const profile = profileCache.get(userId) || { avatar_url: null, animal_avatar: PROFILE_ANIMALS[0] };
+      const profile = profileCache.get(userId) || { avatar_url: null, animal_avatar: DEFAULT_PROFILE_AVATAR };
       renderPublicProfileAvatar(profile);
 
       const ads = getAllAds()
@@ -2673,14 +2725,28 @@
       document.body.style.overflow = anotherModalIsOpen ? 'hidden' : '';
     }
 
-    function openSellMoreModal() {
+    function openSellMoreModal(plan = null, notice = '') {
       const modal = document.getElementById('sellMoreModal');
-      const selectedPlan = document.querySelector('input[name="monetizationPlan"]:checked');
-      selectMonetizationPlan(selectedPlan ? selectedPlan.value : 'free');
+      selectMonetizationPlan(plan || currentAccountPlan);
+      const limitNotice = document.getElementById('monetizationLimitNotice');
+      limitNotice.textContent = notice;
+      limitNotice.classList.toggle('hidden', !notice);
       modal.classList.remove('hidden');
       modal.classList.add('flex');
       document.body.style.overflow = 'hidden';
       lucide.createIcons();
+    }
+
+    function getAccountAdLimit() {
+      return ACCOUNT_AD_LIMITS[currentAccountPlan] || ACCOUNT_AD_LIMITS.free;
+    }
+
+    function openAccountAdLimitPrompt() {
+      const isPartner = currentAccountPlan === 'partner';
+      const notice = isPartner
+        ? 'O Plano Loja Parceira permite até 50 anúncios cadastrados. Fale conosco pelo WhatsApp para receber orientação sobre opções adicionais.'
+        : 'Você atingiu o limite de 3 anúncios do Plano Loja Grátis. Escolha o Plano Loja Parceira para solicitar mais benefícios e até 50 anúncios no catálogo.';
+      openSellMoreModal('partner', notice);
     }
 
     function selectMonetizationPlan(plan) {
@@ -2751,7 +2817,7 @@
         .upsert({
           user_id: currentUser.id,
           avatar_url: profile.avatar_url,
-          animal_avatar: profile.animal_avatar,
+          animal_avatar: DEFAULT_PROFILE_AVATAR,
           updated_at: new Date().toISOString()
         }, { onConflict: 'user_id' })
         .select('avatar_url,animal_avatar')
@@ -2759,11 +2825,7 @@
       if (error) throw error;
       profileCache.set(currentUser.id, data);
       setProfileAvatarElement(document.getElementById('accountProfileAvatar'), data);
-      setProfileAvatarElement(
-        document.getElementById('profileAvatar'),
-        data,
-        (currentUser.email || 'C').trim().charAt(0).toUpperCase()
-      );
+      setProfileAvatarElement(document.getElementById('profileAvatar'), data);
       if (activePublicProfile?.userId === currentUser.id) {
         renderPublicProfileAvatar(data);
       }
@@ -2777,34 +2839,6 @@
         );
       }
       return data;
-    }
-
-    async function selectProfileAnimal(animal) {
-      if (!currentUser || !PROFILE_ANIMALS.includes(animal) || profileSaving) return;
-      if (!profileSchemaReady) {
-        showToast(profileSchemaError || 'Atualize o supabase_setup.sql para editar seu perfil.', 'error');
-        return;
-      }
-      profileSaving = true;
-      const previousProfile = profileCache.get(currentUser.id) || {
-        avatar_url: null,
-        animal_avatar: PROFILE_ANIMALS[0]
-      };
-      renderProfileAnimalChoices(previousProfile);
-      setProfilePhotoControlsDisabled(true);
-      try {
-        await persistProfile({ avatar_url: null, animal_avatar: animal });
-        await removeOldProfilePhoto(previousProfile.avatar_url, currentUser.id);
-        showToast('Avatar do perfil atualizado.');
-      } catch (error) {
-        console.error('Falha ao salvar o avatar do perfil:', error);
-        showToast(error.message || 'Não foi possível salvar o avatar do perfil.', 'error');
-      } finally {
-        profileSaving = false;
-        const profile = profileCache.get(currentUser.id) || previousProfile;
-        renderProfileAnimalChoices(profile);
-        setProfilePhotoControlsDisabled(!profileSchemaReady);
-      }
     }
 
     async function uploadProfilePhoto(event) {
@@ -2832,14 +2866,14 @@
 
       profileSaving = true;
       setProfilePhotoControlsDisabled(true);
-      renderProfileAnimalChoices(profileCache.get(currentUser.id) || {
+      profileCache.set(currentUser.id, profileCache.get(currentUser.id) || {
         avatar_url: null,
-        animal_avatar: PROFILE_ANIMALS[0]
+        animal_avatar: DEFAULT_PROFILE_AVATAR
       });
       let uploadedObjectPath = null;
       const previousProfile = profileCache.get(currentUser.id) || {
         avatar_url: null,
-        animal_avatar: PROFILE_ANIMALS[0]
+        animal_avatar: DEFAULT_PROFILE_AVATAR
       };
       try {
         const optimizedFile = await compressUploadedImage(file);
@@ -2862,7 +2896,7 @@
         try {
           await persistProfile({
             avatar_url: data.publicUrl,
-            animal_avatar: previousProfile.animal_avatar || PROFILE_ANIMALS[0]
+            animal_avatar: DEFAULT_PROFILE_AVATAR
           });
         } catch (error) {
           try {
@@ -2885,7 +2919,6 @@
       } finally {
         profileSaving = false;
         const profile = profileCache.get(currentUser.id) || previousProfile;
-        renderProfileAnimalChoices(profile);
         setProfilePhotoControlsDisabled(!profileSchemaReady);
       }
     }
@@ -3013,6 +3046,10 @@
       const ad = adId ? getAccountAds().find(item => item.id === adId) : null;
       if (adId && !ad) {
         showToast('Esse anúncio não pertence à sua conta.', 'error');
+        return;
+      }
+      if (!adId && getAccountAds().length >= getAccountAdLimit()) {
+        openAccountAdLimitPrompt();
         return;
       }
       state.editingAdId = adId;
@@ -3214,6 +3251,7 @@
               ? result.error
               : `Não foi possível verificar o anúncio (HTTP ${request.status}).`);
             error.status = request.status;
+            error.code = typeof result.code === 'string' ? result.code : '';
             reject(error);
             return;
           }
@@ -3250,6 +3288,10 @@
           : null;
         if (state.editingAdId && !editingAd) {
           throw new Error('Esse anúncio não pertence à sua conta.');
+        }
+        if (!editingAd && getAccountAds().length >= getAccountAdLimit()) {
+          openAccountAdLimitPrompt();
+          return;
         }
         const title = document.getElementById('adTitle').value.trim();
         const category = document.getElementById('adCategory').value;
@@ -3361,6 +3403,11 @@
         );
       } catch (error) {
         console.error('Falha ao salvar anúncio:', error);
+        if (error.code === 'free_plan_limit' || error.code === 'partner_plan_limit') {
+          currentAccountPlan = error.code === 'partner_plan_limit' ? 'partner' : 'free';
+          openAccountAdLimitPrompt();
+          return;
+        }
         const message = error.name === 'QuotaExceededError'
           ? 'O armazenamento deste navegador está cheio. Remova fotos ou configure o Supabase para salvar online.'
           : error.message || 'Não foi possível salvar o anúncio.';
@@ -3450,6 +3497,180 @@
         tabFav.className = 'pb-2.5 text-sm font-semibold border-b-2 border-transparent text-clima-muted hover:text-clima-dark flex items-center gap-1.5';
       }
       renderSavedModalContent();
+      if (tab === 'myads' && currentAccountPlan === 'partner') {
+        loadAccountBoosts()
+          .then(() => {
+            if (!document.getElementById('savedModal').classList.contains('hidden') && state.savedTab === 'myads') {
+              renderSavedModalContent();
+            }
+          })
+          .catch(error => showToast(error.message || 'Não foi possível carregar suas turbinadas.', 'error'));
+      }
+    }
+
+    function getMaceioMonthKey(value = new Date()) {
+      const parts = new Intl.DateTimeFormat('en', {
+        timeZone: 'America/Maceio',
+        year: 'numeric',
+        month: '2-digit'
+      }).formatToParts(new Date(value));
+      const year = parts.find(part => part.type === 'year')?.value || '';
+      const month = parts.find(part => part.type === 'month')?.value || '';
+      return `${year}-${month}`;
+    }
+
+    function getPartnerBoostUsage() {
+      const currentMonth = getMaceioMonthKey();
+      const used = accountBoosts.filter(boost => getMaceioMonthKey(boost.started_at) === currentMonth).length;
+      return { used, remaining: Math.max(0, 2 - used) };
+    }
+
+    async function loadAccountBoosts() {
+      if (!currentUser || currentAccountPlan !== 'partner' || !supabaseClient) {
+        accountBoosts = [];
+        accountBoostsLoaded = false;
+        return;
+      }
+
+      const userId = currentUser.id;
+      accountBoostsLoading = true;
+      accountBoostsError = '';
+      try {
+        const { data, error } = await supabaseClient
+          .from('ad_boosts')
+          .select('id,ad_id,duration_days,started_at,expires_at')
+          .eq('user_id', userId)
+          .order('started_at', { ascending: false });
+        if (error) throw error;
+        if (!currentUser || currentUser.id !== userId) return;
+        accountBoosts = data || [];
+        accountBoostsLoaded = true;
+      } catch (error) {
+        console.error('Não foi possível carregar as turbinadas da conta:', error);
+        accountBoostsError = 'Não foi possível carregar o histórico de turbinadas.';
+        accountBoostsLoaded = false;
+        throw new Error(accountBoostsError);
+      } finally {
+        accountBoostsLoading = false;
+      }
+    }
+
+    function renderPartnerDashboard(ads) {
+      if (currentAccountPlan !== 'partner') return '';
+      const usage = getPartnerBoostUsage();
+      const boostsStatus = accountBoostsError
+        ? accountBoostsError
+        : accountBoostsLoading || !accountBoostsLoaded
+          ? 'Carregando turbinadas...'
+          : `${usage.used}/2 usadas neste mês · ${usage.remaining} restantes`;
+      return `<section class="mb-4 rounded-2xl border border-clima-purple/20 bg-purple-50 p-4" aria-label="Painel Loja Parceira">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wide text-clima-purple">Painel Loja Parceira</p>
+            <h3 class="mt-1 text-base font-extrabold text-clima-dark">Seu plano está ativo</h3>
+          </div>
+          <span class="rounded-full bg-white px-3 py-1 text-xs font-bold text-clima-purple">${ads.length}/50 anúncios</span>
+        </div>
+        <p class="mt-2 text-xs text-clima-muted">Turbinadas deste mês: ${boostsStatus}. Cada turbinada pode durar de 1 a 3 dias.</p>
+        ${accountBoostsError ? '<p class="mt-2 text-xs font-semibold text-red-700" role="alert">Atualize a página ou tente novamente antes de turbinar.</p>' : ''}
+      </section>`;
+    }
+
+    function renderPartnerBoostAction(ad, safeAdId, status) {
+      if (currentAccountPlan !== 'partner' || !String(ad.id).startsWith('cloud-')) return '';
+      if (status !== 'approved') {
+        return '<p class="text-[10px] text-clima-muted">Disponível após aprovação</p>';
+      }
+
+      const adUuid = ad.id.slice(6);
+      const activeBoost = accountBoosts.find(boost =>
+        boost.ad_id === adUuid && new Date(boost.expires_at).getTime() > Date.now()
+      );
+      if (activeBoost) {
+        const expiration = new Intl.DateTimeFormat('pt-BR', {
+          day: '2-digit',
+          month: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit'
+        }).format(new Date(activeBoost.expires_at));
+        return `<p class="text-[10px] font-semibold text-clima-purple">Turbinado até ${expiration}</p>`;
+      }
+
+      const usage = getPartnerBoostUsage();
+      const disabled = !accountBoostsLoaded || accountBoostsLoading || usage.remaining === 0 || boostingAdIds.has(ad.id);
+      const buttonId = `${safeAdId}-boost-button`;
+      const selectId = `${safeAdId}-boost-duration`;
+      return `<div class="flex flex-wrap items-center gap-1.5">
+        <select id="${selectId}" class="rounded-lg border border-clima-border bg-white px-2 py-1.5 text-[10px] font-semibold text-clima-dark" aria-label="Duração da turbinada para ${escapeHtml(ad.title || 'anúncio')}" ${disabled ? 'disabled' : ''}>
+          <option value="1">1 dia</option>
+          <option value="2">2 dias</option>
+          <option value="3" selected>3 dias</option>
+        </select>
+        <button id="${buttonId}" type="button" onclick="boostMyAd('${safeAdId}')" class="rounded-lg bg-clima-purple px-2.5 py-1.5 text-[10px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-50" ${disabled ? 'disabled' : ''}>Turbinar</button>
+      </div>`;
+    }
+
+    async function boostMyAd(adId) {
+      if (!currentUser || currentAccountPlan !== 'partner' || !cloudSchemaReady) {
+        showToast('Apenas contas Loja Parceira podem turbinar anúncios.', 'error');
+        return;
+      }
+      const ad = getAccountAds().find(item => item.id === adId);
+      if (!ad || !adId.startsWith('cloud-') || ad.moderationStatus !== 'approved') {
+        showToast('Só anúncios aprovados da sua conta podem ser turbinados.', 'error');
+        return;
+      }
+      const duration = Number(document.getElementById(`${adId}-boost-duration`)?.value);
+      if (![1, 2, 3].includes(duration)) {
+        showToast('Escolha uma duração de 1 a 3 dias.', 'error');
+        return;
+      }
+      if (boostingAdIds.has(adId)) return;
+
+      boostingAdIds.add(adId);
+      const button = document.getElementById(`${adId}-boost-button`);
+      if (button) {
+        button.disabled = true;
+        button.textContent = 'Turbinando...';
+      }
+      try {
+        const { error } = await supabaseClient.rpc('create_ad_boost', {
+          target_ad_id: adId.slice(6),
+          duration_days: duration
+        });
+        if (error) {
+          console.error('Falha ao turbinar anúncio:', error);
+          if (error.message.includes('AD_BOOST_LIMIT:2')) {
+            showToast('Você já usou as 2 turbinadas deste mês.', 'error');
+          } else if (error.message.includes('PARTNER_PLAN_REQUIRED')) {
+            currentAccountPlan = 'free';
+            updatePartnerDashboardButton();
+            showToast('A Loja Parceira não está ativa nesta conta.', 'error');
+          } else {
+            showToast(error.message || 'Não foi possível turbinar o anúncio.', 'error');
+          }
+          return;
+        }
+
+        showToast(`Anúncio turbinado por ${duration} ${duration === 1 ? 'dia' : 'dias'}.`);
+        try {
+          await Promise.all([loadFeaturedAds(), loadAccountBoosts()]);
+          applyFilters();
+          renderSavedModalContent();
+        } catch (error) {
+          console.error('Turbinada ativada, mas a tela não atualizou:', error);
+          showToast('Turbinada ativada. Reabra Meus anúncios para atualizar o painel.', 'error');
+        }
+      } catch (error) {
+        console.error('Falha ao turbinar anúncio:', error);
+        showToast(error.message || 'Não foi possível turbinar o anúncio.', 'error');
+      } finally {
+        boostingAdIds.delete(adId);
+        if (button && button.isConnected) {
+          button.disabled = false;
+          button.textContent = 'Turbinar';
+        }
+      }
     }
 
     function renderSavedModalContent() {
@@ -3507,6 +3728,7 @@
         if (myAds.length === 0) {
           const hasUnownedAds = isCloudConfigured() && cloudAds.some(ad => !ad.userId);
           container.innerHTML = `
+            ${renderPartnerDashboard(myAds)}
             <div class="text-center py-12">
               <div class="w-14 h-14 rounded-full bg-orange-50 flex items-center justify-center mx-auto mb-3">
                 <i data-lucide="megaphone" class="w-7 h-7 text-clima-orange"></i>
@@ -3575,6 +3797,7 @@
                       ${ad.moderationReason ? `<p class="account-ads-reason ${statusReasonClass}">${escapeHtml(ad.moderationReason)}</p>` : ''}
                     </div>
                     <div class="account-ads-actions">
+                      ${renderPartnerBoostAction(ad, safeAdId, status)}
                       <button type="button" onclick="openCreateModal('${safeAdId}')" class="account-ads-action" aria-label="Editar anúncio ${safeTitle}">
                         <i data-lucide="pencil" class="w-3.5 h-3.5"></i><span>Editar</span>
                       </button>
@@ -3592,8 +3815,9 @@
           <section class="account-ads-section" aria-label="Anúncios cadastrados">
             <header class="account-ads-heading">
               <h3>Anúncios cadastrados</h3>
-              <span class="account-ads-count">${myAds.length} ${myAds.length === 1 ? 'anúncio' : 'anúncios'}</span>
+              <span class="account-ads-count">${myAds.length} ${myAds.length === 1 ? 'anúncio' : 'anúncios'}${currentAccountPlan === 'partner' ? ' · limite 50' : ' · limite 3'}</span>
             </header>
+            ${renderPartnerDashboard(myAds)}
             ${categorySections}
           </section>
         `;
@@ -3798,13 +4022,8 @@
         document.getElementById('authSubtitle').textContent = 'Seus dados e anúncios em um só lugar.';
         document.getElementById('profileEmail').textContent = currentUser.email || '';
         const profile = profileCache.get(currentUser.id);
-        setProfileAvatarElement(
-          document.getElementById('profileAvatar'),
-          profile,
-          (currentUser.email || 'C').trim().charAt(0).toUpperCase()
-        );
+        setProfileAvatarElement(document.getElementById('profileAvatar'), profile);
         setProfileAvatarElement(document.getElementById('accountProfileAvatar'), profile);
-        renderProfileAnimalChoices(profile || { avatar_url: null, animal_avatar: PROFILE_ANIMALS[0] });
         setProfilePhotoControlsDisabled(profileSaving || !profileSchemaReady);
         if (profileSchemaReady) document.getElementById('accountProfileStatus').classList.add('hidden');
         document.getElementById('authStatus').classList.add('hidden');
@@ -3814,6 +4033,7 @@
         setAuthMode(authMode === 'signup' ? 'signup' : 'signin');
       }
       updateBadges();
+      updatePartnerDashboardButton();
       if (signedIn && profileSchemaReady &&
         !document.getElementById('authModal').classList.contains('hidden') &&
         !profileCache.has(currentUser.id)) {
@@ -3970,8 +4190,10 @@
 
         currentSession = result.data.session;
         currentUser = currentSession ? result.data.user : null;
+        currentAccountPlan = 'free';
         updateAuthUI();
         if (currentSession) {
+          await loadAccountPlan();
           await loadCloudAds();
           closeAuthModal();
           showToast(authMode === 'signup' ? 'Conta criada com sucesso!' : 'Você entrou na sua conta!');
@@ -4046,6 +4268,15 @@
           supabaseClient.auth.onAuthStateChange((event, session) => {
             currentSession = session;
             currentUser = session ? session.user : null;
+            if (!currentUser) {
+              currentAccountPlan = 'free';
+            } else if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') {
+              currentAccountPlan = 'free';
+              loadAccountPlan().catch(error => {
+                console.error('Não foi possível carregar o plano da conta:', error);
+                showToast('Não foi possível verificar seu plano. O limite do Plano Loja Grátis será aplicado.', 'error');
+              });
+            }
             if (event === 'PASSWORD_RECOVERY') {
               setAuthMode('recovery');
               openAuthModal();
@@ -4063,6 +4294,7 @@
           if (error) throw error;
           currentSession = data.session;
           currentUser = currentSession ? currentSession.user : null;
+          currentAccountPlan = 'free';
           updateAuthUI();
           if (authCallback.isPasswordRecovery) {
             showPasswordRecoveryResult(Boolean(currentSession));
@@ -4082,6 +4314,7 @@
             showToast(cloudSchemaError, 'error');
           }
           updateAuthUI();
+          await loadAccountPlan();
           await loadCloudAds();
         } catch (error) {
           console.error('Falha ao carregar anúncios online:', error);

@@ -103,6 +103,9 @@
     .admin-user-toggle:focus-visible { outline: 2px solid var(--admin-accent); outline-offset: 4px; border-radius: 4px; }
     .admin-user-toggle-hint { display: inline-block; margin-top: 5px; color: var(--admin-accent); font-size: 11px; font-weight: 700; }
     .admin-user-email { overflow-wrap: anywhere; font-size: 13px; font-weight: 700; }
+    .admin-plan-pill { display: inline-flex; margin-top: 6px; padding: 3px 8px; border-radius: 999px; font-size: 10px; font-weight: 800; }
+    .admin-plan-pill-free { color: var(--admin-muted); background: var(--admin-surface-soft); }
+    .admin-plan-pill-partner { color: var(--admin-accent); background: var(--admin-accent-soft); }
     .admin-user-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
     .admin-user-ads { min-width: 0; padding: 14px; border: 1px solid var(--admin-border); border-radius: 14px; background: var(--admin-surface-soft); }
     .admin-ad-category + .admin-ad-category { margin-top: 12px; }
@@ -294,7 +297,7 @@
           <div class="admin-users-head">
             <div>
               <h2>Usuários</h2>
-              <p class="admin-muted" style="margin-top:4px">Abra um usuário para ver os anúncios por categoria; as ações de conta são suspender/reativar ou excluir.</p>
+              <p class="admin-muted" style="margin-top:4px">Abra um usuário para ver os anúncios por categoria, acompanhar o plano e ativar ou desativar a Loja Parceira.</p>
             </div>
             <input id="userSearch" class="admin-input admin-search" type="search" placeholder="Filtrar por nome ou e-mail" aria-label="Filtrar usuários por nome ou e-mail" />
           </div>
@@ -710,10 +713,13 @@
       byId('userList').innerHTML = users.length
         ? users.map((user) => {
           const suspended = user.bannedUntil && new Date(user.bannedUntil).getTime() > Date.now();
+            const partnerPlan = user.plan === 'partner';
           const expanded = expandedUserIds.has(user.id);
+            const planAction = `<button class="admin-button ${partnerPlan ? 'admin-neutral' : 'admin-primary'}" type="button" data-action="account-plan" data-user-id="${escapeHtml(user.id)}" data-plan="${partnerPlan ? 'free' : 'partner'}">${partnerPlan ? 'Desativar Parceira' : 'Ativar Parceira'}</button>`;
           const accountActions = user.id === currentAdminId
-            ? '<span class="admin-muted">Conta administradora</span>'
-            : `<button class="admin-button admin-neutral" type="button" data-action="suspension" data-user-id="${escapeHtml(user.id)}" data-suspended="${!suspended}">${suspended ? 'Reativar' : 'Suspender'}</button>
+              ? `<span class="admin-muted">Conta administradora</span>${planAction}`
+              : `${planAction}
+                <button class="admin-button admin-neutral" type="button" data-action="suspension" data-user-id="${escapeHtml(user.id)}" data-suspended="${!suspended}">${suspended ? 'Reativar' : 'Suspender'}</button>
               <button class="admin-button admin-danger" type="button" data-action="delete" data-user-id="${escapeHtml(user.id)}" data-email="${escapeHtml(user.email)}">Excluir conta</button>`;
           const adsContent = expanded
             ? loadedUserAds.has(user.id)
@@ -727,6 +733,7 @@
                 <p class="admin-muted">${escapeHtml(user.email || 'E-mail indisponível')}</p>
                 <p class="admin-muted">Cadastro: ${escapeHtml(formatDate(user.createdAt))} · Último acesso: ${escapeHtml(formatDate(user.lastSignInAt))}</p>
                 <p class="admin-muted">${suspended ? `Suspensa até ${escapeHtml(formatDate(user.bannedUntil))}` : 'Conta ativa'}</p>
+                <span class="admin-plan-pill ${partnerPlan ? 'admin-plan-pill-partner' : 'admin-plan-pill-free'}">Plano ${partnerPlan ? 'Loja Parceira' : 'Loja Grátis'}</span>
                 <span class="admin-user-toggle-hint">${expanded ? 'Ocultar anúncios' : 'Ver anúncios por categoria'}</span>
               </button>
               <div class="admin-user-actions">${accountActions}</div>
@@ -912,6 +919,18 @@
 
       button.disabled = true;
       try {
+        if (button.dataset.action === 'account-plan') {
+          const plan = button.dataset.plan;
+          const planLabel = plan === 'partner' ? 'Loja Parceira' : 'Loja Grátis';
+          const confirmation = plan === 'partner'
+            ? `Ativar a Loja Parceira para ${currentUsers.find((user) => user.id === userId)?.email || 'esta conta'}? Confirme que a contratação foi validada.`
+            : `Desativar a Loja Parceira e voltar ao limite de 3 anúncios para ${currentUsers.find((user) => user.id === userId)?.email || 'esta conta'}? As turbinadas ativas serão encerradas.`;
+          if (!window.confirm(confirmation)) return;
+          await callAdmin({ action: 'set-account-plan', userId, plan });
+          renderUsers(currentUsers.map((user) => user.id === userId ? { ...user, plan } : user));
+          showMessage(byId('dashboardMessage'), `Plano atualizado para ${planLabel}.`);
+          return;
+        }
         if (button.dataset.action === 'ad-featured') {
           const featured = button.dataset.featured !== 'true';
           const adId = button.dataset.adId;

@@ -17,10 +17,12 @@ const CORS_HEADERS = {
 
 class HttpError extends Error {
   status: number;
+  code?: string;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, code?: string) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -560,6 +562,36 @@ Deno.serve(async (request) => {
       throw new HttpError(400, "O identificador do anúncio é inválido.");
     }
 
+    if (!adId) {
+      const { data: accountPlan, error: accountPlanError } = await adminClient
+        .from("account_plans")
+        .select("plan")
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (accountPlanError) {
+        console.error("Falha ao carregar o plano da conta:", accountPlanError.message);
+        throw new HttpError(503, "Não foi possível verificar seu plano. Atualize o supabase_setup.sql no projeto.");
+      }
+
+      const plan = accountPlan?.plan === "partner" ? "partner" : "free";
+      const adLimit = plan === "partner" ? 50 : 3;
+      const { count, error: adCountError } = await adminClient
+        .from("ads")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", userId);
+      if (adCountError) {
+        console.error("Falha ao verificar o limite de anúncios da conta:", adCountError.message);
+        throw new HttpError(500, "Não foi possível verificar quantos anúncios sua conta possui.");
+      }
+      if ((count || 0) >= adLimit) {
+        const code = plan === "partner" ? "partner_plan_limit" : "free_plan_limit";
+        const message = plan === "partner"
+          ? "O Plano Loja Parceira permite até 50 anúncios cadastrados."
+          : "O Plano Loja Grátis permite até 3 anúncios cadastrados. Solicite a mudança para o Plano Loja Parceira para publicar mais.";
+        throw new HttpError(403, message, code);
+      }
+    }
+
     const keptImageUrls = submitted.kept_image_urls;
     if (!Array.isArray(keptImageUrls) || keptImageUrls.some(url => typeof url !== "string")) {
       throw new HttpError(400, "A lista de fotos mantidas é inválida.");
@@ -670,6 +702,15 @@ Deno.serve(async (request) => {
     const saveResult = adId
       ? await adminClient.from("ads").update(row).eq("id", adId).eq("user_id", userId).select("*").maybeSingle()
       : await adminClient.from("ads").insert(row).select("*").single();
+    const planLimitError = saveResult.error?.message.match(/AD_PLAN_LIMIT:(free|partner):(3|50)/);
+    if (planLimitError) {
+      const plan = planLimitError[1];
+      const code = plan === "partner" ? "partner_plan_limit" : "free_plan_limit";
+      const message = plan === "partner"
+        ? "O Plano Loja Parceira permite até 50 anúncios cadastrados."
+        : "O Plano Loja Grátis permite até 3 anúncios cadastrados. Solicite a mudança para o Plano Loja Parceira para publicar mais.";
+      throw new HttpError(403, message, code);
+    }
     if (saveResult.error || !saveResult.data) {
       console.error("Falha ao salvar anúncio pendente:", saveResult.error?.message || "registro não encontrado");
       throw new HttpError(500, "Não foi possível criar o anúncio para verificação.");
@@ -710,6 +751,9 @@ Deno.serve(async (request) => {
       if (logError) console.error("Falha ao gravar erro de moderação:", logError.message);
     }
 
-    return jsonResponse({ error: message }, status);
+    return jsonResponse(
+      error instanceof HttpError && error.code ? { error: message, code: error.code } : { error: message },
+      status,
+    );
   }
 });

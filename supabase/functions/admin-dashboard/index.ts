@@ -284,21 +284,35 @@ Deno.serve(async (request) => {
         throw new HttpError(500, "Não foi possível carregar os usuários.");
       }
       const sellerNames = new Map<string, string>();
+      const accountPlans = new Map<string, string>();
       if (data.users.length > 0) {
         const userIds = data.users.map((user) => user.id);
-        const { data: ads, error: adsError } = await adminClient
-          .from("ads")
-          .select("user_id,seller")
-          .in("user_id", userIds)
-          .order("created_at", { ascending: false });
-        if (adsError) {
-          console.error("Falha ao carregar nomes dos vendedores:", adsError);
+        const [adsResult, plansResult] = await Promise.all([
+          adminClient
+            .from("ads")
+            .select("user_id,seller")
+            .in("user_id", userIds)
+            .order("created_at", { ascending: false }),
+          adminClient
+            .from("account_plans")
+            .select("user_id,plan")
+            .in("user_id", userIds),
+        ]);
+        if (adsResult.error) {
+          console.error("Falha ao carregar nomes dos vendedores:", adsResult.error);
           throw new HttpError(500, "Não foi possível carregar os nomes dos usuários.");
         }
-        for (const ad of ads) {
+        if (plansResult.error) {
+          console.error("Falha ao carregar planos das contas:", plansResult.error);
+          throw new HttpError(500, "Não foi possível carregar os planos dos usuários.");
+        }
+        for (const ad of adsResult.data) {
           if (ad.user_id && ad.seller?.trim() && !sellerNames.has(ad.user_id)) {
             sellerNames.set(ad.user_id, ad.seller.trim());
           }
+        }
+        for (const accountPlan of plansResult.data) {
+          accountPlans.set(accountPlan.user_id, accountPlan.plan);
         }
       }
       return jsonResponse({
@@ -316,6 +330,7 @@ Deno.serve(async (request) => {
             createdAt: user.created_at,
             lastSignInAt: user.last_sign_in_at,
             bannedUntil: user.banned_until,
+            plan: accountPlans.get(user.id) === "partner" ? "partner" : "free",
           };
         }),
         page,
@@ -403,6 +418,25 @@ Deno.serve(async (request) => {
         throw new HttpError(500, "Não foi possível atualizar o destaque do anúncio.");
       }
       return jsonResponse({ featured: body.featured });
+    }
+
+    if (body.action === "set-account-plan") {
+      const userId = body.userId;
+      if (typeof userId !== "string" || !USER_ID_PATTERN.test(userId)) {
+        throw new HttpError(400, "O usuário selecionado não é válido.");
+      }
+      if (body.plan !== "free" && body.plan !== "partner") {
+        throw new HttpError(400, "Selecione um plano válido para a conta.");
+      }
+      const { error } = await adminClient.rpc("admin_set_account_plan", {
+        target_user_id: userId,
+        target_plan: body.plan,
+      });
+      if (error) {
+        console.error("Falha ao atualizar o plano da conta:", error);
+        throw new HttpError(500, "Não foi possível atualizar o plano desta conta.");
+      }
+      return jsonResponse({ updated: true, plan: body.plan });
     }
 
     const userId = body.userId;
