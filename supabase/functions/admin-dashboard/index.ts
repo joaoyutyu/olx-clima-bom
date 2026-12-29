@@ -183,14 +183,54 @@ Deno.serve(async (request) => {
         console.error("Falha ao carregar lista de usuários:", error);
         throw new HttpError(500, "Não foi possível carregar os usuários.");
       }
+      const sellerNames = new Map<string, string>();
+      const featuredUserIds = new Set<string>();
+      if (data.users.length > 0) {
+        const userIds = data.users.map((user) => user.id);
+        const { data: ads, error: adsError } = await adminClient
+          .from("ads")
+          .select("user_id,seller")
+          .in("user_id", userIds)
+          .order("created_at", { ascending: false });
+        if (adsError) {
+          console.error("Falha ao carregar nomes dos vendedores:", adsError);
+          throw new HttpError(500, "Não foi possível carregar os nomes dos usuários.");
+        }
+        for (const ad of ads) {
+          if (ad.user_id && ad.seller?.trim() && !sellerNames.has(ad.user_id)) {
+            sellerNames.set(ad.user_id, ad.seller.trim());
+          }
+        }
+        const { data: featuredUsers, error: featuredError } = await adminClient
+          .from("featured_users")
+          .select("user_id")
+          .in("user_id", userIds);
+        if (featuredError) {
+          console.error("Falha ao carregar vendedores em destaque:", featuredError);
+          throw new HttpError(500, "Não foi possível carregar os destaques dos usuários.");
+        }
+        for (const featuredUser of featuredUsers) {
+          featuredUserIds.add(featuredUser.user_id);
+        }
+      }
       return jsonResponse({
-        users: data.users.map((user) => ({
-          id: user.id,
-          email: user.email || "",
-          createdAt: user.created_at,
-          lastSignInAt: user.last_sign_in_at,
-          bannedUntil: user.banned_until,
-        })),
+        users: data.users.map((user) => {
+          const metadata = user.user_metadata;
+          const metadataName = typeof metadata?.full_name === "string"
+            ? metadata.full_name.trim()
+            : typeof metadata?.name === "string"
+              ? metadata.name.trim()
+              : "";
+          return {
+            id: user.id,
+            name: metadataName || sellerNames.get(user.id) || "",
+            featured: featuredUserIds.has(user.id),
+            email: user.email || "",
+            createdAt: user.created_at,
+            lastSignInAt: user.last_sign_in_at,
+            bannedUntil: user.banned_until,
+          };
+        }),
         page,
       });
     }
@@ -198,6 +238,22 @@ Deno.serve(async (request) => {
     const userId = body.userId;
     if (typeof userId !== "string" || !USER_ID_PATTERN.test(userId)) {
       throw new HttpError(400, "O usuário selecionado não é válido.");
+    }
+    if (body.action === "set-featured") {
+      if (typeof body.featured !== "boolean") {
+        throw new HttpError(400, "Informe se o vendedor deve ser destacado.");
+      }
+      const result = body.featured
+        ? await adminClient.from("featured_users").upsert(
+          { user_id: userId, featured_by: userData.user.id },
+          { onConflict: "user_id" },
+        )
+        : await adminClient.from("featured_users").delete().eq("user_id", userId);
+      if (result.error) {
+        console.error("Falha ao atualizar vendedor em destaque:", result.error);
+        throw new HttpError(500, "Não foi possível atualizar o destaque do usuário.");
+      }
+      return jsonResponse({ featured: body.featured });
     }
     if (userId === userData.user.id) {
       throw new HttpError(400, "Não é permitido suspender ou excluir sua própria conta administrativa.");

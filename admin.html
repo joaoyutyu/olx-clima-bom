@@ -29,12 +29,11 @@
     .admin-neutral { color: #341d91; background: #f3f0fb; }
     .admin-danger { color: #b91c1c; background: #fef2f2; }
     .admin-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-    .admin-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 20px 0; }
+    .admin-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 20px 0; }
     .admin-stat { padding: 18px; border: 1px solid #e8e4ef; border-radius: 16px; background: white; }
     .admin-stat-label { color: #716d7d; font-size: 12px; font-weight: 600; }
     .admin-stat-value { margin-top: 8px; color: #341d91; font-size: 28px; font-weight: 800; }
-    .admin-recent { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
-    .admin-recent h2, .admin-users h2 { font-size: 16px; font-weight: 800; }
+    .admin-users h2 { font-size: 16px; font-weight: 800; }
     .admin-list { display: grid; gap: 10px; margin-top: 14px; }
     .admin-list-item { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid #eeeaf4; font-size: 13px; }
     .admin-list-item:last-child { padding-bottom: 0; border-bottom: 0; }
@@ -55,7 +54,6 @@
       .admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
       .admin-stat { padding: 14px; }
       .admin-stat-value { font-size: 24px; }
-      .admin-recent { grid-template-columns: 1fr; }
       .admin-user-row { grid-template-columns: 1fr; }
       .admin-user-actions { justify-content: flex-start; }
     }
@@ -93,25 +91,13 @@
         <p id="dashboardMessage" class="admin-alert" role="status" hidden></p>
 
         <div id="statsCards" class="admin-stats"></div>
-        <div class="admin-recent">
-          <section class="admin-panel">
-            <h2>Novos usuários</h2>
-            <p class="admin-muted" style="margin-top:4px">Cadastros mais recentes</p>
-            <div id="recentUsers" class="admin-list"></div>
-          </section>
-          <section class="admin-panel">
-            <h2>Anúncios recentes</h2>
-            <div id="recentAds" class="admin-list"></div>
-          </section>
-        </div>
-
         <section class="admin-panel admin-users">
           <div class="admin-users-head">
             <div>
               <h2>Usuários</h2>
-              <p class="admin-muted" style="margin-top:4px">Suspenda/reative contas ou exclua uma conta e seus dados.</p>
+              <p class="admin-muted" style="margin-top:4px">Destaque vendedores, suspenda/reative contas ou exclua uma conta e seus dados.</p>
             </div>
-            <input id="userSearch" class="admin-input admin-search" type="search" placeholder="Filtrar esta página por e-mail" aria-label="Filtrar usuários por e-mail" />
+            <input id="userSearch" class="admin-input admin-search" type="search" placeholder="Filtrar por nome ou e-mail" aria-label="Filtrar usuários por nome ou e-mail" />
           </div>
           <div id="userList" class="admin-user-list" aria-live="polite"></div>
           <div class="admin-pagination">
@@ -165,17 +151,10 @@
         ['Usuários', data.users],
         ['Anúncios', data.ads],
         ['Pendentes', data.pendingAds],
-        ['Novos usuários (7 dias)', data.newUsersLast7Days],
       ];
       byId('statsCards').innerHTML = cards.map(([label, value]) =>
         `<article class="admin-stat"><p class="admin-stat-label">${escapeHtml(label)}</p><p class="admin-stat-value">${escapeHtml(value)}</p></article>`
       ).join('');
-      byId('recentUsers').innerHTML = data.recentUsers.length
-        ? data.recentUsers.map((user) => `<div class="admin-list-item"><span>${escapeHtml(user.email || 'E-mail indisponível')}</span><span class="admin-muted">${escapeHtml(formatDate(user.createdAt))}</span></div>`).join('')
-        : '<p class="admin-muted">Nenhum usuário cadastrado.</p>';
-      byId('recentAds').innerHTML = data.recentAds.length
-        ? data.recentAds.map((ad) => `<div class="admin-list-item"><span>${escapeHtml(ad.title)}<br><span class="admin-muted">${escapeHtml(ad.status)}</span></span><span class="admin-muted">${escapeHtml(formatDate(ad.createdAt))}</span></div>`).join('')
-        : '<p class="admin-muted">Nenhum anúncio encontrado.</p>';
     }
 
     function renderUsers(users) {
@@ -186,15 +165,17 @@
       byId('userList').innerHTML = users.length
         ? users.map((user) => {
           const suspended = user.bannedUntil && new Date(user.bannedUntil).getTime() > Date.now();
-          const actions = user.id === currentAdminId
+          const featureAction = `<button class="admin-button ${user.featured ? 'admin-primary' : 'admin-neutral'}" type="button" data-action="featured" data-user-id="${escapeHtml(user.id)}" data-featured="${Boolean(user.featured)}">${user.featured ? 'Remover destaque' : 'Destacar vendedor'}</button>`;
+          const accountActions = user.id === currentAdminId
             ? '<span class="admin-muted">Conta administradora</span>'
             : `<button class="admin-button admin-neutral" type="button" data-action="suspension" data-user-id="${escapeHtml(user.id)}" data-suspended="${!suspended}">${suspended ? 'Reativar' : 'Suspender'}</button>
               <button class="admin-button admin-danger" type="button" data-action="delete" data-user-id="${escapeHtml(user.id)}" data-email="${escapeHtml(user.email)}">Excluir conta</button>`;
-          return `<article class="admin-user-row" data-email="${escapeHtml(user.email.toLowerCase())}">
-            <div><p class="admin-user-email">${escapeHtml(user.email || 'E-mail indisponível')}</p>
+          return `<article class="admin-user-row" data-email="${escapeHtml(user.email.toLowerCase())}" data-name="${escapeHtml((user.name || '').toLowerCase())}">
+            <div><p class="admin-user-email">${escapeHtml(user.name || 'Nome não informado')}</p>
+              <p class="admin-muted">${escapeHtml(user.email || 'E-mail indisponível')}</p>
               <p class="admin-muted">Cadastro: ${escapeHtml(formatDate(user.createdAt))} · Último acesso: ${escapeHtml(formatDate(user.lastSignInAt))}</p>
               <p class="admin-muted">${suspended ? `Suspensa até ${escapeHtml(formatDate(user.bannedUntil))}` : 'Conta ativa'}</p></div>
-            <div class="admin-user-actions">${actions}</div>
+            <div class="admin-user-actions">${featureAction}${accountActions}</div>
           </article>`;
         }).join('')
         : '<p class="admin-muted">Nenhum usuário nesta página.</p>';
@@ -204,7 +185,7 @@
     function filterUsers() {
       const query = byId('userSearch').value.trim().toLowerCase();
       for (const row of byId('userList').querySelectorAll('.admin-user-row')) {
-        row.hidden = !row.dataset.email.includes(query);
+        row.hidden = !row.dataset.email.includes(query) && !row.dataset.name.includes(query);
       }
     }
 
@@ -293,13 +274,18 @@
       const userId = button.dataset.userId;
       button.disabled = true;
       try {
-        if (button.dataset.action === 'suspension') {
+        if (button.dataset.action === 'featured') {
+          const featured = button.dataset.featured !== 'true';
+          await callAdmin({ action: 'set-featured', userId, featured });
+          showMessage(byId('dashboardMessage'), featured ? 'Vendedor destacado.' : 'Destaque removido.');
+        } else if (button.dataset.action === 'suspension') {
           const suspended = button.dataset.suspended === 'true';
           const confirmation = suspended
             ? 'Suspender esta conta? O usuário não poderá entrar até ser reativado.'
             : 'Reativar esta conta e permitir novo acesso?';
           if (!window.confirm(confirmation)) return;
           await callAdmin({ action: 'set-suspension', userId, suspended });
+          showMessage(byId('dashboardMessage'), 'Ação concluída.');
         } else {
           const email = button.dataset.email;
           if (!window.confirm(`Excluir permanentemente a conta ${email} e os dados associados?`)) return;
@@ -308,8 +294,8 @@
             return;
           }
           await callAdmin({ action: 'delete-user', userId });
+          showMessage(byId('dashboardMessage'), 'Ação concluída.');
         }
-        showMessage(byId('dashboardMessage'), 'Ação concluída.');
         renderOverview(await callAdmin({ action: 'overview' }));
         await loadUsers(currentPage);
       } catch (error) {

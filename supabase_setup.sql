@@ -89,6 +89,23 @@ create policy "Users can update their own profile"
   using (user_id = (select auth.uid()))
   with check (user_id = (select auth.uid()));
 
+create table if not exists public.featured_users (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  featured_at timestamptz not null default now(),
+  featured_by uuid references auth.users(id) on delete set null
+);
+
+alter table public.featured_users enable row level security;
+revoke all on public.featured_users from public, anon, authenticated;
+grant select on public.featured_users to anon, authenticated;
+grant all on public.featured_users to service_role;
+
+drop policy if exists "Anyone can view featured users" on public.featured_users;
+create policy "Anyone can view featured users"
+  on public.featured_users for select
+  to anon, authenticated
+  using (true);
+
 do $$
 begin
   if not exists (

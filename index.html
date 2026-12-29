@@ -1396,6 +1396,7 @@
     let currentUser = null;
     let authMode = 'signin';
     let cloudAds = [];
+    let featuredUserIds = new Set();
     const profileCache = new Map();
     let activePublicProfile = null;
     let publicProfileRequestId = 0;
@@ -1568,6 +1569,7 @@
       const rows = await supabaseRequest('/rest/v1/ads?select=*&order=created_at.desc');
       const previousStatuses = new Map(cloudAds.map(ad => [ad.id, ad.moderationStatus]));
       cloudAds = rows.map(mapCloudAd);
+      await loadFeaturedUsers();
       await loadAdProfiles(cloudAds);
       for (const ad of cloudAds) {
         if (previousStatuses.get(ad.id) !== 'pending' || ad.moderationStatus === 'pending') continue;
@@ -1585,6 +1587,20 @@
         renderSavedModalContent();
       }
       scheduleModerationRefresh();
+    }
+
+    async function loadFeaturedUsers() {
+      const { data, error } = await supabaseClient
+        .from('featured_users')
+        .select('user_id');
+      if (error) {
+        console.error('Não foi possível carregar os vendedores em destaque:', error);
+        throw new Error('Não foi possível carregar os anúncios em destaque.');
+      }
+      featuredUserIds = new Set((data || []).map(user => user.user_id));
+      for (const ad of cloudAds) {
+        ad.featured = Boolean(ad.userId && featuredUserIds.has(ad.userId));
+      }
     }
 
     async function loadAdProfiles(ads) {
@@ -1840,13 +1856,13 @@
       }
 
       // Sort
-      if (state.sortBy === 'price_asc') {
-        ads.sort((a, b) => a.price - b.price);
-      } else if (state.sortBy === 'price_desc') {
-        ads.sort((a, b) => b.price - a.price);
-      } else {
-        ads.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
-      }
+      ads.sort((a, b) => {
+        const featuredOrder = Number(Boolean(b.featured)) - Number(Boolean(a.featured));
+        if (featuredOrder) return featuredOrder;
+        if (state.sortBy === 'price_asc') return a.price - b.price;
+        if (state.sortBy === 'price_desc') return b.price - a.price;
+        return (b.timestamp || 0) - (a.timestamp || 0);
+      });
 
       renderAds(ads);
     }
@@ -1901,7 +1917,6 @@
                 ${ad.featured ? `<span class="bg-amber-400 text-amber-950 text-[10px] font-extrabold uppercase tracking-wide px-2 py-0.5 rounded-full shadow-sm">Destaque</span>` : ''}
                 ${isMine ? `<span class="bg-clima-green text-white text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full shadow-sm">Seu anúncio</span>` : ''}
               </div>
-              ${adImages.length > 1 ? `<span class="absolute bottom-2 left-2 bg-black/65 text-white text-[10px] font-bold px-2 py-1 rounded-full">${adImages.length} fotos</span>` : ''}
               <!-- Favorite Button -->
               <button
                 onclick="event.stopPropagation(); toggleFavorite('${ad.id}')"
