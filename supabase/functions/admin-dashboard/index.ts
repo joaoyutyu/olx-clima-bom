@@ -1,0 +1,234 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { deleteUserData } from "../_shared/delete-user-data.ts";
+
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, accept, content-type",
+};
+const USER_PAGE_SIZE = 25;
+const AUTH_PAGE_SIZE = 1000;
+const USER_ID_PATTERN = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+
+class HttpError extends Error {
+  status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function getDefaultKey(environmentVariable: string) {
+  const value = Deno.env.get(environmentVariable);
+  if (value) return value;
+
+  const keySet = Deno.env.get("SUPABASE_SECRET_KEYS");
+  if (!keySet) return "";
+  try {
+    const parsed = JSON.parse(keySet);
+    return typeof parsed.default === "string" ? parsed.default : "";
+  } catch {
+    return "";
+  }
+}
+
+function getPublishableKey() {
+  const value = Deno.env.get("SUPABASE_ANON_KEY") ||
+    Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+  if (value) return value;
+
+  const keySet = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
+  if (!keySet) return "";
+  try {
+    const parsed = JSON.parse(keySet);
+    return typeof parsed.default === "string" ? parsed.default : "";
+  } catch {
+    return "";
+  }
+}
+
+function jsonResponse(body: Record<string, unknown>, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+  });
+}
+
+async function listAllUsers(adminClient: ReturnType<typeof createClient>) {
+  const users: { created_at: string; email?: string | null }[] = [];
+  for (let page = 1; ; page += 1) {
+    const { data, error } = await adminClient.auth.admin.listUsers({
+      page,
+      perPage: AUTH_PAGE_SIZE,
+    });
+    if (error) {
+      console.error("Falha ao consultar usuários:", error);
+      throw new HttpError(500, "Não foi possível carregar as estatísticas de usuários.");
+    }
+
+    users.push(...data.users);
+    if (data.users.length < AUTH_PAGE_SIZE) break;
+  }
+  return users;
+}
+
+async function getOverview(adminClient: ReturnType<typeof createClient>) {
+  const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const [users, adsCountResult, pendingCountResult, recentAdsResult] = await Promise.all([
+    listAllUsers(adminClient),
+    adminClient.from("ads").select("id", { count: "exact", head: true }),
+    adminClient.from("ads").select("id", { count: "exact", head: true })
+      .eq("moderation_status", "pending"),
+    adminClient.from("ads")
+      .select("id,title,created_at,moderation_status")
+      .order("created_at", { ascending: false })
+      .limit(5),
+  ]);
+  if (adsCountResult.error || pendingCountResult.error || recentAdsResult.error) {
+    console.error("Falha ao carregar estatísticas de anúncios:", {
+      ads: adsCountResult.error,
+      pending: pendingCountResult.error,
+      recent: recentAdsResult.error,
+    });
+    throw new HttpError(500, "Não foi possível carregar as estatísticas de anúncios.");
+  }
+
+  const recentUsers = users
+    .slice()
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .slice(0, 5)
+    .map((user) => ({ email: user.email || "", createdAt: user.created_at }));
+
+  return {
+    users: users.length,
+    ads: adsCountResult.count || 0,
+    pendingAds: pendingCountResult.count || 0,
+    newUsersLast7Days: users.filter((user) => user.created_at >= cutoff).length,
+    recentUsers,
+    recentAds: (recentAdsResult.data || []).map((ad) => ({
+      id: ad.id,
+      title: ad.title,
+      createdAt: ad.created_at,
+      status: ad.moderation_status,
+    })),
+  };
+}
+
+Deno.serve(async (request) => {
+  if (request.method === "OPTIONS") {
+    return new Response("ok", { headers: CORS_HEADERS });
+  }
+  if (request.method !== "POST") {
+    return jsonResponse({ error: "Use POST para acessar o painel." }, 405);
+  }
+
+  try {
+    const authorization = request.headers.get("Authorization");
+    if (!authorization?.startsWith("Bearer ")) {
+      throw new HttpError(401, "Entre na sua conta para acessar o painel administrativo.");
+    }
+
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")?.replace(/\/+$/, "");
+    const publishableKey = getPublishableKey();
+    const serviceRoleKey = getDefaultKey("SUPABASE_SERVICE_ROLE_KEY");
+    const adminEmail = Deno.env.get("ADMIN_EMAIL")?.trim().toLowerCase();
+    if (!supabaseUrl || !publishableKey || !serviceRoleKey || !adminEmail) {
+      throw new HttpError(503, "O painel administrativo ainda não foi configurado no servidor.");
+    }
+
+    const userClient = createClient(supabaseUrl, publishableKey, {
+      global: { headers: { Authorization: authorization } },
+      auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+    });
+    const { data: userData, error: authError } = await userClient.auth.getUser();
+    if (authError || !userData.user) {
+      throw new HttpError(401, "Sua sessão expirou. Entre novamente.");
+    }
+    if (
+      userData.user.email?.trim().toLowerCase() !== adminEmail ||
+      !userData.user.email_confirmed_at
+    ) {
+      throw new HttpError(403, "Esta conta não tem permissão para acessar o painel.");
+    }
+
+    const adminClient = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+    });
+
+    let body: Record<string, unknown>;
+    try {
+      body = await request.json();
+    } catch {
+      throw new HttpError(400, "A solicitação do painel está inválida.");
+    }
+    if (!body || typeof body.action !== "string") {
+      throw new HttpError(400, "Informe uma ação válida para o painel.");
+    }
+
+    if (body.action === "overview") {
+      return jsonResponse(await getOverview(adminClient));
+    }
+
+    if (body.action === "list-users") {
+      const page = body.page === undefined ? 1 : body.page;
+      if (typeof page !== "number" || !Number.isSafeInteger(page) || page < 1 || page > 100000) {
+        throw new HttpError(400, "A página solicitada não é válida.");
+      }
+      const { data, error } = await adminClient.auth.admin.listUsers({
+        page,
+        perPage: USER_PAGE_SIZE,
+      });
+      if (error) {
+        console.error("Falha ao carregar lista de usuários:", error);
+        throw new HttpError(500, "Não foi possível carregar os usuários.");
+      }
+      return jsonResponse({
+        users: data.users.map((user) => ({
+          id: user.id,
+          email: user.email || "",
+          createdAt: user.created_at,
+          lastSignInAt: user.last_sign_in_at,
+          bannedUntil: user.banned_until,
+        })),
+        page,
+      });
+    }
+
+    const userId = body.userId;
+    if (typeof userId !== "string" || !USER_ID_PATTERN.test(userId)) {
+      throw new HttpError(400, "O usuário selecionado não é válido.");
+    }
+    if (userId === userData.user.id) {
+      throw new HttpError(400, "Não é permitido suspender ou excluir sua própria conta administrativa.");
+    }
+
+    if (body.action === "set-suspension") {
+      if (typeof body.suspended !== "boolean") {
+        throw new HttpError(400, "Informe se a conta deve ser suspensa ou reativada.");
+      }
+      const { error } = await adminClient.auth.admin.updateUserById(userId, {
+        ban_duration: body.suspended ? "876000h" : "none",
+      });
+      if (error) {
+        console.error("Falha ao atualizar situação do usuário:", error);
+        throw new HttpError(500, "Não foi possível atualizar a conta selecionada.");
+      }
+      return jsonResponse({ updated: true });
+    }
+
+    if (body.action === "delete-user") {
+      await deleteUserData(adminClient, userId);
+      return jsonResponse({ deleted: true });
+    }
+
+    throw new HttpError(400, "A ação solicitada não é suportada.");
+  } catch (error) {
+    const status = error instanceof HttpError ? error.status : 500;
+    const message = error instanceof HttpError
+      ? error.message
+      : "Não foi possível concluir a operação administrativa.";
+    console.error("Falha no painel administrativo:", error);
+    return jsonResponse({ error: message }, status);
+  }
+});

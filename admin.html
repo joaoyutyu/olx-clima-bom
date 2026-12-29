@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Painel administrativo — Clima Bom</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { min-height: 100vh; background: #f7f6fb; color: #23202b; }
+    .admin-shell { width: min(1120px, calc(100% - 32px)); margin: 0 auto; padding: 24px 0 48px; }
+    .admin-topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
+    .admin-brand { color: #341d91; font-weight: 800; text-decoration: none; }
+    .admin-panel { padding: 24px; border: 1px solid #e8e4ef; border-radius: 20px; background: white; box-shadow: 0 12px 32px rgba(35,32,43,.06); }
+    .admin-login { width: min(440px, 100%); margin: 8vh auto 0; }
+    .admin-title { font-size: 24px; font-weight: 800; letter-spacing: -.025em; }
+    .admin-subtitle { margin-top: 6px; color: #716d7d; font-size: 14px; line-height: 1.5; }
+    .admin-input { width: 100%; margin-top: 6px; padding: 11px 12px; border: 1px solid #d8d3e2; border-radius: 10px; outline: none; }
+    .admin-input:focus { border-color: #341d91; box-shadow: 0 0 0 3px rgba(52,29,145,.12); }
+    .admin-label { display: block; margin-top: 16px; font-size: 13px; font-weight: 700; }
+    .admin-button { padding: 10px 14px; border: 0; border-radius: 10px; font-size: 13px; font-weight: 700; }
+    .admin-button:disabled { cursor: wait; opacity: .6; }
+    .admin-primary { color: white; background: #341d91; }
+    .admin-primary:hover { background: #24136e; }
+    .admin-neutral { color: #341d91; background: #f3f0fb; }
+    .admin-danger { color: #b91c1c; background: #fef2f2; }
+    .admin-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .admin-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 20px 0; }
+    .admin-stat { padding: 18px; border: 1px solid #e8e4ef; border-radius: 16px; background: white; }
+    .admin-stat-label { color: #716d7d; font-size: 12px; font-weight: 600; }
+    .admin-stat-value { margin-top: 8px; color: #341d91; font-size: 28px; font-weight: 800; }
+    .admin-recent { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .admin-recent h2, .admin-users h2 { font-size: 16px; font-weight: 800; }
+    .admin-list { display: grid; gap: 10px; margin-top: 14px; }
+    .admin-list-item { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid #eeeaf4; font-size: 13px; }
+    .admin-list-item:last-child { padding-bottom: 0; border-bottom: 0; }
+    .admin-muted { color: #716d7d; font-size: 12px; }
+    .admin-users-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .admin-search { width: min(280px, 100%); margin-top: 0; }
+    .admin-user-list { display: grid; gap: 10px; margin-top: 16px; }
+    .admin-user-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 14px; border: 1px solid #eeeaf4; border-radius: 14px; }
+    .admin-user-email { overflow-wrap: anywhere; font-size: 13px; font-weight: 700; }
+    .admin-user-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+    .admin-alert { margin-top: 16px; padding: 11px 13px; border-radius: 10px; font-size: 13px; }
+    .admin-alert-error { color: #991b1b; background: #fef2f2; }
+    .admin-alert-info { color: #3b2b7a; background: #f3f0fb; }
+    .admin-pagination { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+    @media (max-width: 720px) {
+      .admin-shell { width: min(100% - 20px, 560px); padding-top: 14px; }
+      .admin-panel { padding: 17px; border-radius: 16px; }
+      .admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .admin-stat { padding: 14px; }
+      .admin-stat-value { font-size: 24px; }
+      .admin-recent { grid-template-columns: 1fr; }
+      .admin-user-row { grid-template-columns: 1fr; }
+      .admin-user-actions { justify-content: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <div class="admin-shell">
+    <header class="admin-topbar">
+      <a class="admin-brand" href="./index.html">Clima Bom <span style="color:#716d7d;font-weight:600">/ Administração</span></a>
+      <button id="signOutButton" class="admin-button admin-neutral" type="button" hidden>Sair</button>
+    </header>
+
+    <main>
+      <section id="loginView" class="admin-panel admin-login">
+        <h1 class="admin-title">Painel administrativo</h1>
+        <p class="admin-subtitle">Entre com a conta autorizada para consultar usuários e estatísticas.</p>
+        <form id="loginForm">
+          <label class="admin-label" for="loginEmail">E-mail</label>
+          <input id="loginEmail" class="admin-input" type="email" autocomplete="username" required />
+          <label class="admin-label" for="loginPassword">Senha</label>
+          <input id="loginPassword" class="admin-input" type="password" autocomplete="current-password" required />
+          <button id="loginButton" class="admin-button admin-primary" type="submit" style="width:100%;margin-top:18px">Entrar</button>
+        </form>
+        <p id="loginMessage" class="admin-alert" role="status" hidden></p>
+      </section>
+
+      <section id="dashboardView" hidden>
+        <div class="admin-toolbar">
+          <div>
+            <h1 class="admin-title">Visão geral</h1>
+            <p class="admin-subtitle">Resumo do Clima Bom e gerenciamento de contas.</p>
+          </div>
+          <button id="refreshButton" class="admin-button admin-neutral" type="button">Atualizar</button>
+        </div>
+        <p id="dashboardMessage" class="admin-alert" role="status" hidden></p>
+
+        <div id="statsCards" class="admin-stats"></div>
+        <div class="admin-recent">
+          <section class="admin-panel">
+            <h2>Novos usuários</h2>
+            <p class="admin-muted" style="margin-top:4px">Cadastros mais recentes</p>
+            <div id="recentUsers" class="admin-list"></div>
+          </section>
+          <section class="admin-panel">
+            <h2>Anúncios recentes</h2>
+            <div id="recentAds" class="admin-list"></div>
+          </section>
+        </div>
+
+        <section class="admin-panel admin-users">
+          <div class="admin-users-head">
+            <div>
+              <h2>Usuários</h2>
+              <p class="admin-muted" style="margin-top:4px">Suspenda/reative contas ou exclua uma conta e seus dados.</p>
+            </div>
+            <input id="userSearch" class="admin-input admin-search" type="search" placeholder="Filtrar esta página por e-mail" aria-label="Filtrar usuários por e-mail" />
+          </div>
+          <div id="userList" class="admin-user-list" aria-live="polite"></div>
+          <div class="admin-pagination">
+            <button id="previousPage" class="admin-button admin-neutral" type="button">Anterior</button>
+            <span id="pageLabel" class="admin-muted"></span>
+            <button id="nextPage" class="admin-button admin-neutral" type="button">Próxima</button>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://xnokiwccbzvmrajtzzuz.supabase.co';
+    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_7UHAN9gNmRafI1S7cKbQ7A_qrFtEs6N';
+    let supabaseClient = null;
+    let currentPage = 1;
+    let currentUsers = [];
+    let currentAdminId = '';
+
+    const byId = (id) => document.getElementById(id);
+    const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[character]);
+    const formatDate = (value) => value
+      ? new Date(value).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+      : '—';
+
+    function showMessage(element, message, isError = false) {
+      element.textContent = message;
+      element.className = `admin-alert ${isError ? 'admin-alert-error' : 'admin-alert-info'}`;
+      element.hidden = !message;
+    }
+
+    async function callAdmin(body) {
+      const { data, error } = await supabaseClient.functions.invoke('admin-dashboard', { body });
+      if (error) {
+        let message = error.message || 'Falha ao falar com o servidor.';
+        if (error.context instanceof Response) {
+          const responseBody = await error.context.clone().json().catch(() => null);
+          if (responseBody && responseBody.error) message = responseBody.error;
+        }
+        throw new Error(message);
+      }
+      if (!data || data.error) throw new Error(data?.error || 'O servidor não retornou os dados do painel.');
+      return data;
+    }
+
+    function renderOverview(data) {
+      const cards = [
+        ['Usuários', data.users],
+        ['Anúncios', data.ads],
+        ['Pendentes', data.pendingAds],
+        ['Novos usuários (7 dias)', data.newUsersLast7Days],
+      ];
+      byId('statsCards').innerHTML = cards.map(([label, value]) =>
+        `<article class="admin-stat"><p class="admin-stat-label">${escapeHtml(label)}</p><p class="admin-stat-value">${escapeHtml(value)}</p></article>`
+      ).join('');
+      byId('recentUsers').innerHTML = data.recentUsers.length
+        ? data.recentUsers.map((user) => `<div class="admin-list-item"><span>${escapeHtml(user.email || 'E-mail indisponível')}</span><span class="admin-muted">${escapeHtml(formatDate(user.createdAt))}</span></div>`).join('')
+        : '<p class="admin-muted">Nenhum usuário cadastrado.</p>';
+      byId('recentAds').innerHTML = data.recentAds.length
+        ? data.recentAds.map((ad) => `<div class="admin-list-item"><span>${escapeHtml(ad.title)}<br><span class="admin-muted">${escapeHtml(ad.status)}</span></span><span class="admin-muted">${escapeHtml(formatDate(ad.createdAt))}</span></div>`).join('')
+        : '<p class="admin-muted">Nenhum anúncio encontrado.</p>';
+    }
+
+    function renderUsers(users) {
+      currentUsers = users;
+      byId('pageLabel').textContent = `Página ${currentPage}`;
+      byId('previousPage').disabled = currentPage <= 1;
+      byId('nextPage').disabled = users.length < 25;
+      byId('userList').innerHTML = users.length
+        ? users.map((user) => {
+          const suspended = user.bannedUntil && new Date(user.bannedUntil).getTime() > Date.now();
+          const actions = user.id === currentAdminId
+            ? '<span class="admin-muted">Conta administradora</span>'
+            : `<button class="admin-button admin-neutral" type="button" data-action="suspension" data-user-id="${escapeHtml(user.id)}" data-suspended="${!suspended}">${suspended ? 'Reativar' : 'Suspender'}</button>
+              <button class="admin-button admin-danger" type="button" data-action="delete" data-user-id="${escapeHtml(user.id)}" data-email="${escapeHtml(user.email)}">Excluir conta</button>`;
+          return `<article class="admin-user-row" data-email="${escapeHtml(user.email.toLowerCase())}">
+            <div><p class="admin-user-email">${escapeHtml(user.email || 'E-mail indisponível')}</p>
+              <p class="admin-muted">Cadastro: ${escapeHtml(formatDate(user.createdAt))} · Último acesso: ${escapeHtml(formatDate(user.lastSignInAt))}</p>
+              <p class="admin-muted">${suspended ? `Suspensa até ${escapeHtml(formatDate(user.bannedUntil))}` : 'Conta ativa'}</p></div>
+            <div class="admin-user-actions">${actions}</div>
+          </article>`;
+        }).join('')
+        : '<p class="admin-muted">Nenhum usuário nesta página.</p>';
+      filterUsers();
+    }
+
+    function filterUsers() {
+      const query = byId('userSearch').value.trim().toLowerCase();
+      for (const row of byId('userList').querySelectorAll('.admin-user-row')) {
+        row.hidden = !row.dataset.email.includes(query);
+      }
+    }
+
+    async function loadUsers(page = currentPage) {
+      currentPage = page;
+      const data = await callAdmin({ action: 'list-users', page });
+      renderUsers(data.users);
+    }
+
+    async function loadDashboard() {
+      showMessage(byId('dashboardMessage'), '');
+      byId('loginView').hidden = true;
+      byId('dashboardView').hidden = false;
+      byId('signOutButton').hidden = false;
+      try {
+        const { data: userData, error: authError } = await supabaseClient.auth.getUser();
+        if (authError || !userData.user) throw new Error('Sua sessão expirou. Entre novamente.');
+        currentAdminId = userData.user.id;
+        const overview = await callAdmin({ action: 'overview' });
+        renderOverview(overview);
+        await loadUsers(1);
+      } catch (error) {
+        byId('dashboardView').hidden = true;
+        byId('signOutButton').hidden = true;
+        currentAdminId = '';
+        byId('loginView').hidden = false;
+        showMessage(byId('loginMessage'), error.message, true);
+        await supabaseClient.auth.signOut();
+      }
+    }
+
+    byId('loginForm').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const button = byId('loginButton');
+      button.disabled = true;
+      showMessage(byId('loginMessage'), '');
+      const { error } = await supabaseClient.auth.signInWithPassword({
+        email: byId('loginEmail').value.trim(),
+        password: byId('loginPassword').value,
+      });
+      button.disabled = false;
+      if (error) {
+        showMessage(byId('loginMessage'), error.message, true);
+        return;
+      }
+      await loadDashboard();
+    });
+
+    byId('signOutButton').addEventListener('click', async () => {
+      const { error } = await supabaseClient.auth.signOut();
+      if (error) {
+        showMessage(byId('dashboardMessage'), error.message, true);
+        return;
+      }
+      byId('dashboardView').hidden = true;
+      byId('signOutButton').hidden = true;
+      currentAdminId = '';
+      byId('loginView').hidden = false;
+      byId('loginPassword').value = '';
+    });
+
+    byId('refreshButton').addEventListener('click', async () => {
+      byId('refreshButton').disabled = true;
+      try {
+        renderOverview(await callAdmin({ action: 'overview' }));
+        await loadUsers(currentPage);
+        showMessage(byId('dashboardMessage'), 'Painel atualizado.');
+      } catch (error) {
+        showMessage(byId('dashboardMessage'), error.message, true);
+      } finally {
+        byId('refreshButton').disabled = false;
+      }
+    });
+
+    byId('userSearch').addEventListener('input', filterUsers);
+    byId('previousPage').addEventListener('click', () => {
+      if (currentPage > 1) loadUsers(currentPage - 1).catch((error) => showMessage(byId('dashboardMessage'), error.message, true));
+    });
+    byId('nextPage').addEventListener('click', () => {
+      if (currentUsers.length === 25) loadUsers(currentPage + 1).catch((error) => showMessage(byId('dashboardMessage'), error.message, true));
+    });
+
+    byId('userList').addEventListener('click', async (event) => {
+      const button = event.target.closest('button[data-action]');
+      if (!button) return;
+      const userId = button.dataset.userId;
+      button.disabled = true;
+      try {
+        if (button.dataset.action === 'suspension') {
+          const suspended = button.dataset.suspended === 'true';
+          const confirmation = suspended
+            ? 'Suspender esta conta? O usuário não poderá entrar até ser reativado.'
+            : 'Reativar esta conta e permitir novo acesso?';
+          if (!window.confirm(confirmation)) return;
+          await callAdmin({ action: 'set-suspension', userId, suspended });
+        } else {
+          const email = button.dataset.email;
+          if (!window.confirm(`Excluir permanentemente a conta ${email} e os dados associados?`)) return;
+          if (window.prompt('Digite EXCLUIR para confirmar a operação permanente:') !== 'EXCLUIR') {
+            showMessage(byId('dashboardMessage'), 'Exclusão cancelada: a confirmação não corresponde.', true);
+            return;
+          }
+          await callAdmin({ action: 'delete-user', userId });
+        }
+        showMessage(byId('dashboardMessage'), 'Ação concluída.');
+        renderOverview(await callAdmin({ action: 'overview' }));
+        await loadUsers(currentPage);
+      } catch (error) {
+        showMessage(byId('dashboardMessage'), error.message, true);
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    if (!window.supabase) {
+      showMessage(byId('loginMessage'), 'O serviço de autenticação não carregou. Atualize a página e tente novamente.', true);
+    } else {
+      supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+      supabaseClient.auth.getSession().then(({ data, error }) => {
+        if (error) showMessage(byId('loginMessage'), error.message, true);
+        else if (data.session) loadDashboard();
+      });
+    }
+  </script>
+</body>
+</html>
