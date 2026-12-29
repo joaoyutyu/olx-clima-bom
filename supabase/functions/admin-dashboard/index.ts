@@ -115,6 +115,102 @@ async function getOverview(adminClient: ReturnType<typeof createClient>) {
   };
 }
 
+function getMetricSamples(exposition: string, metricName: string) {
+  const samples: { labels: Record<string, string>; value: number }[] = [];
+  const samplePattern = /^([a-zA-Z_:][a-zA-Z0-9_:]*)(?:\{([^}]*)\})?\s+([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?|NaN|[+-]?Inf)/;
+  const labelPattern = /([a-zA-Z_][a-zA-Z0-9_]*)="((?:\\.|[^"\\])*)"/g;
+
+  for (const line of exposition.split(/\r?\n/)) {
+    const match = line.match(samplePattern);
+    if (!match || match[1] !== metricName) continue;
+
+    const value = Number(match[3]);
+    if (!Number.isFinite(value)) continue;
+
+    const labels: Record<string, string> = {};
+    for (const labelMatch of (match[2] || "").matchAll(labelPattern)) {
+      labels[labelMatch[1]] = labelMatch[2].replace(/\\(.)/g, "$1");
+    }
+    samples.push({ labels, value });
+  }
+  return samples;
+}
+
+function getDatabaseMetric(
+  exposition: string,
+  metricName: string,
+  predicate: (labels: Record<string, string>) => boolean = () => true,
+) {
+  return getMetricSamples(exposition, metricName).find((sample) =>
+    (!sample.labels.service_type || sample.labels.service_type === "db") &&
+    predicate(sample.labels)
+  )?.value ?? null;
+}
+
+async function getSystemMetrics(
+  adminClient: ReturnType<typeof createClient>,
+  supabaseUrl: string,
+  serviceRoleKey: string,
+) {
+  const [metricsResponse, runtimeStatsResult] = await Promise.all([
+    fetch(`${supabaseUrl}/customer/v1/privileged/metrics`, {
+      headers: {
+        Accept: "text/plain",
+        Authorization: `Basic ${btoa(`service_role:${serviceRoleKey}`)}`,
+      },
+    }),
+    adminClient.rpc("admin_runtime_stats"),
+  ]);
+  if (!metricsResponse.ok) {
+    console.error("A API de métricas do Supabase respondeu com erro:", metricsResponse.status);
+    throw new HttpError(503, "As métricas de infraestrutura do Supabase não estão disponíveis.");
+  }
+  if (runtimeStatsResult.error || !runtimeStatsResult.data) {
+    console.error("Falha ao consultar o tamanho do banco e do Storage:", runtimeStatsResult.error);
+    throw new HttpError(500, "Não foi possível carregar o tamanho do banco e do Storage.");
+  }
+
+  const exposition = await metricsResponse.text();
+  const cpuCounters = getMetricSamples(exposition, "node_cpu_seconds_total")
+    .filter((sample) => !sample.labels.service_type || sample.labels.service_type === "db")
+    .map((sample) => ({
+      cpu: sample.labels.cpu || "",
+      mode: sample.labels.mode || "",
+      seconds: sample.value,
+    }));
+  const stats = runtimeStatsResult.data as Record<string, unknown>;
+  const numericStat = (value: unknown) => {
+    const number = typeof value === "number" ? value : Number(value);
+    return Number.isFinite(number) && number >= 0 ? number : null;
+  };
+
+  return {
+    timestamp: new Date().toISOString(),
+    cpuCounters,
+    memory: {
+      totalBytes: getDatabaseMetric(exposition, "node_memory_MemTotal_bytes"),
+      availableBytes: getDatabaseMetric(exposition, "node_memory_MemAvailable_bytes"),
+    },
+    disk: {
+      totalBytes: getDatabaseMetric(
+        exposition,
+        "node_filesystem_size_bytes",
+        (labels) => labels.mountpoint === "/",
+      ),
+      availableBytes: getDatabaseMetric(
+        exposition,
+        "node_filesystem_avail_bytes",
+        (labels) => labels.mountpoint === "/",
+      ),
+    },
+    databaseBytes: numericStat(stats.databaseBytes),
+    storageBytes: numericStat(stats.storageBytes),
+    storageObjects: numericStat(stats.storageObjects),
+    activeConnections: numericStat(stats.activeConnections),
+    maxConnections: numericStat(stats.maxConnections),
+  };
+}
+
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") {
     return new Response("ok", { headers: CORS_HEADERS });
@@ -164,6 +260,10 @@ Deno.serve(async (request) => {
     }
     if (!body || typeof body.action !== "string") {
       throw new HttpError(400, "Informe uma ação válida para o painel.");
+    }
+
+    if (body.action === "system-metrics") {
+      return jsonResponse(await getSystemMetrics(adminClient, supabaseUrl, serviceRoleKey));
     }
 
     if (body.action === "overview") {

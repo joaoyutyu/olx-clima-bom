@@ -106,6 +106,45 @@ create policy "Anyone can view featured users"
   to anon, authenticated
   using (true);
 
+create or replace function public.admin_runtime_stats()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select pg_catalog.jsonb_build_object(
+    'databaseBytes', pg_catalog.pg_database_size(pg_catalog.current_database()),
+    'storageBytes', coalesce((
+      select pg_catalog.sum(
+        case
+          when (objects.metadata->>'size') ~ '^[0-9]+$'
+            then (objects.metadata->>'size')::bigint
+          else 0
+        end
+      )
+      from storage.objects as objects
+    ), 0),
+    'storageObjects', (
+      select pg_catalog.count(*)
+      from storage.objects
+    ),
+    'activeConnections', (
+      select pg_catalog.count(*)
+      from pg_catalog.pg_stat_activity
+      where backend_type = 'client backend'
+    ),
+    'maxConnections', (
+      select setting::integer
+      from pg_catalog.pg_settings
+      where name = 'max_connections'
+    )
+  );
+$$;
+
+revoke all on function public.admin_runtime_stats() from public, anon, authenticated;
+grant execute on function public.admin_runtime_stats() to service_role;
+
 do $$
 begin
   if not exists (

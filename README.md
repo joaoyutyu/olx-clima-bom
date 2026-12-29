@@ -2,7 +2,7 @@
 
 ## Configuração do Supabase
 
-Execute o arquivo `supabase_setup.sql` no SQL Editor do projeto Supabase para configurar os anúncios, fotos e perfis públicos. O script cria a tabela de perfis e os buckets de fotos usados pelos anúncios e avatares.
+Execute o arquivo `supabase_setup.sql` no SQL Editor do projeto Supabase para configurar os anúncios, fotos e perfis públicos. O script cria a tabela de perfis, os buckets de fotos usados pelos anúncios e avatares, e a função restrita `admin_runtime_stats` usada para consultar o tamanho do banco e do Storage.
 
 Implante a função de exclusão de conta com `supabase functions deploy delete-account`. Ela exige uma sessão autenticada e remove os anúncios, fotos, perfil, registros de moderação e a conta de autenticação do próprio usuário.
 
@@ -17,4 +17,8 @@ supabase secrets set ADMIN_EMAIL=seu-email-admin@exemplo.com
 supabase functions deploy admin-dashboard
 ```
 
-O serviço `SUPABASE_SERVICE_ROLE_KEY` é fornecido pelo ambiente das Edge Functions do Supabase. O painel mostra contagens de usuários e anúncios, anúncios pendentes, cadastros recentes e permite suspender/reativar ou excluir contas. A exclusão pede confirmação e remove os anúncios, fotos, perfil e registros de moderação associados. A própria conta administradora não pode ser suspensa nem excluída pelo painel.
+O serviço `SUPABASE_SERVICE_ROLE_KEY` é fornecido pelo ambiente das Edge Functions do Supabase. O painel mostra contagens de usuários e anúncios, anúncios pendentes, permite destacar vendedores, suspender/reativar ou excluir contas, enviar um link de redefinição de senha e consultar métricas do servidor. A exclusão pede confirmação e remove os anúncios, fotos, perfil e registros de moderação associados. A própria conta administradora não pode ser suspensa nem excluída pelo painel.
+
+As páginas registram sessões conectadas pelo Supabase Realtime Presence sem enviar dados pessoais. A contagem representa conexões de navegador, não pessoas únicas. CPU, memória, disco do servidor e conexões são exibidos como percentuais quando as métricas do projeto estão disponíveis; banco e arquivos do Storage aparecem como tamanhos, pois a API não fornece a quota aplicável para calcular esses percentuais.
+
+Na área de conta do anunciante autenticado, a opção “Pra vender mais” abre dicas para criar anúncios melhores e um link de contato pelo WhatsApp: (82) 99386-9836.

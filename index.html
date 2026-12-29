@@ -1216,6 +1216,17 @@
             <p class="mt-2 text-[11px] text-clima-muted">JPEG, PNG ou WEBP • até 5 MB • a foto é otimizada antes de salvar.</p>
           </section>
 
+          <button type="button" onclick="openSellMoreModal()" class="profile-action" aria-haspopup="dialog">
+            <span class="profile-action-icon">
+              <i data-lucide="trending-up" class="w-5 h-5"></i>
+            </span>
+            <span class="profile-action-copy">
+              <span class="profile-action-title">Pra vender mais</span>
+              <span class="profile-action-description">Veja dicas para melhorar seus anúncios no Clima Bom.</span>
+            </span>
+            <i data-lucide="chevron-right" class="profile-action-arrow"></i>
+          </button>
+
           <button type="button" onclick="closeAuthModal(); openSavedModal('myads')" class="profile-action">
             <span class="profile-action-icon">
               <i data-lucide="layout-list" class="w-5 h-5"></i>
@@ -1354,6 +1365,32 @@
     </div>
   </div>
 
+  <div id="sellMoreModal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="sellMoreTitle" onclick="if(event.target===this) closeSellMoreModal()">
+    <section class="modal-animate w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl sm:p-7">
+      <header class="flex items-start justify-between gap-4">
+        <div>
+          <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-clima-purple">Clima Bom</p>
+          <h2 id="sellMoreTitle" class="mt-1 text-xl font-extrabold text-clima-dark">Pra vender mais</h2>
+        </div>
+        <button type="button" onclick="closeSellMoreModal()" class="rounded-full p-2 text-gray-500 hover:bg-gray-100" aria-label="Fechar dicas para vender mais">
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
+      </header>
+      <p class="mt-4 text-sm leading-relaxed text-clima-muted">Deixe seu anúncio completo e fácil de encontrar. Algumas dicas ajudam as pessoas do bairro a escolher e falar com você:</p>
+      <ol class="mt-4 space-y-3 text-sm text-clima-dark">
+        <li><strong>Use boas fotos:</strong> mostre o produto com clareza, em um lugar iluminado.</li>
+        <li><strong>Capriche no título e na descrição:</strong> informe estado, medidas ou detalhes importantes.</li>
+        <li><strong>Escolha categoria e local corretos:</strong> assim seu anúncio aparece para quem procura na região.</li>
+        <li><strong>Mantenha preço e disponibilidade atualizados:</strong> responda às mensagens assim que puder.</li>
+      </ol>
+      <a href="https://wa.me/5582993869836" target="_blank" rel="noopener noreferrer" class="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-green-700">
+        <i data-lucide="message-circle" class="h-5 w-5"></i>
+        Fale conosco pelo WhatsApp
+      </a>
+      <p class="mt-2 text-center text-xs text-clima-muted">WhatsApp: (82) 99386-9836</p>
+    </section>
+  </div>
+
   <!-- ==================== TOAST NOTIFICATION ==================== -->
   <div id="toastContainer" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] pointer-events-none flex flex-col items-center gap-2"></div>
 
@@ -1403,6 +1440,7 @@
     let profileSaving = false;
     let accountDeletionInProgress = false;
     let moderationRefreshTimer = null;
+    let visitorPresenceChannel = null;
     let cloudSchemaReady = false;
     let cloudSchemaError = '';
     let profileSchemaReady = false;
@@ -1412,6 +1450,25 @@
 
     function isCloudConfigured() {
       return SUPABASE_URL.startsWith('https://') && SUPABASE_ANON_KEY.length > 0;
+    }
+
+    function startVisitorPresence() {
+      if (!supabaseClient || visitorPresenceChannel) return;
+      const presenceKey = window.crypto && typeof window.crypto.randomUUID === 'function'
+        ? window.crypto.randomUUID()
+        : `visitor-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const channel = supabaseClient.channel('site-presence', {
+        config: { presence: { key: presenceKey } },
+      });
+      visitorPresenceChannel = channel;
+      channel.subscribe(async (status) => {
+        if (status === 'SUBSCRIBED') {
+          const result = await channel.track({ online: true });
+          if (result !== 'ok') console.error('Não foi possível registrar esta sessão como online:', result);
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          console.error('Não foi possível conectar à presença do site:', status);
+        }
+      });
     }
 
     function supabaseBaseUrl() {
@@ -2268,6 +2325,23 @@
       document.body.style.overflow = anotherModalIsOpen ? 'hidden' : '';
     }
 
+    function openSellMoreModal() {
+      const modal = document.getElementById('sellMoreModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+      lucide.createIcons();
+    }
+
+    function closeSellMoreModal() {
+      const modal = document.getElementById('sellMoreModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      const anotherModalIsOpen = ['publicProfileModal', 'detailModal', 'createModal', 'savedModal', 'authModal']
+        .some(id => !document.getElementById(id).classList.contains('hidden'));
+      document.body.style.overflow = anotherModalIsOpen ? 'hidden' : '';
+    }
+
     async function removeOldProfilePhoto(imageUrl, userId) {
       const prefix = `${supabaseBaseUrl()}/storage/v1/object/public/${PROFILE_PHOTO_BUCKET}/`;
       if (!imageUrl || !imageUrl.startsWith(prefix)) return;
@@ -3118,6 +3192,10 @@
     // Keyboard ESC to close modals
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
+        if (!document.getElementById('sellMoreModal').classList.contains('hidden')) {
+          closeSellMoreModal();
+          return;
+        }
         if (!document.getElementById('publicProfileModal').classList.contains('hidden')) {
           closePublicProfile();
           return;
@@ -3432,6 +3510,7 @@
           else if (authCallback.hasCallback) showEmailConfirmationResult(false);
           return;
         }
+        startVisitorPresence();
         try {
           supabaseClient.auth.onAuthStateChange((event, session) => {
             currentSession = session;

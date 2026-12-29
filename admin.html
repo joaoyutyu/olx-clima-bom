@@ -86,11 +86,61 @@
             <h1 class="admin-title">Visão geral</h1>
             <p class="admin-subtitle">Resumo do Clima Bom e gerenciamento de contas.</p>
           </div>
-          <button id="refreshButton" class="admin-button admin-neutral" type="button">Atualizar</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button id="changePasswordButton" class="admin-button admin-neutral" type="button">Trocar minha senha</button>
+            <button id="refreshButton" class="admin-button admin-neutral" type="button">Atualizar</button>
+          </div>
         </div>
         <p id="dashboardMessage" class="admin-alert" role="status" hidden></p>
 
         <div id="statsCards" class="admin-stats"></div>
+        <section class="admin-panel admin-users" style="margin-bottom:20px">
+          <div class="admin-users-head">
+            <div>
+              <h2>Visitantes e recursos do Supabase</h2>
+              <p class="admin-muted" style="margin-top:4px">Online conta sessões de navegador conectadas, não pessoas únicas. Os percentuais são da infraestrutura do banco; tamanhos de banco e arquivos não representam porcentagem de quota.</p>
+            </div>
+            <button id="refreshMetricsButton" class="admin-button admin-neutral" type="button">Atualizar métricas</button>
+          </div>
+          <div id="serverMetricCards" class="admin-stats">
+            <article class="admin-stat">
+              <p class="admin-stat-label">Visitantes online</p>
+              <p id="onlineCount" class="admin-stat-value">Conectando...</p>
+              <p class="admin-muted">Sessões do site conectadas ao Realtime</p>
+            </article>
+            <article class="admin-stat">
+              <p class="admin-stat-label">CPU do banco</p>
+              <p id="cpuMetricValue" class="admin-stat-value">Aguardando</p>
+              <p id="cpuMetricNote" class="admin-muted">Coletando a primeira amostra.</p>
+            </article>
+            <article class="admin-stat">
+              <p class="admin-stat-label">Memória do servidor</p>
+              <p id="memoryMetricValue" class="admin-stat-value">—</p>
+              <p id="memoryMetricNote" class="admin-muted">Aguardando métricas.</p>
+            </article>
+            <article class="admin-stat">
+              <p class="admin-stat-label">Disco do servidor</p>
+              <p id="diskMetricValue" class="admin-stat-value">—</p>
+              <p id="diskMetricNote" class="admin-muted">Aguardando métricas.</p>
+            </article>
+            <article class="admin-stat">
+              <p class="admin-stat-label">Banco de dados</p>
+              <p id="databaseMetricValue" class="admin-stat-value">—</p>
+              <p id="databaseMetricNote" class="admin-muted">Aguardando métricas.</p>
+            </article>
+            <article class="admin-stat">
+              <p class="admin-stat-label">Arquivos no Storage</p>
+              <p id="storageMetricValue" class="admin-stat-value">—</p>
+              <p id="storageMetricNote" class="admin-muted">Aguardando métricas.</p>
+            </article>
+            <article class="admin-stat">
+              <p class="admin-stat-label">Conexões do banco</p>
+              <p id="connectionsMetricValue" class="admin-stat-value">—</p>
+              <p id="connectionsMetricNote" class="admin-muted">Aguardando métricas.</p>
+            </article>
+          </div>
+          <p id="metricsMessage" class="admin-alert" role="status" hidden></p>
+        </section>
         <section class="admin-panel admin-users">
           <div class="admin-users-head">
             <div>
@@ -117,6 +167,11 @@
     let currentPage = 1;
     let currentUsers = [];
     let currentAdminId = '';
+    let currentAdminEmail = '';
+    let onlinePresenceChannel = null;
+    let serverMetricsInterval = null;
+    let serverMetricsLoading = false;
+    let previousCpuCounters = null;
 
     const byId = (id) => document.getElementById(id);
     const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
@@ -130,6 +185,187 @@
       element.textContent = message;
       element.className = `admin-alert ${isError ? 'admin-alert-error' : 'admin-alert-info'}`;
       element.hidden = !message;
+    }
+
+    function formatBytes(value) {
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return 'Indisponível';
+      if (value < 1024) return `${value.toLocaleString('pt-BR')} B`;
+      const units = ['KB', 'MB', 'GB', 'TB', 'PB'];
+      let size = value;
+      let unitIndex = -1;
+      do {
+        size /= 1024;
+        unitIndex += 1;
+      } while (size >= 1024 && unitIndex < units.length - 1);
+      return `${size.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} ${units[unitIndex]}`;
+    }
+
+    function formatPercent(value) {
+      return `${value.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+    }
+
+    function setPercentMetric(valueId, noteId, used, total, label) {
+      if (
+        typeof used !== 'number' || typeof total !== 'number' ||
+        !Number.isFinite(used) || !Number.isFinite(total) ||
+        total <= 0 || used < 0 || used > total
+      ) {
+        byId(valueId).textContent = 'Indisponível';
+        byId(noteId).textContent = 'O Supabase não retornou dados válidos para este recurso.';
+        return;
+      }
+      byId(valueId).textContent = formatPercent((used / total) * 100);
+      byId(noteId).textContent = `${formatBytes(used)} de ${formatBytes(total)} ${label}`;
+    }
+
+    function calculateCpuPercent(counters) {
+      if (!Array.isArray(counters) || counters.length === 0) return null;
+      const current = new Map(counters.map((sample) => [
+        `${sample.cpu}:${sample.mode}`,
+        sample.seconds,
+      ]));
+      let percent = null;
+      if (previousCpuCounters) {
+        let totalDelta = 0;
+        let idleDelta = 0;
+        for (const [key, value] of current) {
+          const previous = previousCpuCounters.get(key);
+          if (typeof previous !== 'number' || value < previous) continue;
+          const delta = value - previous;
+          totalDelta += delta;
+          if (key.endsWith(':idle') || key.endsWith(':iowait')) idleDelta += delta;
+        }
+        if (totalDelta > 0) {
+          percent = Math.max(0, Math.min(100, ((totalDelta - idleDelta) / totalDelta) * 100));
+        }
+      }
+      previousCpuCounters = current;
+      return percent;
+    }
+
+    function renderServerMetrics(data) {
+      const cpuPercent = calculateCpuPercent(data.cpuCounters);
+      if (cpuPercent === null) {
+        byId('cpuMetricValue').textContent = data.cpuCounters.length ? 'Coletando...' : 'Indisponível';
+        byId('cpuMetricNote').textContent = data.cpuCounters.length
+          ? 'A média aparece após a próxima amostra.'
+          : 'O Supabase não retornou os contadores de CPU.';
+      } else {
+        byId('cpuMetricValue').textContent = formatPercent(cpuPercent);
+        byId('cpuMetricNote').textContent = 'Média desde a amostra anterior do servidor de banco.';
+      }
+
+      const memory = data.memory || {};
+      setPercentMetric(
+        'memoryMetricValue',
+        'memoryMetricNote',
+        typeof memory.totalBytes === 'number' && typeof memory.availableBytes === 'number'
+          ? memory.totalBytes - memory.availableBytes
+          : null,
+        memory.totalBytes,
+        'usados',
+      );
+
+      const disk = data.disk || {};
+      setPercentMetric(
+        'diskMetricValue',
+        'diskMetricNote',
+        typeof disk.totalBytes === 'number' && typeof disk.availableBytes === 'number'
+          ? disk.totalBytes - disk.availableBytes
+          : null,
+        disk.totalBytes,
+        'usados no disco do servidor PostgreSQL',
+      );
+
+      byId('databaseMetricValue').textContent = formatBytes(data.databaseBytes);
+      byId('databaseMetricNote').textContent = 'Tamanho atual do banco; quota do plano não disponível pela API.';
+      byId('storageMetricValue').textContent = formatBytes(data.storageBytes);
+      byId('storageMetricNote').textContent = typeof data.storageObjects === 'number'
+        ? `${data.storageObjects.toLocaleString('pt-BR')} arquivos; quota do plano não disponível pela API.`
+        : 'Quantidade de arquivos indisponível; quota do plano não disponível pela API.';
+
+      if (
+        typeof data.activeConnections === 'number' &&
+        typeof data.maxConnections === 'number' &&
+        data.maxConnections > 0
+      ) {
+        byId('connectionsMetricValue').textContent =
+          `${data.activeConnections.toLocaleString('pt-BR')} / ${data.maxConnections.toLocaleString('pt-BR')}`;
+        byId('connectionsMetricNote').textContent =
+          `${formatPercent((data.activeConnections / data.maxConnections) * 100)} das conexões configuradas em uso.`;
+      } else {
+        byId('connectionsMetricValue').textContent = 'Indisponível';
+        byId('connectionsMetricNote').textContent = 'O Supabase não retornou os dados de conexões.';
+      }
+    }
+
+    function startOnlinePresence() {
+      if (onlinePresenceChannel) return;
+      const presenceKey = window.crypto && typeof window.crypto.randomUUID === 'function'
+        ? window.crypto.randomUUID()
+        : `admin-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const channel = supabaseClient.channel('site-presence', {
+        config: { presence: { key: presenceKey } },
+      });
+      onlinePresenceChannel = channel;
+      channel.on('presence', { event: 'sync' }, () => {
+        const state = channel.presenceState();
+        const sessionCount = Object.values(state).reduce((count, sessions) => count + sessions.length, 0);
+        byId('onlineCount').textContent = sessionCount.toLocaleString('pt-BR');
+      });
+      channel.subscribe(async (status) => {
+        if (status === 'SUBSCRIBED') {
+          try {
+            const result = await channel.track({ online: true });
+            if (result !== 'ok') throw new Error(`Realtime respondeu: ${result}`);
+          } catch (error) {
+            console.error('Não foi possível registrar a sessão administrativa online:', error);
+            byId('onlineCount').textContent = 'Indisponível';
+          }
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          console.error('Não foi possível receber a presença do site:', status);
+          byId('onlineCount').textContent = 'Indisponível';
+        }
+      });
+    }
+
+    function stopOnlinePresence() {
+      if (!onlinePresenceChannel) return;
+      const channel = onlinePresenceChannel;
+      onlinePresenceChannel = null;
+      byId('onlineCount').textContent = '—';
+      supabaseClient.removeChannel(channel).then((status) => {
+        if (status !== 'ok') console.error('Não foi possível encerrar o canal de presença:', status);
+      }).catch((error) => console.error('Falha ao encerrar o canal de presença:', error));
+    }
+
+    async function loadServerMetrics() {
+      if (serverMetricsLoading || !currentAdminId) return;
+      serverMetricsLoading = true;
+      byId('refreshMetricsButton').disabled = true;
+      try {
+        const data = await callAdmin({ action: 'system-metrics' });
+        if (!currentAdminId) return;
+        renderServerMetrics(data);
+        showMessage(byId('metricsMessage'), `Atualizado ${formatDate(data.timestamp)}.`);
+      } catch (error) {
+        showMessage(byId('metricsMessage'), error.message || 'Não foi possível carregar as métricas.', true);
+      } finally {
+        serverMetricsLoading = false;
+        byId('refreshMetricsButton').disabled = false;
+      }
+    }
+
+    function startServerMetricsUpdates() {
+      if (serverMetricsInterval) window.clearInterval(serverMetricsInterval);
+      loadServerMetrics();
+      serverMetricsInterval = window.setInterval(loadServerMetrics, 90000);
+    }
+
+    function stopServerMetricsUpdates() {
+      if (serverMetricsInterval) window.clearInterval(serverMetricsInterval);
+      serverMetricsInterval = null;
+      previousCpuCounters = null;
     }
 
     async function callAdmin(body) {
@@ -204,13 +440,19 @@
         const { data: userData, error: authError } = await supabaseClient.auth.getUser();
         if (authError || !userData.user) throw new Error('Sua sessão expirou. Entre novamente.');
         currentAdminId = userData.user.id;
+        currentAdminEmail = userData.user.email || '';
         const overview = await callAdmin({ action: 'overview' });
         renderOverview(overview);
+        startOnlinePresence();
+        startServerMetricsUpdates();
         await loadUsers(1);
       } catch (error) {
+        stopOnlinePresence();
+        stopServerMetricsUpdates();
         byId('dashboardView').hidden = true;
         byId('signOutButton').hidden = true;
         currentAdminId = '';
+        currentAdminEmail = '';
         byId('loginView').hidden = false;
         showMessage(byId('loginMessage'), error.message, true);
         await supabaseClient.auth.signOut();
@@ -240,11 +482,35 @@
         showMessage(byId('dashboardMessage'), error.message, true);
         return;
       }
+      stopOnlinePresence();
+      stopServerMetricsUpdates();
       byId('dashboardView').hidden = true;
       byId('signOutButton').hidden = true;
       currentAdminId = '';
+      currentAdminEmail = '';
       byId('loginView').hidden = false;
       byId('loginPassword').value = '';
+    });
+
+    byId('changePasswordButton').addEventListener('click', async () => {
+      const button = byId('changePasswordButton');
+      button.disabled = true;
+      try {
+        if (!currentAdminEmail) throw new Error('Não foi possível identificar o e-mail da conta administradora.');
+        const redirectUrl = new URL('./', window.location.href);
+        redirectUrl.search = '';
+        redirectUrl.hash = '';
+        redirectUrl.searchParams.set('auth', 'recovery');
+        const { error } = await supabaseClient.auth.resetPasswordForEmail(currentAdminEmail, {
+          redirectTo: redirectUrl.toString(),
+        });
+        if (error) throw error;
+        showMessage(byId('dashboardMessage'), 'Enviamos um link para trocar a senha ao e-mail da conta administradora.');
+      } catch (error) {
+        showMessage(byId('dashboardMessage'), error.message || 'Não foi possível enviar o link para trocar a senha.', true);
+      } finally {
+        button.disabled = false;
+      }
     });
 
     byId('refreshButton').addEventListener('click', async () => {
@@ -259,6 +525,8 @@
         byId('refreshButton').disabled = false;
       }
     });
+
+    byId('refreshMetricsButton').addEventListener('click', loadServerMetrics);
 
     byId('userSearch').addEventListener('input', filterUsers);
     byId('previousPage').addEventListener('click', () => {
