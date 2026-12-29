@@ -332,6 +332,7 @@
 
     .profile-action {
       width: 100%;
+      min-width: 0;
       padding: 12px;
       display: flex;
       align-items: center;
@@ -372,16 +373,36 @@
     }
 
     .profile-action-title {
+      display: block;
       color: var(--text);
       font-size: 13px;
       font-weight: 700;
     }
 
     .profile-action-description {
+      display: block;
       margin-top: 3px;
       color: var(--muted);
       font-size: 11px;
       line-height: 1.4;
+      overflow-wrap: anywhere;
+    }
+
+    #profilePhotoOptions {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    #profilePhotoInput {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
     }
 
     .profile-count {
@@ -493,6 +514,33 @@
     .ad-card-image-frame {
       height: 128px;
       flex: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--surface-soft);
+    }
+
+    .ad-photo-contain {
+      object-fit: contain;
+      background-color: var(--surface-soft);
+    }
+
+    .ad-photo-card {
+      object-fit: cover;
+    }
+
+    .detail-image-frame {
+      height: clamp(240px, 42dvh, 520px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--page-bg);
+    }
+
+    @media (min-width: 768px) {
+      .detail-image-frame {
+        height: clamp(340px, 75dvh, 720px);
+      }
     }
 
     .account-ads-section {
@@ -564,7 +612,7 @@
       height: 64px;
       border-radius: 10px;
       object-fit: cover;
-      background: var(--surface);
+      background: var(--surface-soft);
       cursor: pointer;
     }
 
@@ -608,8 +656,11 @@
     }
 
     .account-ads-actions {
+      min-width: 0;
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
+      justify-content: flex-end;
       gap: 6px;
     }
 
@@ -800,9 +851,16 @@
       outline-offset: 3px;
     }
 
+    #monetizationCurrentPlanStatus {
+      border-color: var(--border);
+      background: var(--surface-soft);
+      color: var(--brand-purple-text);
+    }
+
     .ad-image-preview {
       aspect-ratio: 1;
-      object-fit: cover;
+      object-fit: contain;
+      background: var(--surface-soft);
     }
 
     #themeToggle {
@@ -850,7 +908,7 @@
       }
 
       .account-ads-item {
-        grid-template-columns: 56px minmax(0, 1fr) auto;
+        grid-template-columns: 56px minmax(0, 1fr);
         gap: 8px;
         padding: 8px;
       }
@@ -858,6 +916,12 @@
       .account-ads-image {
         width: 56px;
         height: 56px;
+      }
+
+      .account-ads-actions {
+        grid-column: 1 / -1;
+        padding-top: 7px;
+        border-top: 1px solid var(--border);
       }
 
       .account-ads-action {
@@ -874,18 +938,30 @@
       .brand-logo-link {
         margin-left: -0.75rem;
       }
+
     }
 
     @media (max-width: 380px) {
-      .account-ads-item {
-        grid-template-columns: 56px minmax(0, 1fr);
+      .account-ads-actions {
+        gap: 4px;
       }
 
-      .account-ads-actions {
-        grid-column: 1 / -1;
-        justify-content: flex-end;
-        padding-top: 7px;
-        border-top: 1px solid var(--border);
+      .account-ads-actions > div {
+        gap: 4px;
+      }
+
+      .account-ads-actions select {
+        max-width: 76px;
+        padding-right: 5px;
+        padding-left: 5px;
+        font-size: 9px;
+      }
+
+      .account-ads-action {
+        gap: 4px;
+        padding-right: 5px;
+        padding-left: 5px;
+        font-size: 9px;
       }
     }
   </style>
@@ -1213,8 +1289,8 @@
       <div class="overflow-y-auto flex-1 min-h-0">
         <div class="grid grid-cols-1 md:grid-cols-2">
           <!-- Image Side -->
-          <div class="relative bg-gray-100 aspect-[4/3] md:aspect-auto md:min-h-[340px]">
-            <img id="detailImage" src="" alt="" class="w-full h-full object-cover" />
+          <div class="detail-image-frame relative">
+            <img id="detailImage" src="" alt="" class="w-full h-full ad-photo-contain" />
             <button id="detailImagePrev" type="button" onclick="changeDetailImage(-1)" class="hidden absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 text-gray-800 shadow flex items-center justify-center" aria-label="Foto anterior">
               <i data-lucide="chevron-left" class="w-5 h-5"></i>
             </button>
@@ -1649,6 +1725,7 @@
           </button>
         </header>
         <p class="mt-5 text-sm leading-relaxed text-clima-muted">Escolha um plano para sua loja. Ao continuar, o WhatsApp abrirá com uma mensagem sobre o plano selecionado.</p>
+        <p id="monetizationCurrentPlanStatus" class="hidden mt-4 rounded-xl border px-4 py-3 text-sm font-semibold" role="status" aria-live="polite"></p>
         <p id="monetizationLimitNotice" class="hidden mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900" role="alert" aria-live="assertive"></p>
         <div class="mt-4 grid gap-3 md:grid-cols-2" role="radiogroup" aria-label="Selecione um plano para sua loja">
           <label class="monetization-plan" data-plan-option="free" data-selected="true">
@@ -1728,6 +1805,7 @@
     let currentSession = null;
     let currentUser = null;
     let currentAccountPlan = 'free';
+    let accountPlanLoaded = false;
     let authMode = 'signin';
     let cloudAds = [];
     let featuredAdIds = new Set();
@@ -1951,6 +2029,7 @@
 
     async function loadAccountPlan() {
       currentAccountPlan = 'free';
+      accountPlanLoaded = false;
       accountBoosts = [];
       accountBoostsLoaded = false;
       accountBoostsLoading = false;
@@ -1971,7 +2050,19 @@
       }
       if (!currentUser || currentUser.id !== userId) return;
       currentAccountPlan = data && data.plan === 'partner' ? 'partner' : 'free';
+      accountPlanLoaded = true;
       updatePartnerDashboardButton();
+      updateMonetizationCurrentPlanStatus();
+    }
+
+    function updateMonetizationCurrentPlanStatus() {
+      const status = document.getElementById('monetizationCurrentPlanStatus');
+      if (!status) return;
+      const hasVerifiedPlan = Boolean(currentUser && accountPlanLoaded);
+      status.classList.toggle('hidden', !hasVerifiedPlan);
+      if (!hasVerifiedPlan) return;
+      const planLabel = currentAccountPlan === 'partner' ? 'Loja Parceira' : 'Loja Grátis';
+      status.textContent = `Plano ativo nesta conta: ${planLabel}.`;
     }
 
     function updatePartnerDashboardButton() {
@@ -2375,12 +2466,12 @@
             class="ad-card group bg-white rounded-2xl border border-clima-border overflow-hidden cursor-pointer flex flex-col"
           >
             <!-- Image -->
-            <div class="ad-card-image-frame relative bg-gray-100 overflow-hidden">
+            <div class="ad-card-image-frame relative overflow-hidden">
               <img
                 src="${adImages[0] || ad.image || fallbackImg}"
                 alt="${ad.title.replace(/"/g, '&quot;')}"
                 onerror="this.src='${fallbackImg}'"
-                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                class="w-full h-full ad-photo-card"
                 loading="lazy"
               />
               <!-- Badges -->
@@ -2622,14 +2713,14 @@
         });
 
         const imageFrame = document.createElement('div');
-        imageFrame.className = 'ad-card-image-frame relative bg-gray-100 overflow-hidden';
+        imageFrame.className = 'ad-card-image-frame relative overflow-hidden';
         const image = document.createElement('img');
         image.src = getAdImages(ad)[0] || ad.image || getCategoryPlaceholder(ad.category, ad.title.slice(0, 18));
         image.alt = ad.title;
         image.onerror = () => {
           image.src = getCategoryPlaceholder(ad.category, ad.title.slice(0, 18));
         };
-        image.className = 'w-full h-full object-cover';
+        image.className = 'w-full h-full ad-photo-card';
         image.loading = 'lazy';
         imageFrame.appendChild(image);
 
@@ -2728,6 +2819,7 @@
     function openSellMoreModal(plan = null, notice = '') {
       const modal = document.getElementById('sellMoreModal');
       selectMonetizationPlan(plan || currentAccountPlan);
+      updateMonetizationCurrentPlanStatus();
       const limitNotice = document.getElementById('monetizationLimitNotice');
       limitNotice.textContent = notice;
       limitNotice.classList.toggle('hidden', !notice);
@@ -3697,7 +3789,7 @@
 
         container.innerHTML = items.map(ad => `
           <div class="bg-white rounded-xl border border-clima-border p-3 flex items-center gap-3 shadow-sm">
-            <img src="${getAdImages(ad)[0] || ad.image}" alt="" onclick="openDetailModal('${ad.id}')" class="w-20 h-16 rounded-lg object-cover cursor-pointer shrink-0 bg-gray-100" />
+            <img src="${getAdImages(ad)[0] || ad.image}" alt="" onclick="openDetailModal('${ad.id}')" class="w-20 h-16 rounded-lg ad-photo-card cursor-pointer shrink-0" />
             <div class="flex-1 min-w-0 cursor-pointer" onclick="openDetailModal('${ad.id}')">
               <p class="font-extrabold text-sm text-clima-dark">${formatAdPrice(ad)}</p>
               <p class="text-xs font-medium text-gray-800 truncate">${ad.title}</p>
