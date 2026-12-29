@@ -1806,6 +1806,7 @@
     let currentUser = null;
     let currentAccountPlan = 'free';
     let accountPlanLoaded = false;
+    let accountPlanRefreshTimer = null;
     let authMode = 'signin';
     let cloudAds = [];
     let featuredAdIds = new Set();
@@ -2036,6 +2037,7 @@
       accountBoostsLoading = false;
       accountBoostsError = '';
       updatePartnerDashboardButton();
+      updateMonetizationCurrentPlanStatus();
       if (!currentUser || !supabaseClient || !isCloudConfigured() || !cloudSchemaReady) return;
 
       const userId = currentUser.id;
@@ -2065,6 +2067,25 @@
       status.textContent = currentAccountPlan === 'partner'
         ? 'Plano ativo nesta conta: Loja Parceira.'
         : 'Plano atual: Loja Grátis.';
+    }
+
+    function refreshAccountPlanWhenPageReturns() {
+      if (!currentUser || accountPlanRefreshTimer !== null) return;
+      accountPlanRefreshTimer = window.setTimeout(async () => {
+        accountPlanRefreshTimer = null;
+        const userId = currentUser && currentUser.id;
+        if (!userId) return;
+        try {
+          await loadAccountPlan();
+          if (!currentUser || currentUser.id !== userId) return;
+          if (!document.getElementById('savedModal').classList.contains('hidden')) {
+            renderSavedModalContent();
+          }
+        } catch (error) {
+          console.error('Não foi possível atualizar o plano da conta:', error);
+          showToast('Não foi possível atualizar o plano da conta.', 'error');
+        }
+      }, 150);
     }
 
     function updatePartnerDashboardButton() {
@@ -4369,6 +4390,10 @@
 
     // Initialize App
     window.addEventListener('DOMContentLoaded', async () => {
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) refreshAccountPlanWhenPageReturns();
+      });
+      window.addEventListener('focus', refreshAccountPlanWhenPageReturns);
       const savedTheme = localStorage.getItem(STORAGE_THEME);
       const preferredTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
       applyTheme(savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : preferredTheme);
