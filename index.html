@@ -320,7 +320,21 @@
 
     .profile-panel:not(.hidden) {
       display: grid;
-      gap: 10px;
+      gap: 12px;
+    }
+
+    .profile-photo-settings {
+      padding: 16px;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: var(--surface-soft);
+    }
+
+    .profile-danger-zone {
+      padding: 16px;
+      border: 1px solid #fecaca;
+      border-radius: 18px;
+      background: #fef2f2;
     }
 
     .profile-action {
@@ -574,6 +588,22 @@
     @media (max-width: 640px) {
       body header {
         position: sticky;
+      }
+
+      #authModal {
+        align-items: stretch;
+        padding: 0;
+      }
+
+      #authModal .auth-card {
+        width: 100%;
+        max-width: none;
+        height: 100vh;
+        height: 100dvh;
+        max-height: 100vh;
+        max-height: 100dvh;
+        border: 0;
+        border-radius: 0;
       }
 
       body .ad-card {
@@ -1169,12 +1199,12 @@
           <span class="profile-active-dot" role="img" aria-label="Conta ativa"></span>
         </div>
         <div id="accountManagePanel" class="profile-panel hidden">
-          <section class="rounded-2xl border border-clima-border bg-white p-3">
-            <h3 class="text-sm font-bold text-clima-dark">Foto do perfil</h3>
-            <p class="mt-1 text-xs text-clima-muted">Ela também aparece nos seus anúncios.</p>
+          <section class="profile-photo-settings" aria-labelledby="accountPhotoHeading">
+            <h3 id="accountPhotoHeading" class="text-sm font-bold text-clima-dark">Foto do perfil</h3>
+            <p class="mt-1 text-xs text-clima-muted">Ela aparece no seu perfil público.</p>
             <div class="mt-3 flex items-center gap-3">
-              <span id="accountProfileAvatar" class="public-profile-avatar !h-16 !w-16 !border-0 !text-3xl" aria-hidden="true">🐶</span>
-              <div>
+              <span id="accountProfileAvatar" class="public-profile-avatar !h-16 !w-16 !border-0 !text-3xl shrink-0" aria-hidden="true">🐶</span>
+              <div class="min-w-0">
                 <div id="profileAnimalChoices" class="flex flex-wrap gap-1.5" role="group" aria-label="Escolha um avatar de animal"></div>
                 <input id="profilePhotoInput" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="uploadProfilePhoto(event)" />
                 <button id="profilePhotoButton" type="button" onclick="document.getElementById('profilePhotoInput').click()" class="mt-2 text-xs font-semibold text-clima-purple hover:underline">
@@ -1185,7 +1215,20 @@
             <p id="accountProfileStatus" class="hidden mt-2 text-xs text-clima-muted" role="status"></p>
             <p class="mt-2 text-[11px] text-clima-muted">JPEG, PNG ou WEBP • até 5 MB • a foto é otimizada antes de salvar.</p>
           </section>
-          <section class="rounded-2xl border border-red-200 bg-red-50 p-3">
+
+          <button type="button" onclick="closeAuthModal(); openSavedModal('myads')" class="profile-action">
+            <span class="profile-action-icon">
+              <i data-lucide="layout-list" class="w-5 h-5"></i>
+            </span>
+            <span class="profile-action-copy">
+              <span class="profile-action-title">Meus anúncios</span>
+              <span class="profile-action-description">Acompanhe, edite ou remova suas publicações.</span>
+            </span>
+            <span id="profileMyAdsCount" class="profile-count">0</span>
+            <i data-lucide="chevron-right" class="profile-action-arrow"></i>
+          </button>
+
+          <section class="profile-danger-zone">
             <button type="button" onclick="showAccountDeletionConfirmation()" class="text-sm font-semibold text-red-600 hover:text-red-700">
               Excluir minha conta
             </button>
@@ -1201,17 +1244,6 @@
               </div>
             </div>
           </section>
-          <button type="button" onclick="closeAuthModal(); openSavedModal('myads')" class="profile-action">
-            <span class="profile-action-icon">
-              <i data-lucide="layout-list" class="w-5 h-5"></i>
-            </span>
-            <span class="profile-action-copy">
-              <span class="profile-action-title">Meus anúncios</span>
-              <span class="profile-action-description">Acompanhe, edite ou remova suas publicações.</span>
-            </span>
-            <span id="profileMyAdsCount" class="profile-count">0</span>
-            <i data-lucide="chevron-right" class="profile-action-arrow"></i>
-          </button>
         </div>
         <form id="authForm" onsubmit="handleAuthSubmit(event)" class="space-y-3">
           <div id="authEmailField">
