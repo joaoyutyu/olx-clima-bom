@@ -156,6 +156,42 @@ export async function deleteUserData(
     }
   }
 
+  const { error: featuredAdsError } = await adminClient
+    .from("featured_ads")
+    .update({ featured_by: null })
+    .eq("featured_by", userId);
+  if (featuredAdsError) {
+    console.error("Falha ao remover a associação de destaques da conta:", featuredAdsError);
+    throw new Error("Não foi possível remover todos os dados de destaque da conta.");
+  }
+
+  const { error: featuredUsersError } = await adminClient
+    .from("featured_users")
+    .update({ featured_by: null })
+    .eq("featured_by", userId);
+  if (featuredUsersError) {
+    console.error("Falha ao remover a associação de lojas destacadas da conta:", featuredUsersError);
+    throw new Error("Não foi possível remover todos os dados de destaque da conta.");
+  }
+
+  for (const table of [
+    "account_plans",
+    "ad_boosts",
+    "admin_users",
+    "order_rate_limits",
+    "store_orders",
+    "featured_users",
+  ]) {
+    const { error } = await adminClient
+      .from(table)
+      .delete()
+      .eq("user_id", userId);
+    if (error) {
+      console.error(`Falha ao remover dados da conta da tabela ${table}:`, error);
+      throw new Error("Não foi possível remover todos os dados vinculados à conta.");
+    }
+  }
+
   const { error: adsDeleteError } = await adminClient
     .from("ads")
     .delete()

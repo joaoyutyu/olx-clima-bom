@@ -109,6 +109,48 @@
       transition: background-color 0.2s ease, color 0.2s ease;
     }
 
+    .site-loading-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 10000;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      gap: 14px;
+      padding: 24px;
+      background: var(--page-bg);
+      color: var(--text);
+      text-align: center;
+    }
+
+    .site-loading-overlay[hidden] {
+      display: none !important;
+    }
+
+    .site-loading-spinner {
+      width: 48px;
+      height: 48px;
+      border: 4px solid var(--border);
+      border-top-color: var(--brand-purple-text);
+      border-radius: 50%;
+      animation: site-loading-spin 0.8s linear infinite;
+    }
+
+    .site-loading-message {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    @keyframes site-loading-spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .site-loading-spinner { animation-duration: 1.8s; }
+    }
+
     select {
       color: var(--text);
       color-scheme: light;
@@ -971,6 +1013,10 @@
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
+  <div id="siteLoadingOverlay" class="site-loading-overlay" role="status" aria-live="polite">
+    <span class="site-loading-spinner" aria-hidden="true"></span>
+    <p id="siteLoadingMessage" class="site-loading-message">Carregando</p>
+  </div>
 
   <!-- ==================== HEADER ==================== -->
   <header class="sticky top-0 z-40 bg-white border-b border-clima-border shadow-sm">
@@ -1811,6 +1857,9 @@
     let currentAccountPlan = 'free';
     let accountPlanLoaded = false;
     let accountPlanRefreshTimer = null;
+    let siteLoadingCount = 0;
+    let siteTransitionLoading = false;
+    let siteTransitionTimer = null;
     let authMode = 'signin';
     let cloudAds = [];
     let featuredAdIds = new Set();
@@ -1828,6 +1877,35 @@
     let profileSaving = false;
     let accountDeletionInProgress = false;
     let moderationRefreshTimer = null;
+
+    function beginSiteLoading(message = 'Carregando') {
+      siteLoadingCount += 1;
+      document.getElementById('siteLoadingMessage').textContent = message;
+      document.getElementById('siteLoadingOverlay').hidden = false;
+      document.body.setAttribute('aria-busy', 'true');
+    }
+
+    function endSiteLoading() {
+      siteLoadingCount = Math.max(0, siteLoadingCount - 1);
+      if (siteLoadingCount > 0) return;
+      document.getElementById('siteLoadingOverlay').hidden = true;
+      document.body.removeAttribute('aria-busy');
+    }
+
+    function showSitePageTransition(message = 'Abrindo tela...') {
+      if (!siteTransitionLoading) {
+        siteTransitionLoading = true;
+        beginSiteLoading(message);
+      } else {
+        document.getElementById('siteLoadingMessage').textContent = message;
+      }
+      if (siteTransitionTimer !== null) window.clearTimeout(siteTransitionTimer);
+      siteTransitionTimer = window.setTimeout(() => {
+        siteTransitionTimer = null;
+        siteTransitionLoading = false;
+        endSiteLoading();
+      }, 220);
+    }
     let visitorPresenceChannel = null;
     let cloudSchemaReady = false;
     let cloudSchemaError = '';
@@ -2099,30 +2177,35 @@
 
     async function loadCloudAds() {
       if (!isCloudConfigured()) return;
-      const rows = await supabaseRequest('/rest/v1/ads?select=*&order=created_at.desc');
-      const previousStatuses = new Map(cloudAds.map(ad => [ad.id, ad.moderationStatus]));
-      cloudAds = rows.map(mapCloudAd);
-      await loadPartnerAccountIds(cloudAds);
-      await loadFeaturedAds();
-      await loadAdProfiles(cloudAds);
-      const activeAd = getAllAds().find(ad => ad.id === state.activeDetailId);
-      if (activeAd) updateDetailSellerVerifiedBadge(activeAd);
-      for (const ad of cloudAds) {
-        if (previousStatuses.get(ad.id) !== 'pending' || ad.moderationStatus === 'pending') continue;
-        showToast(
-          ad.moderationStatus === 'approved'
-            ? 'Seu anúncio foi aprovado e já está visível para todos.'
-            : 'A análise não aprovou um anúncio. Confira o motivo em Meus anúncios.',
-          ad.moderationStatus === 'approved' ? 'success' : 'error'
-        );
+      beginSiteLoading('Carregando anúncios...');
+      try {
+        const rows = await supabaseRequest('/rest/v1/ads?select=*&order=created_at.desc');
+        const previousStatuses = new Map(cloudAds.map(ad => [ad.id, ad.moderationStatus]));
+        cloudAds = rows.map(mapCloudAd);
+        await loadPartnerAccountIds(cloudAds);
+        await loadFeaturedAds();
+        await loadAdProfiles(cloudAds);
+        const activeAd = getAllAds().find(ad => ad.id === state.activeDetailId);
+        if (activeAd) updateDetailSellerVerifiedBadge(activeAd);
+        for (const ad of cloudAds) {
+          if (previousStatuses.get(ad.id) !== 'pending' || ad.moderationStatus === 'pending') continue;
+          showToast(
+            ad.moderationStatus === 'approved'
+              ? 'Seu anúncio foi aprovado e já está visível para todos.'
+              : 'A análise não aprovou um anúncio. Confira o motivo em Meus anúncios.',
+            ad.moderationStatus === 'approved' ? 'success' : 'error'
+          );
+        }
+        updateBadges();
+        applyFilters();
+        const savedModal = document.getElementById('savedModal');
+        if (savedModal && !savedModal.classList.contains('hidden') && state.savedTab === 'myads') {
+          renderSavedModalContent();
+        }
+        scheduleModerationRefresh();
+      } finally {
+        endSiteLoading();
       }
-      updateBadges();
-      applyFilters();
-      const savedModal = document.getElementById('savedModal');
-      if (savedModal && !savedModal.classList.contains('hidden') && state.savedTab === 'myads') {
-        renderSavedModalContent();
-      }
-      scheduleModerationRefresh();
     }
 
     async function loadPartnerAccountIds(ads) {
@@ -2805,17 +2888,22 @@
     }
 
     async function loadPublicProfile(userId) {
-      const fallback = { avatar_url: null, animal_avatar: DEFAULT_PROFILE_AVATAR };
-      if (!userId || !supabaseClient || !profileSchemaReady) return fallback;
-      const { data, error } = await supabaseClient
-        .from('user_profiles')
-        .select('avatar_url,animal_avatar')
-        .eq('user_id', userId)
-        .maybeSingle();
-      if (error) throw error;
-      const profile = data || fallback;
-      profileCache.set(userId, profile);
-      return profile;
+      beginSiteLoading('Carregando perfil...');
+      try {
+        const fallback = { avatar_url: null, animal_avatar: DEFAULT_PROFILE_AVATAR };
+        if (!userId || !supabaseClient || !profileSchemaReady) return fallback;
+        const { data, error } = await supabaseClient
+          .from('user_profiles')
+          .select('avatar_url,animal_avatar')
+          .eq('user_id', userId)
+          .maybeSingle();
+        if (error) throw error;
+        const profile = data || fallback;
+        profileCache.set(userId, profile);
+        return profile;
+      } finally {
+        endSiteLoading();
+      }
     }
 
     function openPublicProfile(userId, sellerName) {
@@ -3684,6 +3772,7 @@
       const userId = currentUser.id;
       accountBoostsLoading = true;
       accountBoostsError = '';
+      beginSiteLoading('Carregando destaques da loja...');
       try {
         const { data, error } = await supabaseClient
           .from('ad_boosts')
@@ -3701,6 +3790,7 @@
         throw new Error(accountBoostsError);
       } finally {
         accountBoostsLoading = false;
+        endSiteLoading();
       }
     }
 
@@ -4062,12 +4152,25 @@
       modalHistoryStack = visibleStack;
     }
 
-    const modalHistoryObserver = new MutationObserver(syncModalHistory);
+    const modalHistoryObserver = new MutationObserver(() => {
+      syncModalHistory();
+      showSitePageTransition();
+    });
     MODAL_HISTORY_IDS.forEach(id => {
       modalHistoryObserver.observe(document.getElementById(id), {
         attributes: true,
         attributeFilter: ['class'],
       });
+    });
+
+    document.addEventListener('click', event => {
+      const link = event.target.closest('a[href]');
+      if (!link || link.target === '_blank' || link.hasAttribute('download')) return;
+      const destination = new URL(link.href, window.location.href);
+      if (destination.origin === window.location.origin &&
+        (destination.pathname !== window.location.pathname || destination.search !== window.location.search)) {
+        showSitePageTransition('Abrindo página...');
+      }
     });
 
     window.addEventListener('popstate', event => {
@@ -4395,22 +4498,24 @@
 
     // Initialize App
     window.addEventListener('DOMContentLoaded', async () => {
-      document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) refreshAccountPlanWhenPageReturns();
-      });
-      window.addEventListener('focus', refreshAccountPlanWhenPageReturns);
-      const savedTheme = localStorage.getItem(STORAGE_THEME);
-      const preferredTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-      applyTheme(savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : preferredTheme);
-      renderCategories();
-      updateAuthUI();
-      updateBadges();
-      applyFilters();
-      lucide.createIcons();
-      document.getElementById('databaseStatus').textContent = isCloudConfigured()
-        ? 'Supabase configurado: entre na sua conta para publicar e gerenciar anúncios online.'
-        : 'Banco online ainda não configurado. No momento, anúncios ficam salvos apenas neste navegador.';
-      if (isCloudConfigured()) {
+      beginSiteLoading();
+      try {
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden) refreshAccountPlanWhenPageReturns();
+        });
+        window.addEventListener('focus', refreshAccountPlanWhenPageReturns);
+        const savedTheme = localStorage.getItem(STORAGE_THEME);
+        const preferredTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        applyTheme(savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : preferredTheme);
+        renderCategories();
+        updateAuthUI();
+        updateBadges();
+        applyFilters();
+        lucide.createIcons();
+        document.getElementById('databaseStatus').textContent = isCloudConfigured()
+          ? 'Supabase configurado: entre na sua conta para publicar e gerenciar anúncios online.'
+          : 'Banco online ainda não configurado. No momento, anúncios ficam salvos apenas neste navegador.';
+        if (isCloudConfigured()) {
         if (!supabaseClient) {
           document.getElementById('databaseStatus').textContent = 'Não foi possível carregar o serviço de contas. Atualize a página e tente novamente.';
           showToast('O serviço de contas não carregou.', 'error');
@@ -4480,6 +4585,12 @@
           }
           showToast(error.message || 'Não foi possível carregar os anúncios online.', 'error');
         }
+        }
+      } catch (error) {
+        console.error('Falha ao inicializar a loja:', error);
+        showToast(error.message || 'Não foi possível carregar a loja.', 'error');
+      } finally {
+        endSiteLoading();
       }
     });
   </script>

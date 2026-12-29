@@ -134,6 +134,12 @@
     .admin-alert-error { color: var(--admin-danger); background: var(--admin-danger-soft); }
     .admin-alert-info { color: var(--admin-accent); background: var(--admin-accent-soft); }
     .admin-pagination { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+    .admin-page-loader { position: fixed; inset: 0; z-index: 1000; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; background: var(--admin-page); color: var(--admin-text); text-align: center; }
+    .admin-page-loader[hidden] { display: none !important; }
+    .admin-loading-spinner { width: 46px; height: 46px; border: 4px solid var(--admin-border); border-top-color: var(--admin-accent); border-radius: 50%; animation: admin-loading-spin .8s linear infinite; }
+    .admin-loading-message { margin: 0; color: var(--admin-muted); font-size: 14px; font-weight: 700; }
+    @keyframes admin-loading-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .admin-loading-spinner { animation-duration: 1.8s; } }
     @media (max-width: 900px) {
       .admin-shell { width: min(100% - 32px, 760px); padding-top: 18px; }
       .admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -192,6 +198,10 @@
   </style>
 </head>
 <body>
+  <div id="adminPageLoader" class="admin-page-loader" role="status" aria-live="polite">
+    <span class="admin-loading-spinner" aria-hidden="true"></span>
+    <p id="adminPageLoaderMessage" class="admin-loading-message">Carregando painel...</p>
+  </div>
   <div class="admin-shell">
     <header class="admin-topbar">
       <a class="admin-brand" href="./index.html">Clima Bom <span class="admin-brand-label">/ Administração</span></a>
@@ -325,10 +335,25 @@
     let onlinePresenceChannel = null;
     let serverMetricsInterval = null;
     let serverMetricsLoading = false;
+    let pageLoadingCount = 0;
     let previousCpuCounters = null;
     const ADMIN_NAV_HISTORY_KEY = '__climaBomAdminNavigation';
 
     const byId = (id) => document.getElementById(id);
+    function beginPageLoading(message = 'Carregando painel...') {
+      pageLoadingCount += 1;
+      byId('adminPageLoaderMessage').textContent = message;
+      byId('adminPageLoader').hidden = false;
+      document.body.setAttribute('aria-busy', 'true');
+    }
+
+    function endPageLoading() {
+      pageLoadingCount = Math.max(0, pageLoadingCount - 1);
+      if (pageLoadingCount > 0) return;
+      byId('adminPageLoader').hidden = true;
+      document.body.removeAttribute('aria-busy');
+    }
+
     const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     })[character]);
@@ -406,7 +431,7 @@
       updateHistory.call(window.history, nextState, document.title, window.location.href);
     }
 
-    function restoreAdminNavigationHistory(historyState) {
+    async function restoreAdminNavigationHistory(historyState) {
       const navigation = historyState && historyState[ADMIN_NAV_HISTORY_KEY];
       if (!navigation) return;
       if (!['overview', 'resources', 'users'].includes(navigation.section)) {
@@ -414,29 +439,57 @@
         return;
       }
 
-      setDashboardSection(navigation.section);
-      expandedUserIds.clear();
-      const validUserIds = new Set(currentUsers.map(user => user.id));
-      const expandedIds = Array.isArray(navigation.expandedUserIds)
-        ? navigation.expandedUserIds.filter(userId => validUserIds.has(userId))
-        : [];
-      expandedIds.forEach(userId => expandedUserIds.add(userId));
-      renderUsers(currentUsers);
-      expandedIds.forEach(userId => {
-        if (!loadedUserAds.has(userId)) {
-          loadUserAds(userId).catch(error => showMessage(byId('dashboardMessage'), error.message, true));
-        }
-      });
+      beginPageLoading('Restaurando painel...');
+      try {
+        setDashboardSection(navigation.section);
+        expandedUserIds.clear();
+        const validUserIds = new Set(currentUsers.map(user => user.id));
+        const expandedIds = Array.isArray(navigation.expandedUserIds)
+          ? navigation.expandedUserIds.filter(userId => validUserIds.has(userId))
+          : [];
+        expandedIds.forEach(userId => expandedUserIds.add(userId));
+        renderUsers(currentUsers);
+        await Promise.all(expandedIds.map(async userId => {
+          if (!loadedUserAds.has(userId)) {
+            try {
+              await loadUserAds(userId);
+            } catch (error) {
+              showMessage(byId('dashboardMessage'), error.message, true);
+            }
+          }
+        }));
+        await new Promise(resolve => window.setTimeout(resolve, 120));
+      } finally {
+        endPageLoading();
+      }
     }
 
     window.addEventListener('popstate', event => {
-      restoreAdminNavigationHistory(event.state);
+      restoreAdminNavigationHistory(event.state).catch(error => {
+        console.error('Não foi possível restaurar a navegação do painel:', error);
+        showMessage(byId('dashboardMessage'), 'Não foi possível restaurar a seção anterior do painel.', true);
+      });
     });
 
-    byId('adminMobileNav').addEventListener('click', (event) => {
+    byId('adminMobileNav').addEventListener('click', async (event) => {
       const button = event.target.closest('button[data-admin-section]');
       if (!button) return;
-      setDashboardSection(button.dataset.adminSection, button.dataset.adminFocus === 'true', true);
+      beginPageLoading('Abrindo seção...');
+      try {
+        setDashboardSection(button.dataset.adminSection, button.dataset.adminFocus === 'true', true);
+        await new Promise(resolve => window.setTimeout(resolve, 160));
+      } finally {
+        endPageLoading();
+      }
+    });
+
+    document.addEventListener('click', event => {
+      const link = event.target.closest('a[href]');
+      if (!link || link.target === '_blank' || link.hasAttribute('download')) return;
+      const destination = new URL(link.href, window.location.href);
+      if (destination.origin === window.location.origin && destination.href !== window.location.href) {
+        beginPageLoading('Abrindo página...');
+      }
     });
 
     function showMessage(element, message, isError = false) {
@@ -616,8 +669,9 @@
 
     function startServerMetricsUpdates() {
       if (serverMetricsInterval) window.clearInterval(serverMetricsInterval);
-      loadServerMetrics();
+      const initialLoad = loadServerMetrics();
       serverMetricsInterval = window.setInterval(loadServerMetrics, 90000);
+      return initialLoad;
     }
 
     function stopServerMetricsUpdates() {
@@ -753,9 +807,14 @@
     }
 
     async function loadUsers(page = currentPage) {
-      currentPage = page;
-      const data = await callAdmin({ action: 'list-users', page });
-      renderUsers(data.users);
+      beginPageLoading('Carregando usuários...');
+      try {
+        currentPage = page;
+        const data = await callAdmin({ action: 'list-users', page });
+        renderUsers(data.users);
+      } finally {
+        endPageLoading();
+      }
     }
 
     async function loadUserAds(userId) {
@@ -765,6 +824,7 @@
         return;
       }
       panel.innerHTML = '<p class="admin-muted">Carregando anúncios...</p>';
+      beginPageLoading('Carregando anúncios da conta...');
       try {
         const data = await callAdmin({ action: 'list-user-ads', userId });
         loadedUserAds.set(userId, data.ads);
@@ -772,10 +832,13 @@
       } catch (error) {
         panel.innerHTML = '<p class="admin-alert admin-alert-error">Não foi possível carregar os anúncios deste usuário.</p>';
         throw error;
+      } finally {
+        endPageLoading();
       }
     }
 
     async function loadDashboard() {
+      beginPageLoading('Carregando painel...');
       showMessage(byId('dashboardMessage'), '');
       byId('loginView').hidden = true;
       byId('dashboardView').hidden = false;
@@ -791,7 +854,7 @@
         const overview = await callAdmin({ action: 'overview' });
         renderOverview(overview);
         startOnlinePresence();
-        startServerMetricsUpdates();
+        await startServerMetricsUpdates();
         await loadUsers(1);
       } catch (error) {
         stopOnlinePresence();
@@ -803,6 +866,8 @@
         byId('loginView').hidden = false;
         showMessage(byId('loginMessage'), error.message, true);
         await supabaseClient.auth.signOut();
+      } finally {
+        endPageLoading();
       }
     }
 
@@ -811,37 +876,52 @@
       const button = byId('loginButton');
       button.disabled = true;
       showMessage(byId('loginMessage'), '');
-      const { error } = await supabaseClient.auth.signInWithPassword({
-        email: byId('loginEmail').value.trim(),
-        password: byId('loginPassword').value,
-      });
-      button.disabled = false;
-      if (error) {
-        showMessage(byId('loginMessage'), error.message, true);
-        return;
+      beginPageLoading('Entrando no painel...');
+      try {
+        const { error } = await supabaseClient.auth.signInWithPassword({
+          email: byId('loginEmail').value.trim(),
+          password: byId('loginPassword').value,
+        });
+        if (error) {
+          showMessage(byId('loginMessage'), error.message, true);
+          return;
+        }
+        await loadDashboard();
+      } catch (error) {
+        showMessage(byId('loginMessage'), error.message || 'Não foi possível entrar no painel.', true);
+      } finally {
+        button.disabled = false;
+        endPageLoading();
       }
-      await loadDashboard();
     });
 
     byId('signOutButton').addEventListener('click', async () => {
-      const { error } = await supabaseClient.auth.signOut();
-      if (error) {
-        showMessage(byId('dashboardMessage'), error.message, true);
-        return;
+      beginPageLoading('Saindo do painel...');
+      try {
+        const { error } = await supabaseClient.auth.signOut();
+        if (error) {
+          showMessage(byId('dashboardMessage'), error.message, true);
+          return;
+        }
+        stopOnlinePresence();
+        stopServerMetricsUpdates();
+        byId('dashboardView').hidden = true;
+        byId('signOutButton').hidden = true;
+        currentAdminId = '';
+        currentAdminEmail = '';
+        byId('loginView').hidden = false;
+        byId('loginPassword').value = '';
+      } catch (error) {
+        showMessage(byId('dashboardMessage'), error.message || 'Não foi possível sair do painel.', true);
+      } finally {
+        endPageLoading();
       }
-      stopOnlinePresence();
-      stopServerMetricsUpdates();
-      byId('dashboardView').hidden = true;
-      byId('signOutButton').hidden = true;
-      currentAdminId = '';
-      currentAdminEmail = '';
-      byId('loginView').hidden = false;
-      byId('loginPassword').value = '';
     });
 
     byId('changePasswordButton').addEventListener('click', async () => {
       const button = byId('changePasswordButton');
       button.disabled = true;
+      beginPageLoading('Enviando solicitação...');
       try {
         if (!currentAdminEmail) throw new Error('Não foi possível identificar o e-mail da conta administradora.');
         const redirectUrl = new URL('./', window.location.href);
@@ -857,23 +937,36 @@
         showMessage(byId('dashboardMessage'), error.message || 'Não foi possível enviar o link para trocar a senha.', true);
       } finally {
         button.disabled = false;
+        endPageLoading();
       }
     });
 
     byId('refreshButton').addEventListener('click', async () => {
       byId('refreshButton').disabled = true;
+      beginPageLoading('Atualizando painel...');
       try {
         renderOverview(await callAdmin({ action: 'overview' }));
         await loadUsers(currentPage);
         showMessage(byId('dashboardMessage'), 'Painel atualizado.');
       } catch (error) {
         showMessage(byId('dashboardMessage'), error.message, true);
+        if (button.dataset.action === 'delete') {
+          byId('dashboardMessage').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
       } finally {
         byId('refreshButton').disabled = false;
+        endPageLoading();
       }
     });
 
-    byId('refreshMetricsButton').addEventListener('click', loadServerMetrics);
+    byId('refreshMetricsButton').addEventListener('click', async () => {
+      beginPageLoading('Atualizando métricas...');
+      try {
+        await loadServerMetrics();
+      } finally {
+        endPageLoading();
+      }
+    });
 
     byId('userSearch').addEventListener('input', filterUsers);
     byId('previousPage').addEventListener('click', () => {
@@ -918,6 +1011,7 @@
       }
 
       button.disabled = true;
+      beginPageLoading('Atualizando painel...');
       try {
         if (button.dataset.action === 'account-plan') {
           const plan = button.dataset.plan;
@@ -1000,17 +1094,30 @@
         showMessage(byId('dashboardMessage'), error.message, true);
       } finally {
         button.disabled = false;
+        endPageLoading();
       }
     });
 
+    beginPageLoading('Verificando acesso...');
     if (!window.supabase) {
       showMessage(byId('loginMessage'), 'O serviço de autenticação não carregou. Atualize a página e tente novamente.', true);
+      endPageLoading();
     } else {
       supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
-      supabaseClient.auth.getSession().then(({ data, error }) => {
-        if (error) showMessage(byId('loginMessage'), error.message, true);
-        else if (data.session) loadDashboard();
-      });
+      (async () => {
+        try {
+          const { data, error } = await supabaseClient.auth.getSession();
+          if (error) {
+            showMessage(byId('loginMessage'), error.message, true);
+          } else if (data.session) {
+            await loadDashboard();
+          }
+        } catch (error) {
+          showMessage(byId('loginMessage'), error.message || 'Não foi possível verificar a sessão.', true);
+        } finally {
+          endPageLoading();
+        }
+      })();
     }
   </script>
 </body>

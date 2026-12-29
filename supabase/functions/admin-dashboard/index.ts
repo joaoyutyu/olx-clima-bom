@@ -9,6 +9,39 @@ const CORS_HEADERS = {
 const USER_PAGE_SIZE = 25;
 const AUTH_PAGE_SIZE = 1000;
 const USER_ID_PATTERN = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+const AD_PHOTO_BUCKET = "ad-photos";
+const AD_PHOTO_DELETE_BATCH_SIZE = 100;
+
+type AdImageRow = {
+  image_url: string | null;
+  image_urls: string[] | null;
+};
+
+function getAdImageUrls(ad: AdImageRow) {
+  return [...new Set([
+    ...(ad.image_urls || []),
+    ...(ad.image_url ? [ad.image_url] : []),
+  ])];
+}
+
+function getOwnedAdPhotoPath(imageUrl: string, userId: string, supabaseUrl: string) {
+  const prefix = `${supabaseUrl.replace(/\/+$/, "")}/storage/v1/object/public/${AD_PHOTO_BUCKET}/`;
+  if (!imageUrl.startsWith(prefix)) return null;
+
+  const objectPath = decodeURIComponent(imageUrl.slice(prefix.length).split(/[?#]/, 1)[0]);
+  return objectPath.startsWith(`${userId}/`) ? objectPath : null;
+}
+
+async function removeAdPhotoObjects(
+  adminClient: ReturnType<typeof createClient>,
+  objectPaths: string[],
+) {
+  for (let offset = 0; offset < objectPaths.length; offset += AD_PHOTO_DELETE_BATCH_SIZE) {
+    const batch = objectPaths.slice(offset, offset + AD_PHOTO_DELETE_BATCH_SIZE);
+    const { error } = await adminClient.storage.from(AD_PHOTO_BUCKET).remove(batch);
+    if (error) throw error;
+  }
+}
 
 class HttpError extends Error {
   status: number;
@@ -428,6 +461,51 @@ Deno.serve(async (request) => {
       if (body.plan !== "free" && body.plan !== "partner") {
         throw new HttpError(400, "Selecione um plano válido para a conta.");
       }
+
+      const { data: currentPlan, error: currentPlanError } = await adminClient
+        .from("account_plans")
+        .select("plan")
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (currentPlanError) {
+        console.error("Falha ao consultar o plano atual da conta:", currentPlanError);
+        throw new HttpError(500, "Não foi possível consultar o plano atual da conta.");
+      }
+
+      const downgradedFromPartner = body.plan === "free" && currentPlan?.plan === "partner";
+      let retainedAds: AdImageRow[] = [];
+      let deletedAds: AdImageRow[] = [];
+      const photosToRemove = new Set<string>();
+
+      if (downgradedFromPartner) {
+        const { data: ads, error: adsError } = await adminClient
+          .from("ads")
+          .select("id,created_at,image_url,image_urls")
+          .eq("user_id", userId)
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false });
+        if (adsError) {
+          console.error("Falha ao localizar anúncios para o rebaixamento do plano:", adsError);
+          throw new HttpError(500, "Não foi possível preparar a remoção dos anúncios excedentes.");
+        }
+
+        retainedAds = (ads || []).slice(0, 3);
+        deletedAds = (ads || []).slice(3);
+        const retainedPhotoPaths = new Set<string>();
+        for (const ad of retainedAds) {
+          for (const imageUrl of getAdImageUrls(ad)) {
+            const objectPath = getOwnedAdPhotoPath(imageUrl, userId, supabaseUrl);
+            if (objectPath) retainedPhotoPaths.add(objectPath);
+          }
+        }
+        for (const ad of deletedAds) {
+          for (const imageUrl of getAdImageUrls(ad)) {
+            const objectPath = getOwnedAdPhotoPath(imageUrl, userId, supabaseUrl);
+            if (objectPath && !retainedPhotoPaths.has(objectPath)) photosToRemove.add(objectPath);
+          }
+        }
+      }
+
       const { error } = await adminClient.rpc("admin_set_account_plan", {
         target_user_id: userId,
         target_plan: body.plan,
@@ -436,7 +514,25 @@ Deno.serve(async (request) => {
         console.error("Falha ao atualizar o plano da conta:", error);
         throw new HttpError(500, "Não foi possível atualizar o plano desta conta.");
       }
-      return jsonResponse({ updated: true, plan: body.plan });
+
+      let storageCleanupWarning: string | null = null;
+      if (photosToRemove.size > 0) {
+        try {
+          await removeAdPhotoObjects(adminClient, [...photosToRemove]);
+        } catch (cleanupError) {
+          console.error("Plano atualizado, mas algumas fotos dos anúncios removidos não foram apagadas:", cleanupError);
+          storageCleanupWarning = "O plano foi atualizado e os anúncios excedentes foram removidos, mas algumas fotos não puderam ser apagadas.";
+        }
+      }
+
+      return jsonResponse({
+        updated: true,
+        plan: body.plan,
+        downgradedFromPartner,
+        retainedAds: retainedAds.length,
+        deletedAds: deletedAds.length,
+        storageCleanupWarning,
+      });
     }
 
     const userId = body.userId;
@@ -462,7 +558,16 @@ Deno.serve(async (request) => {
     }
 
     if (body.action === "delete-user") {
-      await deleteUserData(adminClient, userId);
+      try {
+        await deleteUserData(adminClient, userId);
+      } catch (error) {
+        throw new HttpError(
+          500,
+          error instanceof Error
+            ? error.message
+            : "Não foi possível concluir a exclusão da conta.",
+        );
+      }
       return jsonResponse({ deleted: true });
     }
 

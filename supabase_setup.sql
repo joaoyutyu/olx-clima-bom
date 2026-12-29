@@ -72,6 +72,7 @@ alter table public.user_profiles
 alter table public.user_profiles enable row level security;
 grant select on public.user_profiles to anon, authenticated;
 grant insert, update on public.user_profiles to authenticated;
+grant delete on public.user_profiles to service_role;
 
 drop policy if exists "Anyone can view user profiles" on public.user_profiles;
 create policy "Anyone can view user profiles"
@@ -354,10 +355,16 @@ set search_path = public, pg_temp
 as $$
 declare
   changed_at timestamptz := now();
+  previous_plan text;
 begin
   if target_plan not in ('free', 'partner') then
     raise exception using errcode = '22023', message = 'O plano solicitado não é válido.';
   end if;
+
+  select plan into previous_plan
+  from public.account_plans
+  where user_id = target_user_id
+  for update;
 
   insert into public.account_plans (user_id, plan, updated_at)
   values (target_user_id, target_plan, changed_at)
@@ -369,6 +376,23 @@ begin
     set expires_at = changed_at
     where user_id = target_user_id
       and expires_at > changed_at;
+
+    if previous_plan = 'partner' then
+      delete from public.featured_ads as featured
+      using public.ads as ad
+      where featured.ad_id = ad.id
+        and ad.user_id = target_user_id;
+
+      delete from public.ads
+      where user_id = target_user_id
+        and id not in (
+          select id
+          from public.ads
+          where user_id = target_user_id
+          order by created_at desc, id desc
+          limit 3
+        );
+    end if;
   end if;
 end;
 $$;
@@ -479,7 +503,7 @@ grant select on public.ads to anon, authenticated;
 revoke insert, update, delete on public.ads from anon;
 revoke insert, update on public.ads from authenticated;
 grant delete on public.ads to authenticated;
-grant select, insert, update on public.ads to service_role;
+grant select, insert, update, delete on public.ads to service_role;
 
 drop policy if exists "Anyone can view ads" on public.ads;
 create policy "Anyone can view ads"
