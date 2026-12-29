@@ -520,8 +520,8 @@
       background: var(--surface-soft);
     }
 
-    .ad-photo-contain {
-      object-fit: contain;
+    .detail-photo-cover {
+      object-fit: cover;
       background-color: var(--surface-soft);
     }
 
@@ -1290,7 +1290,7 @@
         <div class="grid grid-cols-1 md:grid-cols-2">
           <!-- Image Side -->
           <div class="detail-image-frame relative">
-            <img id="detailImage" src="" alt="" class="w-full h-full ad-photo-contain" />
+            <img id="detailImage" src="" alt="" class="w-full h-full detail-photo-cover" />
             <button id="detailImagePrev" type="button" onclick="changeDetailImage(-1)" class="hidden absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 text-gray-800 shadow flex items-center justify-center" aria-label="Foto anterior">
               <i data-lucide="chevron-left" class="w-5 h-5"></i>
             </button>
@@ -1335,7 +1335,7 @@
                     <p class="text-[11px] text-clima-muted">Ver perfil do anunciante</p>
                   </div>
                 </div>
-                <span class="text-[11px] font-semibold text-clima-green flex items-center gap-1">
+                <span id="detailSellerVerifiedBadge" class="hidden text-[11px] font-semibold text-clima-green flex items-center gap-1">
                   <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Verificado
                 </span>
               </button>
@@ -1809,6 +1809,7 @@
     let authMode = 'signin';
     let cloudAds = [];
     let featuredAdIds = new Set();
+    let partnerAccountIds = new Set();
     let activeBoostsByAdId = new Map();
     let accountBoosts = [];
     let accountBoostsLoaded = false;
@@ -2075,8 +2076,11 @@
       const rows = await supabaseRequest('/rest/v1/ads?select=*&order=created_at.desc');
       const previousStatuses = new Map(cloudAds.map(ad => [ad.id, ad.moderationStatus]));
       cloudAds = rows.map(mapCloudAd);
+      await loadPartnerAccountIds(cloudAds);
       await loadFeaturedAds();
       await loadAdProfiles(cloudAds);
+      const activeAd = getAllAds().find(ad => ad.id === state.activeDetailId);
+      if (activeAd) updateDetailSellerVerifiedBadge(activeAd);
       for (const ad of cloudAds) {
         if (previousStatuses.get(ad.id) !== 'pending' || ad.moderationStatus === 'pending') continue;
         showToast(
@@ -2093,6 +2097,28 @@
         renderSavedModalContent();
       }
       scheduleModerationRefresh();
+    }
+
+    async function loadPartnerAccountIds(ads) {
+      const userIds = [...new Set(ads.map(ad => ad.userId).filter(Boolean))];
+      partnerAccountIds = new Set();
+      if (!userIds.length || !supabaseClient) return;
+
+      const loadedPartnerIds = new Set();
+      try {
+        for (let offset = 0; offset < userIds.length; offset += 100) {
+          const batch = userIds.slice(offset, offset + 100);
+          const { data, error } = await supabaseClient.rpc('get_partner_account_ids', {
+            requested_user_ids: batch
+          });
+          if (error) throw error;
+          (data || []).forEach(row => loadedPartnerIds.add(row.user_id));
+        }
+        partnerAccountIds = loadedPartnerIds;
+      } catch (error) {
+        console.error('Não foi possível carregar o status dos planos dos anunciantes:', error);
+        showToast('Não foi possível verificar os selos Verificado dos anunciantes.', 'error');
+      }
     }
 
     async function loadFeaturedAds() {
@@ -2608,6 +2634,7 @@
       document.getElementById('detailTime').textContent = ad.timeLabel;
       document.getElementById('detailDescription').textContent = ad.description;
       document.getElementById('detailSellerName').textContent = ad.seller;
+      updateDetailSellerVerifiedBadge(ad);
 
       setProfileAvatarElement(
         document.getElementById('detailSellerInitials'),
@@ -2626,6 +2653,11 @@
       modal.classList.add('flex');
       document.body.style.overflow = 'hidden';
       lucide.createIcons();
+    }
+
+    function updateDetailSellerVerifiedBadge(ad) {
+      const badge = document.getElementById('detailSellerVerifiedBadge');
+      if (badge) badge.classList.toggle('hidden', !ad.userId || !partnerAccountIds.has(ad.userId));
     }
 
     function closeDetailModal() {
