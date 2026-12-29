@@ -5,65 +5,158 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Painel administrativo — Clima Bom</title>
   <meta name="robots" content="noindex, nofollow" />
+  <script>
+    (() => {
+      let theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      try {
+        const savedTheme = localStorage.getItem('clima-bom-admin-theme');
+        if (savedTheme === 'dark' || savedTheme === 'light') theme = savedTheme;
+      } catch (error) {
+        console.warn('Não foi possível carregar a preferência de tema salva.', error);
+      }
+      document.documentElement.dataset.adminTheme = theme;
+    })();
+  </script>
   <link rel="stylesheet" href="./styles.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
-    body { min-height: 100vh; background: #f7f6fb; color: #23202b; }
-    .admin-shell { width: min(1120px, calc(100% - 32px)); margin: 0 auto; padding: 24px 0 48px; }
-    .admin-topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
-    .admin-brand { color: #341d91; font-weight: 800; text-decoration: none; }
-    .admin-panel { padding: 24px; border: 1px solid #e8e4ef; border-radius: 20px; background: white; box-shadow: 0 12px 32px rgba(35,32,43,.06); }
+    :root {
+      color-scheme: light;
+      --admin-page: #f5f6fa;
+      --admin-surface: #fff;
+      --admin-surface-soft: #f8f8fc;
+      --admin-border: #e7e8ef;
+      --admin-text: #20212a;
+      --admin-muted: #727481;
+      --admin-accent: #4936a5;
+      --admin-accent-hover: #392884;
+      --admin-accent-soft: #f0eef9;
+      --admin-danger: #b42332;
+      --admin-danger-soft: #fff0f1;
+      --admin-shadow: 0 10px 30px rgba(30, 34, 50, .045);
+    }
+    :root[data-admin-theme="dark"] {
+      color-scheme: dark;
+      --admin-page: #111318;
+      --admin-surface: #191b22;
+      --admin-surface-soft: #20232c;
+      --admin-border: #2d303a;
+      --admin-text: #f2f3f7;
+      --admin-muted: #a3a6b2;
+      --admin-accent: #b8aaff;
+      --admin-accent-hover: #d0c8ff;
+      --admin-accent-soft: #29263a;
+      --admin-danger: #ff9aa4;
+      --admin-danger-soft: #38252b;
+      --admin-shadow: 0 10px 30px rgba(0, 0, 0, .18);
+    }
+    html, body { min-height: 100%; scrollbar-width: none; -ms-overflow-style: none; }
+    html::-webkit-scrollbar, body::-webkit-scrollbar, *::-webkit-scrollbar { display: none; width: 0; height: 0; }
+    body { min-height: 100vh; overflow-x: hidden; background: var(--admin-page); color: var(--admin-text); transition: background-color .2s ease, color .2s ease; }
+    .admin-shell { width: min(1200px, calc(100% - 40px)); margin: 0 auto; padding: 22px 0 40px; }
+    .admin-topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+    .admin-brand { color: var(--admin-accent); font-weight: 800; text-decoration: none; }
+    .admin-brand-label { color: var(--admin-muted); font-weight: 600; }
+    .admin-topbar-actions, .admin-toolbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .admin-panel { padding: 22px; border: 1px solid var(--admin-border); border-radius: 18px; background: var(--admin-surface); box-shadow: var(--admin-shadow); }
     .admin-login { width: min(440px, 100%); margin: 8vh auto 0; }
-    .admin-title { font-size: 24px; font-weight: 800; letter-spacing: -.025em; }
-    .admin-subtitle { margin-top: 6px; color: #716d7d; font-size: 14px; line-height: 1.5; }
-    .admin-input { width: 100%; margin-top: 6px; padding: 11px 12px; border: 1px solid #d8d3e2; border-radius: 10px; outline: none; }
-    .admin-input:focus { border-color: #341d91; box-shadow: 0 0 0 3px rgba(52,29,145,.12); }
+    .admin-title { font-size: clamp(21px, 3vw, 25px); font-weight: 800; letter-spacing: -.025em; }
+    .admin-subtitle { margin-top: 6px; color: var(--admin-muted); font-size: 14px; line-height: 1.5; }
+    .admin-input { width: 100%; min-width: 0; margin-top: 6px; padding: 11px 12px; border: 1px solid var(--admin-border); border-radius: 11px; outline: none; background: var(--admin-surface); color: var(--admin-text); }
+    .admin-input::placeholder { color: var(--admin-muted); opacity: .8; }
+    .admin-input:focus { border-color: var(--admin-accent); box-shadow: 0 0 0 3px rgba(73, 54, 165, .18); }
     .admin-label { display: block; margin-top: 16px; font-size: 13px; font-weight: 700; }
-    .admin-button { padding: 10px 14px; border: 0; border-radius: 10px; font-size: 13px; font-weight: 700; }
+    .admin-button { min-height: 40px; padding: 9px 13px; border: 0; border-radius: 11px; font-size: 13px; font-weight: 700; transition: background-color .15s ease, transform .15s ease; }
+    .admin-button:active { transform: translateY(1px); }
+    .admin-button:focus-visible { outline: 2px solid var(--admin-accent); outline-offset: 2px; }
     .admin-button:disabled { cursor: wait; opacity: .6; }
-    .admin-primary { color: white; background: #341d91; }
-    .admin-primary:hover { background: #24136e; }
-    .admin-neutral { color: #341d91; background: #f3f0fb; }
-    .admin-danger { color: #b91c1c; background: #fef2f2; }
-    .admin-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-    .admin-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 20px 0; }
-    .admin-stat { padding: 18px; border: 1px solid #e8e4ef; border-radius: 16px; background: white; }
-    .admin-stat-label { color: #716d7d; font-size: 12px; font-weight: 600; }
-    .admin-stat-value { margin-top: 8px; color: #341d91; font-size: 28px; font-weight: 800; }
+    .admin-primary { color: #fff; background: #4936a5; }
+    :root[data-admin-theme="dark"] .admin-primary { color: #171323; background: var(--admin-accent); }
+    .admin-primary:hover { background: var(--admin-accent-hover); }
+    .admin-neutral { color: var(--admin-accent); background: var(--admin-accent-soft); }
+    .admin-neutral:hover { filter: brightness(.96); }
+    .admin-danger { color: var(--admin-danger); background: var(--admin-danger-soft); }
+    .admin-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+    .admin-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 18px 0; }
+    .admin-stat { min-width: 0; padding: 16px; border: 1px solid var(--admin-border); border-radius: 15px; background: var(--admin-surface); }
+    .admin-stat-label { color: var(--admin-muted); font-size: 12px; font-weight: 600; }
+    .admin-stat-value { margin-top: 8px; color: var(--admin-accent); font-size: clamp(21px, 3vw, 27px); font-weight: 800; overflow-wrap: anywhere; }
     .admin-users h2 { font-size: 16px; font-weight: 800; }
     .admin-list { display: grid; gap: 10px; margin-top: 14px; }
-    .admin-list-item { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid #eeeaf4; font-size: 13px; }
+    .admin-list-item { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--admin-border); font-size: 13px; }
     .admin-list-item:last-child { padding-bottom: 0; border-bottom: 0; }
-    .admin-muted { color: #716d7d; font-size: 12px; }
-    .admin-users-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-    .admin-search { width: min(280px, 100%); margin-top: 0; }
+    .admin-muted { color: var(--admin-muted); font-size: 12px; line-height: 1.5; }
+    .admin-users-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+    .admin-search { width: min(300px, 100%); margin-top: 0; }
     .admin-user-list { display: grid; gap: 10px; margin-top: 16px; }
-    .admin-user-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 14px; border: 1px solid #eeeaf4; border-radius: 14px; }
+    .admin-user-record { display: grid; gap: 8px; min-width: 0; }
+    .admin-user-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 14px; border: 1px solid var(--admin-border); border-radius: 14px; background: var(--admin-surface); }
+    .admin-user-toggle { width: 100%; min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+    .admin-user-toggle:focus-visible { outline: 2px solid var(--admin-accent); outline-offset: 4px; border-radius: 4px; }
+    .admin-user-toggle-hint { display: inline-block; margin-top: 5px; color: var(--admin-accent); font-size: 11px; font-weight: 700; }
     .admin-user-email { overflow-wrap: anywhere; font-size: 13px; font-weight: 700; }
     .admin-user-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-    .admin-alert { margin-top: 16px; padding: 11px 13px; border-radius: 10px; font-size: 13px; }
-    .admin-alert-error { color: #991b1b; background: #fef2f2; }
-    .admin-alert-info { color: #3b2b7a; background: #f3f0fb; }
+    .admin-user-ads { min-width: 0; padding: 14px; border: 1px solid var(--admin-border); border-radius: 14px; background: var(--admin-surface-soft); }
+    .admin-ad-category + .admin-ad-category { margin-top: 16px; }
+    .admin-ad-category-title { color: var(--admin-accent); font-size: 13px; font-weight: 800; }
+    .admin-ad-list { display: grid; gap: 8px; margin-top: 8px; }
+    .admin-ad-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; min-width: 0; padding: 12px; border: 1px solid var(--admin-border); border-radius: 12px; background: var(--admin-surface); }
+    .admin-ad-title { overflow-wrap: anywhere; font-size: 13px; font-weight: 700; }
+    .admin-alert { margin-top: 16px; padding: 11px 13px; border-radius: 11px; font-size: 13px; line-height: 1.5; }
+    .admin-alert-error { color: var(--admin-danger); background: var(--admin-danger-soft); }
+    .admin-alert-info { color: var(--admin-accent); background: var(--admin-accent-soft); }
     .admin-pagination { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 16px; }
-    @media (max-width: 720px) {
-      .admin-shell { width: min(100% - 20px, 560px); padding-top: 14px; }
-      .admin-panel { padding: 17px; border-radius: 16px; }
-      .admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-      .admin-stat { padding: 14px; }
-      .admin-stat-value { font-size: 24px; }
-      .admin-user-row { grid-template-columns: 1fr; }
+    @media (max-width: 900px) {
+      .admin-shell { width: min(100% - 32px, 760px); padding-top: 18px; }
+      .admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .admin-toolbar { align-items: flex-start; }
+    }
+    @media (max-width: 600px) {
+      .admin-shell { width: calc(100% - 24px); padding: 12px 0 24px; }
+      .admin-topbar { align-items: flex-start; margin-bottom: 18px; }
+      .admin-topbar-actions { justify-content: flex-end; }
+      .admin-topbar-actions .admin-button { min-height: 38px; padding: 8px 10px; }
+      .admin-panel { padding: 16px; border-radius: 15px; }
+      .admin-login { margin-top: 6vh; }
+      .admin-toolbar { display: grid; gap: 14px; }
+      .admin-toolbar-actions { width: 100%; }
+      .admin-toolbar-actions .admin-button { flex: 1; }
+      .admin-stats { gap: 8px; margin: 14px 0; }
+      .admin-stat { padding: 12px; border-radius: 13px; }
+      .admin-stat-value { margin-top: 6px; font-size: 20px; }
+      .admin-users-head { align-items: stretch; }
+      .admin-search { width: 100%; }
+      .admin-user-row { grid-template-columns: 1fr; gap: 12px; padding: 12px; }
       .admin-user-actions { justify-content: flex-start; }
+      .admin-user-actions .admin-button { flex: 1; }
+      .admin-user-ads { padding: 10px; }
+      .admin-ad-item { grid-template-columns: 1fr; align-items: stretch; }
+      .admin-ad-item .admin-button { width: 100%; }
+      .admin-pagination { justify-content: space-between; }
+    }
+    @media (max-width: 360px) {
+      .admin-shell { width: calc(100% - 18px); }
+      .admin-topbar { gap: 8px; }
+      .admin-brand { font-size: 13px; }
+      .admin-topbar-actions { gap: 5px; }
+      .admin-topbar-actions .admin-button { font-size: 11px; padding: 7px; }
+      .admin-panel { padding: 13px; }
+      .admin-stat { padding: 10px; }
+      .admin-stat-label { font-size: 11px; }
     }
   </style>
 </head>
 <body>
   <div class="admin-shell">
     <header class="admin-topbar">
-      <a class="admin-brand" href="./index.html">Clima Bom <span style="color:#716d7d;font-weight:600">/ Administração</span></a>
-      <button id="signOutButton" class="admin-button admin-neutral" type="button" hidden>Sair</button>
+      <a class="admin-brand" href="./index.html">Clima Bom <span class="admin-brand-label">/ Administração</span></a>
+      <div class="admin-topbar-actions">
+        <button id="themeToggle" class="admin-button admin-neutral" type="button" aria-pressed="false">Modo escuro</button>
+        <button id="signOutButton" class="admin-button admin-neutral" type="button" hidden>Sair</button>
+      </div>
     </header>
 
     <main>
@@ -86,7 +179,7 @@
             <h1 class="admin-title">Visão geral</h1>
             <p class="admin-subtitle">Resumo do Clima Bom e gerenciamento de contas.</p>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <div class="admin-toolbar-actions">
             <button id="changePasswordButton" class="admin-button admin-neutral" type="button">Trocar minha senha</button>
             <button id="refreshButton" class="admin-button admin-neutral" type="button">Atualizar</button>
           </div>
@@ -145,7 +238,7 @@
           <div class="admin-users-head">
             <div>
               <h2>Usuários</h2>
-              <p class="admin-muted" style="margin-top:4px">Destaque vendedores, suspenda/reative contas ou exclua uma conta e seus dados.</p>
+              <p class="admin-muted" style="margin-top:4px">Abra um usuário para ver os anúncios por categoria; as ações de conta são suspender/reativar ou excluir.</p>
             </div>
             <input id="userSearch" class="admin-input admin-search" type="search" placeholder="Filtrar por nome ou e-mail" aria-label="Filtrar usuários por nome ou e-mail" />
           </div>
@@ -168,6 +261,8 @@
     let currentUsers = [];
     let currentAdminId = '';
     let currentAdminEmail = '';
+    const expandedUserIds = new Set();
+    const loadedUserAds = new Map();
     let onlinePresenceChannel = null;
     let serverMetricsInterval = null;
     let serverMetricsLoading = false;
@@ -180,6 +275,28 @@
     const formatDate = (value) => value
       ? new Date(value).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
       : '—';
+
+    const themeToggle = byId('themeToggle');
+    function setAdminTheme(theme, persist = false) {
+      const isDark = theme === 'dark';
+      document.documentElement.dataset.adminTheme = isDark ? 'dark' : 'light';
+      themeToggle.textContent = isDark ? 'Modo claro' : 'Modo escuro';
+      themeToggle.setAttribute('aria-pressed', String(isDark));
+      themeToggle.setAttribute('aria-label', isDark ? 'Ativar modo claro' : 'Ativar modo escuro');
+      if (persist) {
+        try {
+          localStorage.setItem('clima-bom-admin-theme', isDark ? 'dark' : 'light');
+        } catch (error) {
+          console.error('Não foi possível salvar a preferência de tema.', error);
+        }
+      }
+    }
+
+    setAdminTheme(document.documentElement.dataset.adminTheme);
+    themeToggle.addEventListener('click', () => {
+      const nextTheme = document.documentElement.dataset.adminTheme === 'dark' ? 'light' : 'dark';
+      setAdminTheme(nextTheme, true);
+    });
 
     function showMessage(element, message, isError = false) {
       element.textContent = message;
@@ -393,6 +510,51 @@
       ).join('');
     }
 
+    function renderUserAdsContent(ads, userId) {
+      if (!ads.length) return '<p class="admin-muted">Este usuário ainda não publicou anúncios.</p>';
+      const categories = new Map();
+      for (const ad of ads) {
+        const category = ad.category || 'Sem categoria';
+        if (!categories.has(category)) categories.set(category, []);
+        categories.get(category).push(ad);
+      }
+      const statusLabels = {
+        approved: 'Aprovado',
+        pending: 'Pendente',
+        blocked: 'Reprovado',
+      };
+      return [...categories.entries()]
+        .sort(([first], [second]) => first.localeCompare(second, 'pt-BR'))
+        .map(([category, categoryAds]) => `
+          <section class="admin-ad-category">
+            <h3 class="admin-ad-category-title">${escapeHtml(category)} · ${categoryAds.length}</h3>
+            <div class="admin-ad-list">
+              ${categoryAds.map((ad) => {
+                const price = Number(ad.price);
+                const priceLabel = ad.category === 'Serviços Locais'
+                  ? 'A combinar'
+                  : Number.isFinite(price)
+                  ? price === 0
+                    ? 'A combinar'
+                    : price.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+                  : 'Preço indisponível';
+                const approved = ad.moderationStatus === 'approved';
+                return `<article class="admin-ad-item">
+                  <div>
+                    <p class="admin-ad-title">${escapeHtml(ad.title || 'Anúncio sem título')}</p>
+                    <p class="admin-muted">${escapeHtml(priceLabel)} · ${escapeHtml(ad.location || 'Local não informado')}</p>
+                    <p class="admin-muted">${escapeHtml(statusLabels[ad.moderationStatus] || 'Status desconhecido')} · ${escapeHtml(formatDate(ad.createdAt))}</p>
+                  </div>
+                  ${approved || ad.featured
+                    ? `<button class="admin-button ${ad.featured ? 'admin-primary' : 'admin-neutral'}" type="button" data-action="ad-featured" data-user-id="${escapeHtml(userId)}" data-ad-id="${escapeHtml(ad.id)}" data-featured="${Boolean(ad.featured)}">${ad.featured ? 'Remover destaque' : 'Destacar anúncio'}</button>`
+                    : '<span class="admin-muted">Pode destacar após aprovação</span>'}
+                </article>`;
+              }).join('')}
+            </div>
+          </section>
+        `).join('');
+    }
+
     function renderUsers(users) {
       currentUsers = users;
       byId('pageLabel').textContent = `Página ${currentPage}`;
@@ -401,17 +563,28 @@
       byId('userList').innerHTML = users.length
         ? users.map((user) => {
           const suspended = user.bannedUntil && new Date(user.bannedUntil).getTime() > Date.now();
-          const featureAction = `<button class="admin-button ${user.featured ? 'admin-primary' : 'admin-neutral'}" type="button" data-action="featured" data-user-id="${escapeHtml(user.id)}" data-featured="${Boolean(user.featured)}">${user.featured ? 'Remover destaque' : 'Destacar vendedor'}</button>`;
+          const expanded = expandedUserIds.has(user.id);
           const accountActions = user.id === currentAdminId
             ? '<span class="admin-muted">Conta administradora</span>'
             : `<button class="admin-button admin-neutral" type="button" data-action="suspension" data-user-id="${escapeHtml(user.id)}" data-suspended="${!suspended}">${suspended ? 'Reativar' : 'Suspender'}</button>
               <button class="admin-button admin-danger" type="button" data-action="delete" data-user-id="${escapeHtml(user.id)}" data-email="${escapeHtml(user.email)}">Excluir conta</button>`;
-          return `<article class="admin-user-row" data-email="${escapeHtml(user.email.toLowerCase())}" data-name="${escapeHtml((user.name || '').toLowerCase())}">
-            <div><p class="admin-user-email">${escapeHtml(user.name || 'Nome não informado')}</p>
-              <p class="admin-muted">${escapeHtml(user.email || 'E-mail indisponível')}</p>
-              <p class="admin-muted">Cadastro: ${escapeHtml(formatDate(user.createdAt))} · Último acesso: ${escapeHtml(formatDate(user.lastSignInAt))}</p>
-              <p class="admin-muted">${suspended ? `Suspensa até ${escapeHtml(formatDate(user.bannedUntil))}` : 'Conta ativa'}</p></div>
-            <div class="admin-user-actions">${featureAction}${accountActions}</div>
+          const adsContent = expanded
+            ? loadedUserAds.has(user.id)
+              ? renderUserAdsContent(loadedUserAds.get(user.id), user.id)
+              : '<p class="admin-muted">Carregando anúncios...</p>'
+            : '';
+          return `<article class="admin-user-record" data-email="${escapeHtml((user.email || '').toLowerCase())}" data-name="${escapeHtml((user.name || '').toLowerCase())}">
+            <div class="admin-user-row">
+              <button class="admin-user-toggle" type="button" data-action="user-ads" data-user-id="${escapeHtml(user.id)}" aria-expanded="${expanded}" aria-controls="user-ads-${escapeHtml(user.id)}">
+                <p class="admin-user-email">${escapeHtml(user.name || 'Nome não informado')}</p>
+                <p class="admin-muted">${escapeHtml(user.email || 'E-mail indisponível')}</p>
+                <p class="admin-muted">Cadastro: ${escapeHtml(formatDate(user.createdAt))} · Último acesso: ${escapeHtml(formatDate(user.lastSignInAt))}</p>
+                <p class="admin-muted">${suspended ? `Suspensa até ${escapeHtml(formatDate(user.bannedUntil))}` : 'Conta ativa'}</p>
+                <span class="admin-user-toggle-hint">${expanded ? 'Ocultar anúncios' : 'Ver anúncios por categoria'}</span>
+              </button>
+              <div class="admin-user-actions">${accountActions}</div>
+            </div>
+            <section id="user-ads-${escapeHtml(user.id)}" class="admin-user-ads ${expanded ? '' : 'hidden'}" aria-live="polite">${adsContent}</section>
           </article>`;
         }).join('')
         : '<p class="admin-muted">Nenhum usuário nesta página.</p>';
@@ -420,8 +593,8 @@
 
     function filterUsers() {
       const query = byId('userSearch').value.trim().toLowerCase();
-      for (const row of byId('userList').querySelectorAll('.admin-user-row')) {
-        row.hidden = !row.dataset.email.includes(query) && !row.dataset.name.includes(query);
+      for (const record of byId('userList').querySelectorAll('.admin-user-record')) {
+        record.hidden = !record.dataset.email.includes(query) && !record.dataset.name.includes(query);
       }
     }
 
@@ -429,6 +602,23 @@
       currentPage = page;
       const data = await callAdmin({ action: 'list-users', page });
       renderUsers(data.users);
+    }
+
+    async function loadUserAds(userId) {
+      const panel = byId(`user-ads-${userId}`);
+      if (loadedUserAds.has(userId)) {
+        panel.innerHTML = renderUserAdsContent(loadedUserAds.get(userId), userId);
+        return;
+      }
+      panel.innerHTML = '<p class="admin-muted">Carregando anúncios...</p>';
+      try {
+        const data = await callAdmin({ action: 'list-user-ads', userId });
+        loadedUserAds.set(userId, data.ads);
+        panel.innerHTML = renderUserAdsContent(data.ads, userId);
+      } catch (error) {
+        panel.innerHTML = '<p class="admin-alert admin-alert-error">Não foi possível carregar os anúncios deste usuário.</p>';
+        throw error;
+      }
     }
 
     async function loadDashboard() {
@@ -540,13 +730,42 @@
       const button = event.target.closest('button[data-action]');
       if (!button) return;
       const userId = button.dataset.userId;
+      if (button.dataset.action === 'user-ads') {
+        const panel = byId(`user-ads-${userId}`);
+        const expanded = button.getAttribute('aria-expanded') === 'true';
+        if (expanded) {
+          expandedUserIds.delete(userId);
+          button.setAttribute('aria-expanded', 'false');
+          button.querySelector('.admin-user-toggle-hint').textContent = 'Ver anúncios por categoria';
+          panel.classList.add('hidden');
+          return;
+        }
+        expandedUserIds.add(userId);
+        button.setAttribute('aria-expanded', 'true');
+        button.querySelector('.admin-user-toggle-hint').textContent = 'Ocultar anúncios';
+        panel.classList.remove('hidden');
+        try {
+          await loadUserAds(userId);
+        } catch (error) {
+          showMessage(byId('dashboardMessage'), error.message, true);
+        }
+        return;
+      }
+
       button.disabled = true;
       try {
-        if (button.dataset.action === 'featured') {
+        if (button.dataset.action === 'ad-featured') {
           const featured = button.dataset.featured !== 'true';
-          await callAdmin({ action: 'set-featured', userId, featured });
-          showMessage(byId('dashboardMessage'), featured ? 'Vendedor destacado.' : 'Destaque removido.');
-        } else if (button.dataset.action === 'suspension') {
+          const adId = button.dataset.adId;
+          await callAdmin({ action: 'set-ad-featured', userId, adId, featured });
+          const ads = loadedUserAds.get(userId) || [];
+          const updatedAds = ads.map((ad) => ad.id === adId ? { ...ad, featured } : ad);
+          loadedUserAds.set(userId, updatedAds);
+          byId(`user-ads-${userId}`).innerHTML = renderUserAdsContent(updatedAds, userId);
+          showMessage(byId('dashboardMessage'), featured ? 'Anúncio destacado.' : 'Destaque removido.');
+          return;
+        }
+        if (button.dataset.action === 'suspension') {
           const suspended = button.dataset.suspended === 'true';
           const confirmation = suspended
             ? 'Suspender esta conta? O usuário não poderá entrar até ser reativado.'
@@ -554,7 +773,7 @@
           if (!window.confirm(confirmation)) return;
           await callAdmin({ action: 'set-suspension', userId, suspended });
           showMessage(byId('dashboardMessage'), 'Ação concluída.');
-        } else {
+        } else if (button.dataset.action === 'delete') {
           const email = button.dataset.email;
           if (!window.confirm(`Excluir permanentemente a conta ${email} e os dados associados?`)) return;
           if (window.prompt('Digite EXCLUIR para confirmar a operação permanente:') !== 'EXCLUIR') {
@@ -562,7 +781,11 @@
             return;
           }
           await callAdmin({ action: 'delete-user', userId });
+          expandedUserIds.delete(userId);
+          loadedUserAds.delete(userId);
           showMessage(byId('dashboardMessage'), 'Ação concluída.');
+        } else {
+          return;
         }
         renderOverview(await callAdmin({ action: 'overview' }));
         await loadUsers(currentPage);

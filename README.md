@@ -17,8 +17,10 @@ supabase secrets set ADMIN_EMAIL=seu-email-admin@exemplo.com
 supabase functions deploy admin-dashboard
 ```
 
-O serviço `SUPABASE_SERVICE_ROLE_KEY` é fornecido pelo ambiente das Edge Functions do Supabase. O painel mostra contagens de usuários e anúncios, anúncios pendentes, permite destacar vendedores, suspender/reativar ou excluir contas, enviar um link de redefinição de senha e consultar métricas do servidor. A exclusão pede confirmação e remove os anúncios, fotos, perfil e registros de moderação associados. A própria conta administradora não pode ser suspensa nem excluída pelo painel.
+O serviço `SUPABASE_SERVICE_ROLE_KEY` é fornecido pelo ambiente das Edge Functions do Supabase. O painel mostra contagens de usuários e anúncios, anúncios pendentes, permite abrir um usuário para ver os anúncios agrupados por categoria, destacar individualmente anúncios aprovados, suspender/reativar ou excluir contas, enviar um link de redefinição de senha e consultar métricas do servidor. As ações de conta disponíveis são suspender/reativar e excluir. O layout se adapta a celulares e tablets; o botão de tema claro/escuro salva a preferência, e as barras de rolagem ficam ocultas sem desativar a rolagem. A exclusão pede confirmação e remove os anúncios, fotos, perfil e registros de moderação associados. A própria conta administradora não pode ser suspensa nem excluída pelo painel.
 
 As páginas registram sessões conectadas pelo Supabase Realtime Presence sem enviar dados pessoais. A contagem representa conexões de navegador, não pessoas únicas. CPU, memória, disco do servidor e conexões são exibidos como percentuais quando as métricas do projeto estão disponíveis; banco e arquivos do Storage aparecem como tamanhos, pois a API não fornece a quota aplicável para calcular esses percentuais.
 
-Na área de conta do anunciante autenticado, a opção “Pra vender mais” abre dicas para criar anúncios melhores e um link de contato pelo WhatsApp: (82) 99386-9836.
+Na área de conta do anunciante autenticado, a opção “Pra vender mais” abre uma tela em tela cheia com dicas e contato pelo WhatsApp (82) 99386-9836. Os modais acompanham o histórico do navegador: o botão Voltar fecha a tela atual e retorna à anterior. A alteração de foto do perfil fica recolhida em uma opção compacta, no mesmo padrão das ações da conta.
+
+Anúncios da categoria “Serviços Locais” sempre exibem “A combinar”; o formulário não solicita preço e salva o valor como zero.

@@ -284,7 +284,6 @@ Deno.serve(async (request) => {
         throw new HttpError(500, "Não foi possível carregar os usuários.");
       }
       const sellerNames = new Map<string, string>();
-      const featuredUserIds = new Set<string>();
       if (data.users.length > 0) {
         const userIds = data.users.map((user) => user.id);
         const { data: ads, error: adsError } = await adminClient
@@ -301,17 +300,6 @@ Deno.serve(async (request) => {
             sellerNames.set(ad.user_id, ad.seller.trim());
           }
         }
-        const { data: featuredUsers, error: featuredError } = await adminClient
-          .from("featured_users")
-          .select("user_id")
-          .in("user_id", userIds);
-        if (featuredError) {
-          console.error("Falha ao carregar vendedores em destaque:", featuredError);
-          throw new HttpError(500, "Não foi possível carregar os destaques dos usuários.");
-        }
-        for (const featuredUser of featuredUsers) {
-          featuredUserIds.add(featuredUser.user_id);
-        }
       }
       return jsonResponse({
         users: data.users.map((user) => {
@@ -324,7 +312,6 @@ Deno.serve(async (request) => {
           return {
             id: user.id,
             name: metadataName || sellerNames.get(user.id) || "",
-            featured: featuredUserIds.has(user.id),
             email: user.email || "",
             createdAt: user.created_at,
             lastSignInAt: user.last_sign_in_at,
@@ -335,25 +322,92 @@ Deno.serve(async (request) => {
       });
     }
 
+    if (body.action === "list-user-ads" || body.action === "set-ad-featured") {
+      const userId = body.userId;
+      if (typeof userId !== "string" || !USER_ID_PATTERN.test(userId)) {
+        throw new HttpError(400, "O usuário selecionado não é válido.");
+      }
+
+      if (body.action === "list-user-ads") {
+        const { data: ads, error: adsError } = await adminClient
+          .from("ads")
+          .select("id,title,category,price,location,created_at,moderation_status,image_url")
+          .eq("user_id", userId)
+          .order("created_at", { ascending: false });
+        if (adsError) {
+          console.error("Falha ao carregar anúncios do usuário:", adsError);
+          throw new HttpError(500, "Não foi possível carregar os anúncios deste usuário.");
+        }
+
+        const adIds = ads.map((ad) => ad.id);
+        const featuredAdIds = new Set<string>();
+        if (adIds.length > 0) {
+          const { data: featuredAds, error: featuredAdsError } = await adminClient
+            .from("featured_ads")
+            .select("ad_id")
+            .in("ad_id", adIds);
+          if (featuredAdsError) {
+            console.error("Falha ao carregar anúncios em destaque:", featuredAdsError);
+            throw new HttpError(500, "Não foi possível carregar os destaques dos anúncios.");
+          }
+          for (const featuredAd of featuredAds) {
+            featuredAdIds.add(featuredAd.ad_id);
+          }
+        }
+        return jsonResponse({
+          ads: ads.map((ad) => ({
+            id: ad.id,
+            title: ad.title,
+            category: ad.category || "Sem categoria",
+            price: ad.price,
+            location: ad.location,
+            createdAt: ad.created_at,
+            moderationStatus: ad.moderation_status,
+            imageUrl: ad.image_url,
+            featured: featuredAdIds.has(ad.id),
+          })),
+        });
+      }
+
+      const adId = body.adId;
+      if (typeof adId !== "string" || !USER_ID_PATTERN.test(adId)) {
+        throw new HttpError(400, "O anúncio selecionado não é válido.");
+      }
+      if (typeof body.featured !== "boolean") {
+        throw new HttpError(400, "Informe se o anúncio deve ser destacado.");
+      }
+
+      const { data: ad, error: adError } = await adminClient
+        .from("ads")
+        .select("id,moderation_status")
+        .eq("id", adId)
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (adError) {
+        console.error("Falha ao verificar anúncio para destaque:", adError);
+        throw new HttpError(500, "Não foi possível verificar o anúncio selecionado.");
+      }
+      if (!ad) throw new HttpError(404, "O anúncio não pertence a esse usuário ou não existe.");
+      if (body.featured && ad.moderation_status !== "approved") {
+        throw new HttpError(409, "Só anúncios aprovados podem ser destacados.");
+      }
+
+      const result = body.featured
+        ? await adminClient.from("featured_ads").upsert(
+          { ad_id: adId, featured_by: userData.user.id },
+          { onConflict: "ad_id" },
+        )
+        : await adminClient.from("featured_ads").delete().eq("ad_id", adId);
+      if (result.error) {
+        console.error("Falha ao atualizar destaque do anúncio:", result.error);
+        throw new HttpError(500, "Não foi possível atualizar o destaque do anúncio.");
+      }
+      return jsonResponse({ featured: body.featured });
+    }
+
     const userId = body.userId;
     if (typeof userId !== "string" || !USER_ID_PATTERN.test(userId)) {
       throw new HttpError(400, "O usuário selecionado não é válido.");
-    }
-    if (body.action === "set-featured") {
-      if (typeof body.featured !== "boolean") {
-        throw new HttpError(400, "Informe se o vendedor deve ser destacado.");
-      }
-      const result = body.featured
-        ? await adminClient.from("featured_users").upsert(
-          { user_id: userId, featured_by: userData.user.id },
-          { onConflict: "user_id" },
-        )
-        : await adminClient.from("featured_users").delete().eq("user_id", userId);
-      if (result.error) {
-        console.error("Falha ao atualizar vendedor em destaque:", result.error);
-        throw new HttpError(500, "Não foi possível atualizar o destaque do usuário.");
-      }
-      return jsonResponse({ featured: body.featured });
     }
     if (userId === userData.user.id) {
       throw new HttpError(400, "Não é permitido suspender ou excluir sua própria conta administrativa.");

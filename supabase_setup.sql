@@ -106,6 +106,30 @@ create policy "Anyone can view featured users"
   to anon, authenticated
   using (true);
 
+create table if not exists public.featured_ads (
+  ad_id uuid primary key references public.ads(id) on delete cascade,
+  featured_at timestamptz not null default now(),
+  featured_by uuid references auth.users(id) on delete set null
+);
+
+alter table public.featured_ads enable row level security;
+revoke all on public.featured_ads from public, anon, authenticated;
+grant select on public.featured_ads to anon, authenticated;
+grant all on public.featured_ads to service_role;
+
+drop policy if exists "Anyone can view featured ads" on public.featured_ads;
+create policy "Anyone can view featured ads"
+  on public.featured_ads for select
+  to anon, authenticated
+  using (true);
+
+insert into public.featured_ads (ad_id, featured_by)
+select ads.id, featured_users.featured_by
+from public.featured_users
+join public.ads on ads.user_id = featured_users.user_id
+where ads.moderation_status = 'approved'
+on conflict (ad_id) do nothing;
+
 create or replace function public.admin_runtime_stats()
 returns jsonb
 language sql

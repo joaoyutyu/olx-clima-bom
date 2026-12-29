@@ -323,13 +323,6 @@
       gap: 12px;
     }
 
-    .profile-photo-settings {
-      padding: 16px;
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      background: var(--surface-soft);
-    }
-
     .profile-danger-zone {
       padding: 16px;
       border: 1px solid #fecaca;
@@ -354,6 +347,11 @@
     .profile-action:hover {
       border-color: var(--brand-purple-text);
       background: var(--surface-soft);
+    }
+
+    .profile-action:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
     }
 
     .profile-action-icon {
@@ -1028,8 +1026,8 @@
   </div>
 
   <!-- ==================== MODAL: CREATE AD (ANUNCIAR GRÁTIS) ==================== -->
-  <div id="createModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto" onclick="if(event.target===this) closeCreateModal()">
-    <div class="modal-animate bg-white w-full max-w-2xl rounded-2xl overflow-hidden shadow-2xl my-auto max-h-[92vh] flex flex-col">
+  <div id="createModal" class="fixed inset-0 z-50 hidden flex-col overflow-hidden bg-white" onclick="if(event.target===this) closeCreateModal()">
+    <div class="modal-animate bg-white w-full h-full max-w-none rounded-none overflow-hidden shadow-none my-0 max-h-none flex flex-col">
       <!-- Header -->
       <div class="bg-clima-purple text-white px-5 py-4 flex items-center justify-between shrink-0">
         <div>
@@ -1064,6 +1062,7 @@
             <select
               id="adCategory"
               required
+              onchange="updateAdPriceField()"
               class="w-full px-3.5 py-2.5 bg-clima-bg border border-gray-300 rounded-xl text-sm outline-none focus:border-clima-purple focus:bg-white"
             >
               <option value="Imóveis">Imóveis</option>
@@ -1077,7 +1076,7 @@
             </select>
           </div>
           <div>
-            <label class="block text-xs font-bold text-clima-dark mb-1">Preço (R$) *</label>
+            <label id="adPriceLabel" class="block text-xs font-bold text-clima-dark mb-1">Preço (R$) *</label>
             <input
               type="number"
               id="adPrice"
@@ -1087,6 +1086,7 @@
               placeholder="Ex: 1500 (ou 0 para a combinar)"
               class="w-full px-3.5 py-2.5 bg-clima-bg border border-gray-300 rounded-xl text-sm outline-none focus:border-clima-purple focus:bg-white"
             />
+            <p id="servicePriceDisplay" class="hidden w-full px-3.5 py-2.5 bg-clima-bg border border-gray-300 rounded-xl text-sm font-bold text-clima-purple">A combinar</p>
           </div>
         </div>
 
@@ -1199,21 +1199,24 @@
           <span class="profile-active-dot" role="img" aria-label="Conta ativa"></span>
         </div>
         <div id="accountManagePanel" class="profile-panel hidden">
-          <section class="profile-photo-settings" aria-labelledby="accountPhotoHeading">
-            <h3 id="accountPhotoHeading" class="text-sm font-bold text-clima-dark">Foto do perfil</h3>
-            <p class="mt-1 text-xs text-clima-muted">Ela aparece no seu perfil público.</p>
-            <div class="mt-3 flex items-center gap-3">
-              <span id="accountProfileAvatar" class="public-profile-avatar !h-16 !w-16 !border-0 !text-3xl shrink-0" aria-hidden="true">🐶</span>
-              <div class="min-w-0">
-                <div id="profileAnimalChoices" class="flex flex-wrap gap-1.5" role="group" aria-label="Escolha um avatar de animal"></div>
-                <input id="profilePhotoInput" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="uploadProfilePhoto(event)" />
-                <button id="profilePhotoButton" type="button" onclick="document.getElementById('profilePhotoInput').click()" class="mt-2 text-xs font-semibold text-clima-purple hover:underline">
-                  Escolher foto da galeria
-                </button>
-              </div>
+          <section aria-label="Foto do perfil">
+            <button id="profilePhotoButton" type="button" onclick="toggleProfilePhotoOptions()" class="profile-action" aria-expanded="false" aria-controls="profilePhotoOptions">
+              <span id="accountProfileAvatar" class="public-profile-avatar !h-10 !w-10 !border-0 !text-xl shrink-0" aria-hidden="true">🐶</span>
+              <span class="profile-action-copy">
+                <span class="profile-action-title">Foto do perfil</span>
+                <span class="profile-action-description">Altere sua foto ou escolha um avatar.</span>
+              </span>
+              <i data-lucide="chevron-down" class="profile-action-arrow"></i>
+            </button>
+            <div id="profilePhotoOptions" class="hidden mt-2 rounded-xl border border-clima-border bg-white p-3">
+              <div id="profileAnimalChoices" class="flex flex-wrap gap-1.5" role="group" aria-label="Escolha um avatar de animal"></div>
+              <input id="profilePhotoInput" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="uploadProfilePhoto(event)" />
+              <button id="profilePhotoGalleryButton" type="button" onclick="document.getElementById('profilePhotoInput').click()" class="mt-3 rounded-lg bg-clima-purple px-3 py-2 text-xs font-semibold text-white hover:opacity-90">
+                Escolher foto da galeria
+              </button>
+              <p class="mt-2 text-[11px] text-clima-muted">JPEG, PNG ou WEBP • até 5 MB • foto otimizada antes de salvar.</p>
             </div>
             <p id="accountProfileStatus" class="hidden mt-2 text-xs text-clima-muted" role="status"></p>
-            <p class="mt-2 text-[11px] text-clima-muted">JPEG, PNG ou WEBP • até 5 MB • a foto é otimizada antes de salvar.</p>
           </section>
 
           <button type="button" onclick="openSellMoreModal()" class="profile-action" aria-haspopup="dialog">
@@ -1365,29 +1368,31 @@
     </div>
   </div>
 
-  <div id="sellMoreModal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="sellMoreTitle" onclick="if(event.target===this) closeSellMoreModal()">
-    <section class="modal-animate w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl sm:p-7">
-      <header class="flex items-start justify-between gap-4">
-        <div>
-          <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-clima-purple">Clima Bom</p>
-          <h2 id="sellMoreTitle" class="mt-1 text-xl font-extrabold text-clima-dark">Pra vender mais</h2>
-        </div>
-        <button type="button" onclick="closeSellMoreModal()" class="rounded-full p-2 text-gray-500 hover:bg-gray-100" aria-label="Fechar dicas para vender mais">
-          <i data-lucide="x" class="h-5 w-5"></i>
-        </button>
-      </header>
-      <p class="mt-4 text-sm leading-relaxed text-clima-muted">Deixe seu anúncio completo e fácil de encontrar. Algumas dicas ajudam as pessoas do bairro a escolher e falar com você:</p>
-      <ol class="mt-4 space-y-3 text-sm text-clima-dark">
-        <li><strong>Use boas fotos:</strong> mostre o produto com clareza, em um lugar iluminado.</li>
-        <li><strong>Capriche no título e na descrição:</strong> informe estado, medidas ou detalhes importantes.</li>
-        <li><strong>Escolha categoria e local corretos:</strong> assim seu anúncio aparece para quem procura na região.</li>
-        <li><strong>Mantenha preço e disponibilidade atualizados:</strong> responda às mensagens assim que puder.</li>
-      </ol>
-      <a href="https://wa.me/5582993869836" target="_blank" rel="noopener noreferrer" class="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-green-700">
-        <i data-lucide="message-circle" class="h-5 w-5"></i>
-        Fale conosco pelo WhatsApp
-      </a>
-      <p class="mt-2 text-center text-xs text-clima-muted">WhatsApp: (82) 99386-9836</p>
+  <div id="sellMoreModal" class="fixed inset-0 z-[70] hidden flex-col overflow-y-auto bg-white" role="dialog" aria-modal="true" aria-labelledby="sellMoreTitle" onclick="if(event.target===this) closeSellMoreModal()">
+    <section class="min-h-full w-full bg-white px-4 py-5 sm:px-8 sm:py-8">
+      <div class="mx-auto max-w-3xl">
+        <header class="flex items-start justify-between gap-4 border-b border-clima-border pb-4">
+          <div>
+            <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-clima-purple">Clima Bom</p>
+            <h2 id="sellMoreTitle" class="mt-1 text-xl font-extrabold text-clima-dark">Pra vender mais</h2>
+          </div>
+          <button type="button" onclick="closeSellMoreModal()" class="rounded-full p-2 text-gray-500 hover:bg-gray-100" aria-label="Fechar dicas para vender mais">
+            <i data-lucide="x" class="h-5 w-5"></i>
+          </button>
+        </header>
+        <p class="mt-5 text-sm leading-relaxed text-clima-muted">Deixe seu anúncio completo e fácil de encontrar. Algumas dicas ajudam as pessoas do bairro a escolher e falar com você:</p>
+        <ol class="mt-4 space-y-3 text-sm text-clima-dark">
+          <li><strong>Use boas fotos:</strong> mostre o produto com clareza, em um lugar iluminado.</li>
+          <li><strong>Capriche no título e na descrição:</strong> informe estado, medidas ou detalhes importantes.</li>
+          <li><strong>Escolha categoria e local corretos:</strong> assim seu anúncio aparece para quem procura na região.</li>
+          <li><strong>Mantenha preço e disponibilidade atualizados:</strong> responda às mensagens assim que puder.</li>
+        </ol>
+        <a href="https://wa.me/5582993869836" target="_blank" rel="noopener noreferrer" class="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-green-700">
+          <i data-lucide="message-circle" class="h-5 w-5"></i>
+          Fale conosco pelo WhatsApp
+        </a>
+        <p class="mt-2 text-center text-xs text-clima-muted">WhatsApp: (82) 99386-9836</p>
+      </div>
     </section>
   </div>
 
@@ -1433,7 +1438,7 @@
     let currentUser = null;
     let authMode = 'signin';
     let cloudAds = [];
-    let featuredUserIds = new Set();
+    let featuredAdIds = new Set();
     const profileCache = new Map();
     let activePublicProfile = null;
     let publicProfileRequestId = 0;
@@ -1617,6 +1622,14 @@
         profileSchemaError = error.message || 'Não foi possível verificar a estrutura dos perfis.';
         console.error('Não foi possível habilitar os perfis no Supabase:', error);
       }
+      const featuredAdsResponse = await fetch(`${supabaseBaseUrl()}/rest/v1/featured_ads?select=ad_id&limit=0`, {
+        headers: supabaseHeaders()
+      });
+      if (!featuredAdsResponse.ok) {
+        const detail = await featuredAdsResponse.text();
+        console.error('A estrutura de anúncios em destaque precisa ser atualizada:', detail);
+        throw new Error('Execute o supabase_setup.sql atualizado no SQL Editor do Supabase para ativar os destaques por anúncio.');
+      }
       cloudSchemaReady = true;
       cloudSchemaError = '';
     }
@@ -1626,7 +1639,7 @@
       const rows = await supabaseRequest('/rest/v1/ads?select=*&order=created_at.desc');
       const previousStatuses = new Map(cloudAds.map(ad => [ad.id, ad.moderationStatus]));
       cloudAds = rows.map(mapCloudAd);
-      await loadFeaturedUsers();
+      await loadFeaturedAds();
       await loadAdProfiles(cloudAds);
       for (const ad of cloudAds) {
         if (previousStatuses.get(ad.id) !== 'pending' || ad.moderationStatus === 'pending') continue;
@@ -1646,17 +1659,17 @@
       scheduleModerationRefresh();
     }
 
-    async function loadFeaturedUsers() {
+    async function loadFeaturedAds() {
       const { data, error } = await supabaseClient
-        .from('featured_users')
-        .select('user_id');
+        .from('featured_ads')
+        .select('ad_id');
       if (error) {
-        console.error('Não foi possível carregar os vendedores em destaque:', error);
+        console.error('Não foi possível carregar os anúncios em destaque:', error);
         throw new Error('Não foi possível carregar os anúncios em destaque.');
       }
-      featuredUserIds = new Set((data || []).map(user => user.user_id));
+      featuredAdIds = new Set((data || []).map(ad => `cloud-${ad.ad_id}`));
       for (const ad of cloudAds) {
-        ad.featured = Boolean(ad.userId && featuredUserIds.has(ad.userId));
+        ad.featured = featuredAdIds.has(ad.id);
       }
     }
 
@@ -1770,6 +1783,27 @@
     function formatBRL(value) {
       if (value === 0 || value === '0') return 'A combinar';
       return Number(value).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    }
+
+    const SERVICE_AD_CATEGORY = 'Serviços Locais';
+
+    function isServiceAd(ad) {
+      return ad.category === SERVICE_AD_CATEGORY;
+    }
+
+    function formatAdPrice(ad) {
+      return isServiceAd(ad) ? 'A combinar' : formatBRL(ad.price);
+    }
+
+    function updateAdPriceField() {
+      const isService = document.getElementById('adCategory').value === SERVICE_AD_CATEGORY;
+      const priceInput = document.getElementById('adPrice');
+      priceInput.hidden = isService;
+      priceInput.disabled = isService;
+      priceInput.required = !isService;
+      document.getElementById('adPriceLabel').textContent = isService ? 'Valor do serviço' : 'Preço (R$) *';
+      document.getElementById('servicePriceDisplay').classList.toggle('hidden', !isService);
+      if (isService) priceInput.value = '0';
     }
 
     function escapeHtml(value) {
@@ -1906,18 +1940,18 @@
 
       // Price Range
       if (state.minPrice !== null) {
-        ads = ads.filter(ad => ad.price >= state.minPrice);
+        ads = ads.filter(ad => isServiceAd(ad) || ad.price >= state.minPrice);
       }
       if (state.maxPrice !== null) {
-        ads = ads.filter(ad => ad.price <= state.maxPrice);
+        ads = ads.filter(ad => isServiceAd(ad) || ad.price <= state.maxPrice);
       }
 
       // Sort
       ads.sort((a, b) => {
         const featuredOrder = Number(Boolean(b.featured)) - Number(Boolean(a.featured));
         if (featuredOrder) return featuredOrder;
-        if (state.sortBy === 'price_asc') return a.price - b.price;
-        if (state.sortBy === 'price_desc') return b.price - a.price;
+        if (state.sortBy === 'price_asc') return (isServiceAd(a) ? 0 : a.price) - (isServiceAd(b) ? 0 : b.price);
+        if (state.sortBy === 'price_desc') return (isServiceAd(b) ? 0 : b.price) - (isServiceAd(a) ? 0 : a.price);
         return (b.timestamp || 0) - (a.timestamp || 0);
       });
 
@@ -1987,7 +2021,7 @@
             <!-- Body -->
             <div class="p-3 flex-1 flex flex-col justify-between gap-2">
               <div>
-                <p class="text-base sm:text-lg font-extrabold text-clima-dark leading-tight">${formatBRL(ad.price)}</p>
+                <p class="text-base sm:text-lg font-extrabold text-clima-dark leading-tight">${formatAdPrice(ad)}</p>
                 <h3 class="text-xs sm:text-sm font-medium text-gray-800 mt-1 line-clamp-2 leading-snug group-hover:text-clima-purple transition-colors">
                   ${ad.title}
                 </h3>
@@ -2094,7 +2128,7 @@
       updateDetailImage(ad);
       document.getElementById('detailCategoryBadge').textContent = ad.category;
       document.getElementById('detailFeaturedBadge').classList.toggle('hidden', !ad.featured);
-      document.getElementById('detailPrice').textContent = formatBRL(ad.price);
+      document.getElementById('detailPrice').textContent = formatAdPrice(ad);
       document.getElementById('detailTitle').textContent = ad.title;
       document.getElementById('detailLocation').textContent = ad.location;
       document.getElementById('detailTime').textContent = ad.timeLabel;
@@ -2115,7 +2149,7 @@
 
       const cleanPhone = String(ad.phone || '82999999999').replace(/\D/g, '');
       const fullPhone = cleanPhone.startsWith('55') ? cleanPhone : `55${cleanPhone}`;
-      const waMessage = encodeURIComponent(`Olá, ${ad.seller}! Vi seu anúncio "${ad.title}" (${formatBRL(ad.price)}) no Clima Bom Compra e Venda e tenho interesse. Ainda está disponível?`);
+      const waMessage = encodeURIComponent(`Olá, ${ad.seller}! Vi seu anúncio "${ad.title}" (${formatAdPrice(ad)}) no Clima Bom Compra e Venda e tenho interesse. Ainda está disponível?`);
       document.getElementById('detailWhatsAppBtn').href = `https://wa.me/${fullPhone}?text=${waMessage}`;
 
       syncDetailFavIcon(adId);
@@ -2160,12 +2194,22 @@
       element.textContent = animal || fallback;
     }
 
+    function toggleProfilePhotoOptions() {
+      const options = document.getElementById('profilePhotoOptions');
+      const isExpanded = options.classList.toggle('hidden') === false;
+      document.getElementById('profilePhotoButton').setAttribute('aria-expanded', String(isExpanded));
+    }
+
+    function setProfilePhotoControlsDisabled(disabled) {
+      document.getElementById('profilePhotoButton').disabled = disabled;
+      document.getElementById('profilePhotoGalleryButton').disabled = disabled;
+    }
+
     async function loadAccountProfile() {
       if (!currentUser) return;
       const userId = currentUser.id;
       const status = document.getElementById('accountProfileStatus');
-      const photoButton = document.getElementById('profilePhotoButton');
-      photoButton.disabled = profileSaving || !profileSchemaReady;
+      setProfilePhotoControlsDisabled(profileSaving || !profileSchemaReady);
       if (!profileSchemaReady) {
         status.textContent = profileSchemaError || 'Atualize o supabase_setup.sql para configurar a foto do perfil.';
         status.classList.remove('hidden');
@@ -2238,7 +2282,7 @@
         const details = document.createElement('div');
         const price = document.createElement('p');
         price.className = 'text-base sm:text-lg font-extrabold text-clima-dark leading-tight';
-        price.textContent = formatBRL(ad.price);
+        price.textContent = formatAdPrice(ad);
         const title = document.createElement('h3');
         title.className = 'text-xs sm:text-sm font-medium text-gray-800 mt-1 line-clamp-2 leading-snug';
         title.textContent = ad.title;
@@ -2412,7 +2456,7 @@
         animal_avatar: PROFILE_ANIMALS[0]
       };
       renderProfileAnimalChoices(previousProfile);
-      document.getElementById('profilePhotoButton').disabled = true;
+      setProfilePhotoControlsDisabled(true);
       try {
         await persistProfile({ avatar_url: null, animal_avatar: animal });
         await removeOldProfilePhoto(previousProfile.avatar_url, currentUser.id);
@@ -2424,7 +2468,7 @@
         profileSaving = false;
         const profile = profileCache.get(currentUser.id) || previousProfile;
         renderProfileAnimalChoices(profile);
-        document.getElementById('profilePhotoButton').disabled = false;
+        setProfilePhotoControlsDisabled(!profileSchemaReady);
       }
     }
 
@@ -2452,7 +2496,7 @@
       if (profileSaving) return;
 
       profileSaving = true;
-      document.getElementById('profilePhotoButton').disabled = true;
+      setProfilePhotoControlsDisabled(true);
       renderProfileAnimalChoices(profileCache.get(currentUser.id) || {
         avatar_url: null,
         animal_avatar: PROFILE_ANIMALS[0]
@@ -2507,7 +2551,7 @@
         profileSaving = false;
         const profile = profileCache.get(currentUser.id) || previousProfile;
         renderProfileAnimalChoices(profile);
-        document.getElementById('profilePhotoButton').disabled = false;
+        setProfilePhotoControlsDisabled(!profileSchemaReady);
       }
     }
 
@@ -2642,6 +2686,7 @@
       document.getElementById('adTitle').value = ad ? ad.title : '';
       document.getElementById('adCategory').value = ad ? ad.category : 'Eletrônicos e Celulares';
       document.getElementById('adPrice').value = ad ? ad.price : '';
+      updateAdPriceField();
       document.getElementById('adDescription').value = ad ? ad.description : '';
       document.getElementById('adLocation').value = ad ? ad.location : 'Clima Bom I';
       document.getElementById('adSeller').value = ad ? ad.seller : '';
@@ -2875,7 +2920,9 @@
         }
         const title = document.getElementById('adTitle').value.trim();
         const category = document.getElementById('adCategory').value;
-        const price = parseFloat(document.getElementById('adPrice').value) || 0;
+        const price = category === SERVICE_AD_CATEGORY
+          ? 0
+          : parseFloat(document.getElementById('adPrice').value) || 0;
         const description = document.getElementById('adDescription').value.trim();
         const location = document.getElementById('adLocation').value;
         const seller = document.getElementById('adSeller').value.trim();
@@ -3095,7 +3142,7 @@
           <div class="bg-white rounded-xl border border-clima-border p-3 flex items-center gap-3 shadow-sm">
             <img src="${getAdImages(ad)[0] || ad.image}" alt="" onclick="closeSavedModal(); openDetailModal('${ad.id}')" class="w-20 h-16 rounded-lg object-cover cursor-pointer shrink-0 bg-gray-100" />
             <div class="flex-1 min-w-0 cursor-pointer" onclick="closeSavedModal(); openDetailModal('${ad.id}')">
-              <p class="font-extrabold text-sm text-clima-dark">${formatBRL(ad.price)}</p>
+              <p class="font-extrabold text-sm text-clima-dark">${formatAdPrice(ad)}</p>
               <p class="text-xs font-medium text-gray-800 truncate">${ad.title}</p>
               <p class="text-[11px] text-clima-muted mt-0.5">${ad.location} • ${ad.timeLabel}</p>
             </div>
@@ -3166,7 +3213,7 @@
               <div class="flex-1 min-w-0 ${canOpen ? 'cursor-pointer' : ''}" ${canOpen ? `onclick="closeSavedModal(); openDetailModal('${ad.id}')"` : ''}>
                 <div class="flex items-center gap-1.5">
                   <span class="${statusClass} text-[10px] font-bold px-2 py-0.5 rounded-full">${statusLabel}</span>
-                  <p class="font-extrabold text-sm text-clima-dark">${formatBRL(ad.price)}</p>
+                  <p class="font-extrabold text-sm text-clima-dark">${formatAdPrice(ad)}</p>
                 </div>
                 <p class="text-xs font-medium text-gray-800 truncate mt-0.5">${ad.title}</p>
                 <p class="text-[11px] text-clima-muted mt-0.5">${ad.location} • ${ad.timeLabel}</p>
@@ -3188,6 +3235,104 @@
       }
       lucide.createIcons();
     }
+
+    const MODAL_HISTORY_KEY = '__climaBomModalStack';
+    const MODAL_HISTORY_IDS = [
+      'detailModal',
+      'createModal',
+      'authModal',
+      'savedModal',
+      'publicProfileModal',
+      'sellMoreModal',
+      'emailConfirmationScreen',
+    ];
+    const MODAL_HISTORY_CLOSE = {
+      detailModal: closeDetailModal,
+      createModal: closeCreateModal,
+      authModal: closeAuthModal,
+      savedModal: closeSavedModal,
+      publicProfileModal: closePublicProfile,
+      sellMoreModal: closeSellMoreModal,
+      emailConfirmationScreen: closeEmailConfirmationScreen,
+    };
+
+    function getVisibleModalStack() {
+      return MODAL_HISTORY_IDS.filter(id =>
+        !document.getElementById(id).classList.contains('hidden')
+      );
+    }
+
+    function readModalHistoryStack(historyState) {
+      const stack = historyState && historyState[MODAL_HISTORY_KEY];
+      return Array.isArray(stack)
+        ? stack.filter(id => MODAL_HISTORY_IDS.includes(id))
+        : [];
+    }
+
+    function sameModalStack(first, second) {
+      return first.length === second.length && first.every((id, index) => id === second[index]);
+    }
+
+    let modalHistoryStack = getVisibleModalStack();
+    if (readModalHistoryStack(window.history.state).length > 0 && modalHistoryStack.length === 0) {
+      window.history.replaceState(
+        { ...(window.history.state || {}), [MODAL_HISTORY_KEY]: [] },
+        document.title,
+        window.location.href
+      );
+    }
+
+    function syncModalHistory() {
+      const visibleStack = getVisibleModalStack();
+      if (sameModalStack(visibleStack, modalHistoryStack)) return;
+      const extendsCurrentStack = visibleStack.length > modalHistoryStack.length &&
+        modalHistoryStack.every((id, index) => visibleStack[index] === id);
+      const shrinksCurrentStack = visibleStack.length < modalHistoryStack.length &&
+        visibleStack.every((id, index) => modalHistoryStack[index] === id);
+      const historyStack = readModalHistoryStack(window.history.state);
+      const nextState = { ...(window.history.state || {}), [MODAL_HISTORY_KEY]: visibleStack };
+
+      if (extendsCurrentStack) {
+        window.history.pushState(nextState, document.title, window.location.href);
+      } else if (shrinksCurrentStack && sameModalStack(historyStack, modalHistoryStack)) {
+        window.history.back();
+      } else {
+        window.history.replaceState(nextState, document.title, window.location.href);
+      }
+      modalHistoryStack = visibleStack;
+    }
+
+    const modalHistoryObserver = new MutationObserver(syncModalHistory);
+    MODAL_HISTORY_IDS.forEach(id => {
+      modalHistoryObserver.observe(document.getElementById(id), {
+        attributes: true,
+        attributeFilter: ['class'],
+      });
+    });
+
+    window.addEventListener('popstate', event => {
+      const targetStack = readModalHistoryStack(event.state);
+      let visibleStack = getVisibleModalStack();
+      modalHistoryStack = targetStack;
+      while (
+        visibleStack.length > 0 &&
+        (visibleStack.length > targetStack.length ||
+          visibleStack.some((id, index) => id !== targetStack[index]))
+      ) {
+        const closeModal = MODAL_HISTORY_CLOSE[visibleStack[visibleStack.length - 1]];
+        if (!closeModal) break;
+        closeModal();
+        visibleStack = getVisibleModalStack();
+      }
+      if (!sameModalStack(visibleStack, targetStack)) {
+        modalHistoryStack = visibleStack;
+        window.history.replaceState(
+          { ...(event.state || {}), [MODAL_HISTORY_KEY]: visibleStack },
+          document.title,
+          window.location.href
+        );
+      }
+    });
 
     // Keyboard ESC to close modals
     document.addEventListener('keydown', (e) => {
@@ -3273,7 +3418,7 @@
         );
         setProfileAvatarElement(document.getElementById('accountProfileAvatar'), profile);
         renderProfileAnimalChoices(profile || { avatar_url: null, animal_avatar: PROFILE_ANIMALS[0] });
-        document.getElementById('profilePhotoButton').disabled = profileSaving || !profileSchemaReady;
+        setProfilePhotoControlsDisabled(profileSaving || !profileSchemaReady);
         if (profileSchemaReady) document.getElementById('accountProfileStatus').classList.add('hidden');
         document.getElementById('authStatus').classList.add('hidden');
       } else {
@@ -3360,7 +3505,7 @@
         const cleanUrl = new URL(window.location.href);
         cleanUrl.search = '';
         cleanUrl.hash = '';
-        window.history.replaceState({}, document.title, cleanUrl.toString());
+        window.history.replaceState(window.history.state || {}, document.title, cleanUrl.toString());
       }
     }
 
