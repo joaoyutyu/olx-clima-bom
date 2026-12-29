@@ -73,6 +73,11 @@
     .admin-button:active { transform: translateY(1px); }
     .admin-button:focus-visible { outline: 2px solid var(--admin-accent); outline-offset: 2px; }
     .admin-button:disabled { cursor: wait; opacity: .6; }
+    #themeToggle { display: grid; width: 40px; height: 40px; min-height: 40px; padding: 0; place-items: center; border-radius: 50%; }
+    #themeToggle svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
+    #themeToggle .theme-icon-sun { display: none; }
+    :root[data-admin-theme="dark"] #themeToggle .theme-icon-moon { display: none; }
+    :root[data-admin-theme="dark"] #themeToggle .theme-icon-sun { display: block; }
     .admin-primary { color: #fff; background: #4936a5; }
     :root[data-admin-theme="dark"] .admin-primary { color: #171323; background: var(--admin-accent); }
     .admin-primary:hover { background: var(--admin-accent-hover); }
@@ -131,6 +136,13 @@
       .admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .admin-toolbar { align-items: flex-start; }
       .admin-mobile-nav { position: sticky; top: 0; z-index: 20; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: calc(100% + 32px); margin: 0 -16px 14px; padding: 7px 12px; border-bottom: 1px solid var(--admin-border); background: var(--admin-surface); }
+      #dashboardView[data-admin-section="overview"] #serverMetricsSection,
+      #dashboardView[data-admin-section="overview"] #usersSection,
+      #dashboardView[data-admin-section="resources"] #statsCards,
+      #dashboardView[data-admin-section="resources"] #usersSection,
+      #dashboardView[data-admin-section="users"] #statsCards,
+      #dashboardView[data-admin-section="users"] #serverMetricsSection { display: none; }
+      #dashboardView[data-admin-section="resources"] #refreshButton { display: none; }
     }
     @media (max-width: 600px) {
       .admin-shell { width: calc(100% - 24px); padding: 12px 0 24px; }
@@ -181,7 +193,10 @@
     <header class="admin-topbar">
       <a class="admin-brand" href="./index.html">Clima Bom <span class="admin-brand-label">/ Administração</span></a>
       <div class="admin-topbar-actions">
-        <button id="themeToggle" class="admin-button admin-neutral" type="button" aria-pressed="false">Modo escuro</button>
+        <button id="themeToggle" class="admin-button admin-neutral" type="button" aria-pressed="false" title="Ativar modo escuro">
+          <svg class="theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 15.3A8.5 8.5 0 0 1 8.7 3.5 8.5 8.5 0 1 0 20.5 15.3Z"></path></svg>
+          <svg class="theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg>
+        </button>
         <button id="signOutButton" class="admin-button admin-neutral" type="button" hidden>Sair</button>
       </div>
     </header>
@@ -200,25 +215,25 @@
         <p id="loginMessage" class="admin-alert" role="status" hidden></p>
       </section>
 
-      <section id="dashboardView" hidden>
-        <nav id="adminMobileNav" class="admin-mobile-nav" aria-label="Atalhos do painel">
-          <button type="button" data-admin-target="statsCards" aria-label="Resumo" title="Resumo" aria-current="true">
+      <section id="dashboardView" data-admin-section="overview" hidden>
+          <nav id="adminMobileNav" class="admin-mobile-nav" aria-label="Navegação do painel">
+            <button type="button" data-admin-section="overview" aria-label="Visão geral" title="Visão geral" aria-current="true">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"></path><path d="m19 9-5 5-4-4-5 5"></path></svg>
           </button>
-          <button type="button" data-admin-target="serverMetricsSection" aria-label="Recursos do Supabase" title="Recursos do Supabase">
+            <button type="button" data-admin-section="resources" aria-label="Recursos do Supabase" title="Recursos do Supabase">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"></rect><rect x="3" y="13" width="18" height="7" rx="2"></rect><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"></path></svg>
           </button>
-          <button type="button" data-admin-target="usersSection" aria-label="Usuários" title="Usuários">
+            <button type="button" data-admin-section="users" aria-label="Usuários" title="Usuários">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
           </button>
-          <button type="button" data-admin-target="userSearch" data-admin-focus="true" aria-label="Buscar usuário" title="Buscar usuário">
+            <button type="button" data-admin-section="users" data-admin-focus="true" aria-label="Buscar usuário" title="Buscar usuário">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
           </button>
         </nav>
         <div class="admin-toolbar">
           <div>
-            <h1 class="admin-title">Visão geral</h1>
-            <p class="admin-subtitle">Resumo do Clima Bom e gerenciamento de contas.</p>
+              <h1 id="dashboardTitle" class="admin-title">Visão geral</h1>
+              <p id="dashboardSubtitle" class="admin-subtitle">Resumo do Clima Bom e gerenciamento de contas.</p>
           </div>
           <div class="admin-toolbar-actions">
             <button id="changePasswordButton" class="admin-button admin-neutral" type="button">Trocar minha senha</button>
@@ -321,9 +336,10 @@
     function setAdminTheme(theme, persist = false) {
       const isDark = theme === 'dark';
       document.documentElement.dataset.adminTheme = isDark ? 'dark' : 'light';
-      themeToggle.textContent = isDark ? 'Modo claro' : 'Modo escuro';
+      const themeAction = isDark ? 'Ativar modo claro' : 'Ativar modo escuro';
       themeToggle.setAttribute('aria-pressed', String(isDark));
-      themeToggle.setAttribute('aria-label', isDark ? 'Ativar modo claro' : 'Ativar modo escuro');
+      themeToggle.setAttribute('aria-label', themeAction);
+      themeToggle.title = themeAction;
       if (persist) {
         try {
           localStorage.setItem('clima-bom-admin-theme', isDark ? 'dark' : 'light');
@@ -339,18 +355,45 @@
       setAdminTheme(nextTheme, true);
     });
 
-    byId('adminMobileNav').addEventListener('click', (event) => {
-      const button = event.target.closest('button[data-admin-target]');
-      if (!button) return;
-      const target = byId(button.dataset.adminTarget);
-      if (!target) {
-        console.error('O destino do atalho do painel não foi encontrado:', button.dataset.adminTarget);
+    function setDashboardSection(section, focusSearch = false) {
+      const sections = {
+        overview: {
+          title: 'Visão geral',
+          subtitle: 'Resumo do Clima Bom e gerenciamento de contas.',
+        },
+        resources: {
+          title: 'Recursos do Supabase',
+          subtitle: 'Acompanhe presença online e utilização dos recursos do servidor.',
+        },
+        users: {
+          title: 'Usuários',
+          subtitle: 'Pesquise contas e gerencie anúncios por categoria.',
+        },
+      };
+      const selectedSection = sections[section];
+      if (!selectedSection) {
+        console.error('A seção do painel não existe:', section);
         return;
       }
-      byId('adminMobileNav').querySelectorAll('button').forEach((item) => item.removeAttribute('aria-current'));
-      button.setAttribute('aria-current', 'true');
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      if (button.dataset.adminFocus === 'true') target.focus({ preventScroll: true });
+
+      byId('dashboardView').dataset.adminSection = section;
+      byId('dashboardTitle').textContent = selectedSection.title;
+      byId('dashboardSubtitle').textContent = selectedSection.subtitle;
+      byId('adminMobileNav').querySelectorAll('button').forEach((button) => {
+        button.removeAttribute('aria-current');
+        if (button.dataset.adminSection === section && button.dataset.adminFocus !== 'true') {
+          button.setAttribute('aria-current', 'true');
+        }
+      });
+
+      if (window.matchMedia('(max-width: 900px)').matches) window.scrollTo(0, 0);
+      if (focusSearch) byId('userSearch').focus();
+    }
+
+    byId('adminMobileNav').addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-admin-section]');
+      if (!button) return;
+      setDashboardSection(button.dataset.adminSection, button.dataset.adminFocus === 'true');
     });
 
     function showMessage(element, message, isError = false) {
@@ -689,6 +732,7 @@
       showMessage(byId('dashboardMessage'), '');
       byId('loginView').hidden = true;
       byId('dashboardView').hidden = false;
+      setDashboardSection('overview');
       byId('signOutButton').hidden = false;
       try {
         const { data: userData, error: authError } = await supabaseClient.auth.getUser();
