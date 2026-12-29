@@ -699,6 +699,7 @@
       border: 1px solid var(--border);
       border-radius: 14px;
       background: var(--surface);
+      font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
       font-size: 26px;
       transition: border-color 0.15s ease, background-color 0.15s ease;
     }
@@ -1398,8 +1399,8 @@
             </button>
             <div id="profilePhotoOptions" class="hidden mt-2 rounded-xl border border-clima-border bg-white p-3">
               <div id="profileAnimalChoices" class="flex flex-wrap gap-1.5" role="group" aria-label="Escolha um avatar de animal"></div>
-              <input id="profilePhotoInput" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="uploadProfilePhoto(event)" />
-              <button id="profilePhotoGalleryButton" type="button" onclick="document.getElementById('profilePhotoInput').click()" class="mt-3 rounded-lg bg-clima-purple px-3 py-2 text-xs font-semibold text-white hover:opacity-90">
+              <input id="profilePhotoInput" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" tabindex="-1" aria-hidden="true" onchange="uploadProfilePhoto(event)" />
+              <button id="profilePhotoGalleryButton" type="button" onclick="openProfilePhotoPicker()" class="mt-3 rounded-lg bg-clima-purple px-3 py-2 text-xs font-semibold text-white hover:opacity-90">
                 Escolher foto da galeria
               </button>
               <p class="mt-2 text-[11px] text-clima-muted">JPEG, PNG ou WEBP • até 5 MB • foto otimizada antes de salvar.</p>
@@ -2388,9 +2389,15 @@
       document.getElementById('profilePhotoButton').setAttribute('aria-expanded', String(isExpanded));
     }
 
+    function openProfilePhotoPicker() {
+      const input = document.getElementById('profilePhotoInput');
+      if (!input.disabled) input.click();
+    }
+
     function setProfilePhotoControlsDisabled(disabled) {
       document.getElementById('profilePhotoButton').disabled = disabled;
       document.getElementById('profilePhotoGalleryButton').disabled = disabled;
+      document.getElementById('profilePhotoInput').disabled = disabled;
     }
 
     async function loadAccountProfile() {
@@ -2833,7 +2840,7 @@
         showToast(
           signOutFailed
             ? 'Conta excluída. Feche e abra a página para encerrar a sessão local.'
-            : 'Conta, anúncios, fotos e dados excluídos do servidor.',
+            : 'Conta e e-mail removidos; anúncios, fotos e demais dados excluídos do servidor.',
           signOutFailed ? 'error' : 'success'
         );
       } catch (error) {
@@ -3911,6 +3918,7 @@
             document.getElementById('databaseStatus').textContent = cloudSchemaError;
             showToast(cloudSchemaError, 'error');
           }
+          updateAuthUI();
           await loadCloudAds();
         } catch (error) {
           console.error('Falha ao carregar anúncios online:', error);

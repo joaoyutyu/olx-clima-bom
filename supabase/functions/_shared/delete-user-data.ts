@@ -70,16 +70,57 @@ async function removeStorageObjects(
   }
 }
 
+async function listUserOwnedStorageObjects(
+  adminClient: ReturnType<typeof createClient>,
+  userId: string,
+) {
+  const { data: objects, error } = await adminClient.rpc("admin_user_storage_objects", {
+    target_user_id: userId,
+  });
+  if (error) {
+    console.error("Falha ao localizar arquivos pertencentes à conta:", error);
+    throw new Error("Não foi possível localizar todos os arquivos da conta. Tente novamente.");
+  }
+
+  const pathsByBucket = new Map<string, Set<string>>();
+  for (const object of objects || []) {
+    if (
+      !object ||
+      typeof object.bucket_id !== "string" ||
+      !object.bucket_id ||
+      typeof object.name !== "string" ||
+      !object.name
+    ) {
+      throw new Error("Um dos arquivos da conta tem dados inválidos.");
+    }
+    const paths = pathsByBucket.get(object.bucket_id) || new Set<string>();
+    paths.add(object.name);
+    pathsByBucket.set(object.bucket_id, paths);
+  }
+  return pathsByBucket;
+}
+
 export async function deleteUserData(
   adminClient: ReturnType<typeof createClient>,
   userId: string,
 ) {
-  const [adPhotoPaths, profilePhotoPaths] = await Promise.all([
+  const [adPhotoPaths, profilePhotoPaths, ownedStoragePaths] = await Promise.all([
     listUserStorageObjects(adminClient, STORAGE_BUCKETS[0], userId),
     listUserStorageObjects(adminClient, STORAGE_BUCKETS[1], userId),
+    listUserOwnedStorageObjects(adminClient, userId),
   ]);
-  await removeStorageObjects(adminClient, STORAGE_BUCKETS[0], adPhotoPaths);
-  await removeStorageObjects(adminClient, STORAGE_BUCKETS[1], profilePhotoPaths);
+  const storagePaths = new Map<string, Set<string>>([
+    [STORAGE_BUCKETS[0], new Set(adPhotoPaths)],
+    [STORAGE_BUCKETS[1], new Set(profilePhotoPaths)],
+  ]);
+  for (const [bucket, paths] of ownedStoragePaths) {
+    const bucketPaths = storagePaths.get(bucket) || new Set<string>();
+    for (const path of paths) bucketPaths.add(path);
+    storagePaths.set(bucket, bucketPaths);
+  }
+  for (const [bucket, paths] of storagePaths) {
+    await removeStorageObjects(adminClient, bucket, [...paths]);
+  }
 
   const adIds: string[] = [];
   for (let offset = 0; ; offset += ROW_PAGE_SIZE) {
@@ -133,7 +174,7 @@ export async function deleteUserData(
     throw new Error("Não foi possível remover o perfil da conta.");
   }
 
-  const { error: authDeleteError } = await adminClient.auth.admin.deleteUser(userId);
+  const { error: authDeleteError } = await adminClient.auth.admin.deleteUser(userId, false);
   if (authDeleteError) {
     console.error("Falha ao remover a conta de autenticação:", authDeleteError);
     throw new Error("Os dados foram removidos, mas não foi possível excluir a conta. Tente novamente.");

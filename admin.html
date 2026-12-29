@@ -100,11 +100,28 @@
     .admin-user-email { overflow-wrap: anywhere; font-size: 13px; font-weight: 700; }
     .admin-user-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
     .admin-user-ads { min-width: 0; padding: 14px; border: 1px solid var(--admin-border); border-radius: 14px; background: var(--admin-surface-soft); }
-    .admin-ad-category + .admin-ad-category { margin-top: 16px; }
-    .admin-ad-category-title { color: var(--admin-accent); font-size: 13px; font-weight: 800; }
+    .admin-ad-category + .admin-ad-category { margin-top: 12px; }
+    .admin-ad-category { padding: 11px; border: 1px solid var(--admin-border); border-radius: 12px; background: var(--admin-surface); }
+    .admin-products-head, .admin-ad-category-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+    .admin-products-head { margin-bottom: 12px; }
+    .admin-products-title { font-size: 15px; font-weight: 800; }
+    .admin-products-count, .admin-ad-category-count { color: var(--admin-muted); font-size: 11px; white-space: nowrap; }
+    .admin-ad-category-title { color: var(--admin-text); font-size: 13px; font-weight: 800; }
     .admin-ad-list { display: grid; gap: 8px; margin-top: 8px; }
-    .admin-ad-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; min-width: 0; padding: 12px; border: 1px solid var(--admin-border); border-radius: 12px; background: var(--admin-surface); }
-    .admin-ad-title { overflow-wrap: anywhere; font-size: 13px; font-weight: 700; }
+    .admin-ad-item { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-width: 0; padding: 9px; border: 1px solid var(--admin-border); border-radius: 12px; background: var(--admin-surface-soft); }
+    .admin-ad-thumb { position: relative; display: grid; width: 54px; height: 54px; place-items: center; overflow: hidden; border-radius: 10px; background: var(--admin-surface); color: var(--admin-muted); }
+    .admin-ad-thumb svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
+    .admin-ad-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .admin-ad-details { min-width: 0; }
+    .admin-ad-title { overflow: hidden; font-size: 13px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+    .admin-ad-meta { overflow: hidden; margin-top: 2px; color: var(--admin-muted); font-size: 11px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+    .admin-ad-item .admin-button { min-height: 36px; padding: 8px 10px; white-space: nowrap; }
+    .admin-ad-pending { color: var(--admin-muted); font-size: 10px; text-align: center; }
+    .admin-mobile-nav { display: none; }
+    .admin-mobile-nav button { display: grid; width: 48px; height: 44px; place-items: center; justify-self: center; border: 0; border-radius: 11px; background: transparent; color: var(--admin-muted); }
+    .admin-mobile-nav button[aria-current="true"] { background: var(--admin-accent-soft); color: var(--admin-accent); }
+    .admin-mobile-nav svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
+    #statsCards, #serverMetricsSection, #usersSection, #userSearch { scroll-margin-top: 78px; }
     .admin-alert { margin-top: 16px; padding: 11px 13px; border-radius: 11px; font-size: 13px; line-height: 1.5; }
     .admin-alert-error { color: var(--admin-danger); background: var(--admin-danger-soft); }
     .admin-alert-info { color: var(--admin-accent); background: var(--admin-accent-soft); }
@@ -113,6 +130,7 @@
       .admin-shell { width: min(100% - 32px, 760px); padding-top: 18px; }
       .admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .admin-toolbar { align-items: flex-start; }
+      .admin-mobile-nav { position: sticky; top: 0; z-index: 20; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: calc(100% + 32px); margin: 0 -16px 14px; padding: 7px 12px; border-bottom: 1px solid var(--admin-border); background: var(--admin-surface); }
     }
     @media (max-width: 600px) {
       .admin-shell { width: calc(100% - 24px); padding: 12px 0 24px; }
@@ -133,8 +151,13 @@
       .admin-user-actions { justify-content: flex-start; }
       .admin-user-actions .admin-button { flex: 1; }
       .admin-user-ads { padding: 10px; }
-      .admin-ad-item { grid-template-columns: 1fr; align-items: stretch; }
-      .admin-ad-item .admin-button { width: 100%; }
+      .admin-mobile-nav { width: calc(100% + 24px); margin: 0 -12px 12px; }
+      .admin-ad-category { padding: 9px; }
+      .admin-ad-item { grid-template-columns: 48px minmax(0, 1fr) auto; gap: 8px; padding: 8px; }
+      .admin-ad-thumb { width: 48px; height: 48px; }
+      .admin-ad-title { font-size: 12px; }
+      .admin-ad-meta { font-size: 10px; }
+      .admin-ad-item .admin-button { min-height: 34px; padding: 7px 8px; font-size: 11px; }
       .admin-pagination { justify-content: space-between; }
     }
     @media (max-width: 360px) {
@@ -146,6 +169,10 @@
       .admin-panel { padding: 13px; }
       .admin-stat { padding: 10px; }
       .admin-stat-label { font-size: 11px; }
+      .admin-mobile-nav { width: calc(100% + 18px); margin: 0 -9px 10px; padding-right: 8px; padding-left: 8px; }
+      .admin-ad-item { grid-template-columns: 42px minmax(0, 1fr); }
+      .admin-ad-thumb { width: 42px; height: 42px; }
+      .admin-ad-item > :last-child { grid-column: 2; justify-self: start; }
     }
   </style>
 </head>
@@ -174,6 +201,20 @@
       </section>
 
       <section id="dashboardView" hidden>
+        <nav id="adminMobileNav" class="admin-mobile-nav" aria-label="Atalhos do painel">
+          <button type="button" data-admin-target="statsCards" aria-label="Resumo" title="Resumo" aria-current="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"></path><path d="m19 9-5 5-4-4-5 5"></path></svg>
+          </button>
+          <button type="button" data-admin-target="serverMetricsSection" aria-label="Recursos do Supabase" title="Recursos do Supabase">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"></rect><rect x="3" y="13" width="18" height="7" rx="2"></rect><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"></path></svg>
+          </button>
+          <button type="button" data-admin-target="usersSection" aria-label="Usuários" title="Usuários">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+          </button>
+          <button type="button" data-admin-target="userSearch" data-admin-focus="true" aria-label="Buscar usuário" title="Buscar usuário">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
+          </button>
+        </nav>
         <div class="admin-toolbar">
           <div>
             <h1 class="admin-title">Visão geral</h1>
@@ -187,7 +228,7 @@
         <p id="dashboardMessage" class="admin-alert" role="status" hidden></p>
 
         <div id="statsCards" class="admin-stats"></div>
-        <section class="admin-panel admin-users" style="margin-bottom:20px">
+        <section id="serverMetricsSection" class="admin-panel admin-users" style="margin-bottom:20px">
           <div class="admin-users-head">
             <div>
               <h2>Visitantes e recursos do Supabase</h2>
@@ -234,7 +275,7 @@
           </div>
           <p id="metricsMessage" class="admin-alert" role="status" hidden></p>
         </section>
-        <section class="admin-panel admin-users">
+        <section id="usersSection" class="admin-panel admin-users">
           <div class="admin-users-head">
             <div>
               <h2>Usuários</h2>
@@ -296,6 +337,20 @@
     themeToggle.addEventListener('click', () => {
       const nextTheme = document.documentElement.dataset.adminTheme === 'dark' ? 'light' : 'dark';
       setAdminTheme(nextTheme, true);
+    });
+
+    byId('adminMobileNav').addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-admin-target]');
+      if (!button) return;
+      const target = byId(button.dataset.adminTarget);
+      if (!target) {
+        console.error('O destino do atalho do painel não foi encontrado:', button.dataset.adminTarget);
+        return;
+      }
+      byId('adminMobileNav').querySelectorAll('button').forEach((item) => item.removeAttribute('aria-current'));
+      button.setAttribute('aria-current', 'true');
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (button.dataset.adminFocus === 'true') target.focus({ preventScroll: true });
     });
 
     function showMessage(element, message, isError = false) {
@@ -511,7 +566,9 @@
     }
 
     function renderUserAdsContent(ads, userId) {
-      if (!ads.length) return '<p class="admin-muted">Este usuário ainda não publicou anúncios.</p>';
+      const countLabel = `${ads.length.toLocaleString('pt-BR')} ${ads.length === 1 ? 'anúncio' : 'anúncios'}`;
+      const productsHeader = `<div class="admin-products-head"><h3 class="admin-products-title">Anúncios cadastrados</h3><span class="admin-products-count">${countLabel}</span></div>`;
+      if (!ads.length) return `${productsHeader}<p class="admin-muted">Este usuário ainda não publicou anúncios.</p>`;
       const categories = new Map();
       for (const ad of ads) {
         const category = ad.category || 'Sem categoria';
@@ -523,36 +580,43 @@
         pending: 'Pendente',
         blocked: 'Reprovado',
       };
-      return [...categories.entries()]
+      const categorySections = [...categories.entries()]
         .sort(([first], [second]) => first.localeCompare(second, 'pt-BR'))
-        .map(([category, categoryAds]) => `
-          <section class="admin-ad-category">
-            <h3 class="admin-ad-category-title">${escapeHtml(category)} · ${categoryAds.length}</h3>
-            <div class="admin-ad-list">
-              ${categoryAds.map((ad) => {
-                const price = Number(ad.price);
-                const priceLabel = ad.category === 'Serviços Locais'
-                  ? 'A combinar'
-                  : Number.isFinite(price)
-                  ? price === 0
-                    ? 'A combinar'
-                    : price.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
-                  : 'Preço indisponível';
-                const approved = ad.moderationStatus === 'approved';
-                return `<article class="admin-ad-item">
-                  <div>
-                    <p class="admin-ad-title">${escapeHtml(ad.title || 'Anúncio sem título')}</p>
-                    <p class="admin-muted">${escapeHtml(priceLabel)} · ${escapeHtml(ad.location || 'Local não informado')}</p>
-                    <p class="admin-muted">${escapeHtml(statusLabels[ad.moderationStatus] || 'Status desconhecido')} · ${escapeHtml(formatDate(ad.createdAt))}</p>
-                  </div>
-                  ${approved || ad.featured
-                    ? `<button class="admin-button ${ad.featured ? 'admin-primary' : 'admin-neutral'}" type="button" data-action="ad-featured" data-user-id="${escapeHtml(userId)}" data-ad-id="${escapeHtml(ad.id)}" data-featured="${Boolean(ad.featured)}">${ad.featured ? 'Remover destaque' : 'Destacar anúncio'}</button>`
-                    : '<span class="admin-muted">Pode destacar após aprovação</span>'}
-                </article>`;
-              }).join('')}
+        .map(([category, categoryAds]) => {
+          const adItems = categoryAds.map((ad) => {
+            const price = Number(ad.price);
+            const priceLabel = ad.category === 'Serviços Locais'
+              ? 'A combinar'
+              : Number.isFinite(price)
+              ? price === 0
+                ? 'A combinar'
+                : price.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+              : 'Preço indisponível';
+            const approved = ad.moderationStatus === 'approved';
+            return `<article class="admin-ad-item">
+              <div class="admin-ad-thumb" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><path d="m21 15-5-5L5 21"></path></svg>
+                ${ad.imageUrl ? `<img class="admin-ad-image" src="${escapeHtml(ad.imageUrl)}" alt="" loading="lazy" onerror="this.remove()">` : ''}
+              </div>
+              <div class="admin-ad-details">
+                <p class="admin-ad-title" title="${escapeHtml(ad.title || 'Anúncio sem título')}">${escapeHtml(ad.title || 'Anúncio sem título')}</p>
+                <p class="admin-ad-meta">${escapeHtml(priceLabel)} · ${escapeHtml(ad.location || 'Local não informado')}</p>
+                <p class="admin-ad-meta">${escapeHtml(statusLabels[ad.moderationStatus] || 'Status desconhecido')} · ${escapeHtml(formatDate(ad.createdAt))}</p>
+              </div>
+              ${approved || ad.featured
+                ? `<button class="admin-button ${ad.featured ? 'admin-primary' : 'admin-neutral'}" type="button" data-action="ad-featured" data-user-id="${escapeHtml(userId)}" data-ad-id="${escapeHtml(ad.id)}" data-featured="${Boolean(ad.featured)}">${ad.featured ? 'Remover destaque' : 'Destacar anúncio'}</button>`
+                : '<span class="admin-ad-pending">Após aprovação</span>'}
+            </article>`;
+          }).join('');
+          return `<section class="admin-ad-category">
+            <div class="admin-ad-category-head">
+              <h3 class="admin-ad-category-title">${escapeHtml(category)}</h3>
+              <span class="admin-ad-category-count">${categoryAds.length} ${categoryAds.length === 1 ? 'anúncio' : 'anúncios'}</span>
             </div>
-          </section>
-        `).join('');
+            <div class="admin-ad-list">${adItems}</div>
+          </section>`;
+        }).join('');
+      return `${productsHeader}${categorySections}`;
     }
 
     function renderUsers(users) {
@@ -780,10 +844,26 @@
             showMessage(byId('dashboardMessage'), 'Exclusão cancelada: a confirmação não corresponde.', true);
             return;
           }
-          await callAdmin({ action: 'delete-user', userId });
+          const result = await callAdmin({ action: 'delete-user', userId });
+          if (result.deleted !== true) throw new Error('O servidor não confirmou a exclusão da conta.');
           expandedUserIds.delete(userId);
           loadedUserAds.delete(userId);
-          showMessage(byId('dashboardMessage'), 'Ação concluída.');
+          button.closest('.admin-user-record')?.remove();
+          currentUsers = currentUsers.filter((user) => user.id !== userId);
+          const targetPage = !currentUsers.length && currentPage > 1 ? currentPage - 1 : currentPage;
+          try {
+            renderOverview(await callAdmin({ action: 'overview' }));
+            await loadUsers(targetPage);
+          } catch (refreshError) {
+            showMessage(
+              byId('dashboardMessage'),
+              `Conta excluída, mas não foi possível atualizar o painel: ${refreshError.message}`,
+              true,
+            );
+            return;
+          }
+          showMessage(byId('dashboardMessage'), 'A conta, o e-mail, os anúncios, as fotos e os dados foram excluídos.');
+          return;
         } else {
           return;
         }

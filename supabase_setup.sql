@@ -169,6 +169,22 @@ $$;
 revoke all on function public.admin_runtime_stats() from public, anon, authenticated;
 grant execute on function public.admin_runtime_stats() to service_role;
 
+create or replace function public.admin_user_storage_objects(target_user_id uuid)
+returns table(bucket_id text, name text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select objects.bucket_id, objects.name
+  from storage.objects as objects
+  where objects.owner_id = target_user_id::text
+     or objects.owner = target_user_id;
+$$;
+
+revoke all on function public.admin_user_storage_objects(uuid) from public, anon, authenticated;
+grant execute on function public.admin_user_storage_objects(uuid) to service_role;
+
 do $$
 begin
   if not exists (
