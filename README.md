@@ -21,6 +21,6 @@ O serviço `SUPABASE_SERVICE_ROLE_KEY` é fornecido pelo ambiente das Edge Funct
 
 As páginas registram sessões conectadas pelo Supabase Realtime Presence sem enviar dados pessoais. A contagem representa conexões de navegador, não pessoas únicas. CPU, memória, disco do servidor e conexões são exibidos como percentuais quando as métricas do projeto estão disponíveis; banco e arquivos do Storage aparecem como tamanhos, pois a API não fornece a quota aplicável para calcular esses percentuais.
 
-Na área de conta do anunciante autenticado, a opção “Pra vender mais” abre uma tela em tela cheia com dicas e contato pelo WhatsApp (82) 99386-9836. Os modais acompanham o histórico do navegador: o botão Voltar fecha a tela atual e retorna à anterior. A alteração de foto do perfil fica recolhida em uma opção compacta, no mesmo padrão das ações da conta.
+Na área de conta do anunciante autenticado, a opção “Pra vender mais” abre uma tela em tela cheia com dicas e contato pelo WhatsApp (82) 99386-9836. Os modais acompanham o histórico do navegador: o botão Voltar fecha a tela atual e retorna à anterior. A alteração de foto do perfil fica recolhida em uma opção compacta. A aba “Meus anúncios” agrupa as publicações por categoria e reorganiza os cards para celulares e tablets.
 
 Anúncios da categoria “Serviços Locais” sempre exibem “A combinar”; o formulário não solicita preço e salva o valor como zero.

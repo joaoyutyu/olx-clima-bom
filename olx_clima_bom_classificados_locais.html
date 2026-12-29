@@ -495,6 +495,155 @@
       flex: none;
     }
 
+    .account-ads-section {
+      display: grid;
+      gap: 12px;
+    }
+
+    .account-ads-heading,
+    .account-ads-category-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .account-ads-heading h3 {
+      color: var(--text);
+      font-size: 17px;
+      font-weight: 800;
+    }
+
+    .account-ads-count,
+    .account-ads-category-count {
+      flex: none;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .account-ads-category {
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+    }
+
+    .account-ads-category-heading {
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .account-ads-category-heading h4 {
+      min-width: 0;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+
+    .account-ads-list {
+      display: grid;
+      gap: 8px;
+      padding-top: 8px;
+    }
+
+    .account-ads-item {
+      display: grid;
+      grid-template-columns: 64px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      padding: 9px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface-soft);
+    }
+
+    .account-ads-image {
+      width: 64px;
+      height: 64px;
+      border-radius: 10px;
+      object-fit: cover;
+      background: var(--surface);
+      cursor: pointer;
+    }
+
+    .account-ads-image-disabled {
+      cursor: default;
+    }
+
+    .account-ads-details {
+      min-width: 0;
+    }
+
+    .account-ads-status-price {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px 8px;
+    }
+
+    .account-ads-price {
+      color: var(--brand-purple-text);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .account-ads-title {
+      margin-top: 3px;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.35;
+      overflow-wrap: anywhere;
+    }
+
+    .account-ads-meta,
+    .account-ads-reason {
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.4;
+      overflow-wrap: anywhere;
+    }
+
+    .account-ads-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .account-ads-action {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      min-height: 34px;
+      padding: 6px 9px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .account-ads-action:hover {
+      border-color: var(--brand-purple-text);
+    }
+
+    .account-ads-action-delete {
+      border-color: #ffd5da;
+      color: #c53043;
+    }
+
+    html[data-theme="dark"] .account-ads-action-delete {
+      border-color: #68414a;
+      background: #38252b;
+      color: #ff9aa4;
+    }
+
     #detailModal > div {
       border-radius: 0;
       max-height: 100dvh;
@@ -621,6 +770,32 @@
         padding: 14px;
       }
 
+      #savedModal > div {
+        max-height: 94vh;
+        max-height: 94dvh;
+      }
+
+      .account-ads-category {
+        padding: 10px;
+      }
+
+      .account-ads-item {
+        grid-template-columns: 56px minmax(0, 1fr) auto;
+        gap: 8px;
+        padding: 8px;
+      }
+
+      .account-ads-image {
+        width: 56px;
+        height: 56px;
+      }
+
+      .account-ads-action {
+        min-height: 32px;
+        padding: 5px 7px;
+        font-size: 10px;
+      }
+
       #themeToggle {
         width: 36px;
         height: 36px;
@@ -628,6 +803,19 @@
 
       .brand-logo-link {
         margin-left: -0.75rem;
+      }
+    }
+
+    @media (max-width: 380px) {
+      .account-ads-item {
+        grid-template-columns: 56px minmax(0, 1fr);
+      }
+
+      .account-ads-actions {
+        grid-column: 1 / -1;
+        justify-content: flex-end;
+        padding-top: 7px;
+        border-top: 1px solid var(--border);
       }
     }
   </style>
@@ -3186,52 +3374,81 @@
           return;
         }
 
-        container.innerHTML = myAds.map(ad => {
-          const status = ad.moderationStatus || 'approved';
-          const hasScheduledRetry = status === 'pending' && (ad.moderationReason || '').startsWith('Nova tentativa automática:');
-          const hasModerationError = status === 'pending' && Boolean(ad.moderationReason) && !hasScheduledRetry;
-          const statusLabel = status === 'approved'
-            ? 'Ativo'
-            : status === 'blocked'
-              ? 'Não aprovado'
-              : hasScheduledRetry
-                ? 'Em análise'
-                : hasModerationError
-                  ? 'Verificação pausada'
-                  : 'Verificando...';
-          const statusClass = status === 'approved'
-            ? 'bg-emerald-100 text-emerald-800'
-            : status === 'blocked'
-              ? 'bg-red-100 text-red-800'
-              : 'bg-amber-100 text-amber-800';
-          const statusReasonClass = hasScheduledRetry ? 'text-amber-700' : 'text-red-700';
-          const canOpen = status === 'approved';
+        const adsByCategory = new Map();
+        for (const ad of myAds) {
+          const category = ad.category || 'Sem categoria';
+          if (!adsByCategory.has(category)) adsByCategory.set(category, []);
+          adsByCategory.get(category).push(ad);
+        }
 
-          return `
-            <div class="bg-white rounded-xl border border-clima-border p-3 flex items-center gap-3 shadow-sm">
-              <img src="${getAdImages(ad)[0] || ad.image}" alt="" ${canOpen ? `onclick="closeSavedModal(); openDetailModal('${ad.id}')"` : ''} class="w-20 h-16 rounded-lg object-cover ${canOpen ? 'cursor-pointer' : ''} shrink-0 bg-gray-100" />
-              <div class="flex-1 min-w-0 ${canOpen ? 'cursor-pointer' : ''}" ${canOpen ? `onclick="closeSavedModal(); openDetailModal('${ad.id}')"` : ''}>
-                <div class="flex items-center gap-1.5">
-                  <span class="${statusClass} text-[10px] font-bold px-2 py-0.5 rounded-full">${statusLabel}</span>
-                  <p class="font-extrabold text-sm text-clima-dark">${formatAdPrice(ad)}</p>
-                </div>
-                <p class="text-xs font-medium text-gray-800 truncate mt-0.5">${ad.title}</p>
-                <p class="text-[11px] text-clima-muted mt-0.5">${ad.location} • ${ad.timeLabel}</p>
-                ${ad.moderationReason ? `<p class="text-[11px] ${statusReasonClass} mt-1">${ad.moderationReason}</p>` : ''}
+        const categorySections = [...adsByCategory.entries()]
+          .sort(([first], [second]) => first.localeCompare(second, 'pt-BR'))
+          .map(([category, categoryAds]) => `
+            <section class="account-ads-category">
+              <header class="account-ads-category-heading">
+                <h4>${escapeHtml(category)}</h4>
+                <span class="account-ads-category-count">${categoryAds.length} ${categoryAds.length === 1 ? 'anúncio' : 'anúncios'}</span>
+              </header>
+              <div class="account-ads-list">
+                ${categoryAds.map(ad => {
+                  const status = ad.moderationStatus || 'approved';
+                  const hasScheduledRetry = status === 'pending' && (ad.moderationReason || '').startsWith('Nova tentativa automática:');
+                  const hasModerationError = status === 'pending' && Boolean(ad.moderationReason) && !hasScheduledRetry;
+                  const statusLabel = status === 'approved'
+                    ? 'Ativo'
+                    : status === 'blocked'
+                      ? 'Não aprovado'
+                      : hasScheduledRetry
+                        ? 'Em análise'
+                        : hasModerationError
+                          ? 'Verificação pausada'
+                          : 'Verificando...';
+                  const statusClass = status === 'approved'
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : status === 'blocked'
+                      ? 'bg-red-100 text-red-800'
+                      : 'bg-amber-100 text-amber-800';
+                  const statusReasonClass = hasScheduledRetry ? 'text-amber-700' : 'text-red-700';
+                  const canOpen = status === 'approved';
+                  const safeAdId = escapeHtml(ad.id);
+                  const safeTitle = escapeHtml(ad.title || 'Anúncio sem título');
+                  const image = getAdImages(ad)[0] || ad.image || getCategoryPlaceholder(category, (ad.title || '').slice(0, 18));
+                  const openDetails = `closeSavedModal(); openDetailModal('${safeAdId}')`;
+
+                  return `<article class="account-ads-item">
+                    <img src="${escapeHtml(image)}" alt="${safeTitle}" ${canOpen ? `onclick="${openDetails}"` : ''} class="account-ads-image ${canOpen ? '' : 'account-ads-image-disabled'}" />
+                    <div class="account-ads-details ${canOpen ? 'cursor-pointer' : ''}" ${canOpen ? `onclick="${openDetails}"` : ''}>
+                      <div class="account-ads-status-price">
+                        <span class="${statusClass} text-[10px] font-bold px-2 py-0.5 rounded-full">${statusLabel}</span>
+                        <span class="account-ads-price">${escapeHtml(formatAdPrice(ad))}</span>
+                      </div>
+                      <h5 class="account-ads-title">${safeTitle}</h5>
+                      <p class="account-ads-meta">${escapeHtml(ad.location || 'Local não informado')} · ${escapeHtml(ad.timeLabel || '')}</p>
+                      ${ad.moderationReason ? `<p class="account-ads-reason ${statusReasonClass}">${escapeHtml(ad.moderationReason)}</p>` : ''}
+                    </div>
+                    <div class="account-ads-actions">
+                      <button type="button" onclick="openCreateModal('${safeAdId}')" class="account-ads-action" aria-label="Editar anúncio ${safeTitle}">
+                        <i data-lucide="pencil" class="w-3.5 h-3.5"></i><span>Editar</span>
+                      </button>
+                      <button type="button" onclick="deleteMyAd('${safeAdId}')" class="account-ads-action account-ads-action-delete" aria-label="Excluir anúncio ${safeTitle}">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i><span>Excluir</span>
+                      </button>
+                    </div>
+                  </article>`;
+                }).join('')}
               </div>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <button onclick="openCreateModal('${ad.id}')" class="px-2.5 py-2 rounded-lg border border-clima-border text-clima-purple hover:bg-purple-50 text-xs font-semibold flex items-center gap-1 transition-colors" title="Editar anúncio">
-                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-                  <span class="hidden sm:inline">Editar</span>
-                </button>
-                <button onclick="deleteMyAd('${ad.id}')" class="px-2.5 py-2 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-xs font-semibold flex items-center gap-1 transition-colors" title="Excluir anúncio">
-                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                  <span class="hidden sm:inline">Excluir</span>
-                </button>
-              </div>
-            </div>
-          `;
-        }).join('');
+            </section>
+          `).join('');
+
+        container.innerHTML = `
+          <section class="account-ads-section" aria-label="Anúncios cadastrados">
+            <header class="account-ads-heading">
+              <h3>Anúncios cadastrados</h3>
+              <span class="account-ads-count">${myAds.length} ${myAds.length === 1 ? 'anúncio' : 'anúncios'}</span>
+            </header>
+            ${categorySections}
+          </section>
+        `;
       }
       lucide.createIcons();
     }
