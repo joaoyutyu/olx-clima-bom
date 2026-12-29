@@ -924,11 +924,25 @@
           const planLabel = plan === 'partner' ? 'Loja Parceira' : 'Loja Grátis';
           const confirmation = plan === 'partner'
             ? `Ativar a Loja Parceira para ${currentUsers.find((user) => user.id === userId)?.email || 'esta conta'}? Confirme que a contratação foi validada.`
-            : `Desativar a Loja Parceira e voltar ao limite de 3 anúncios para ${currentUsers.find((user) => user.id === userId)?.email || 'esta conta'}? As turbinadas ativas serão encerradas.`;
+            : `Desativar a Loja Parceira para ${currentUsers.find((user) => user.id === userId)?.email || 'esta conta'}? Os 3 anúncios mais recentes serão mantidos; os demais e suas fotos serão excluídos permanentemente. Destaques e turbinadas ativas serão encerrados.`;
           if (!window.confirm(confirmation)) return;
-          await callAdmin({ action: 'set-account-plan', userId, plan });
+          const result = await callAdmin({ action: 'set-account-plan', userId, plan });
+          loadedUserAds.delete(userId);
           renderUsers(currentUsers.map((user) => user.id === userId ? { ...user, plan } : user));
-          showMessage(byId('dashboardMessage'), `Plano atualizado para ${planLabel}.`);
+          let adsReloadError = null;
+          if (expandedUserIds.has(userId)) {
+            try {
+              await loadUserAds(userId);
+            } catch (error) {
+              adsReloadError = error;
+            }
+          }
+          const messages = [result.downgradedFromPartner
+            ? `Parceria desativada. ${result.retainedAds} anúncios mais recentes mantidos e ${result.deletedAds} excedentes removidos.`
+            : `Plano atualizado para ${planLabel}.`];
+          if (result.storageCleanupWarning) messages.push(result.storageCleanupWarning);
+          if (adsReloadError) messages.push('Não foi possível atualizar a lista de anúncios no painel.');
+          showMessage(byId('dashboardMessage'), messages.join(' '), Boolean(result.storageCleanupWarning || adsReloadError));
           return;
         }
         if (button.dataset.action === 'ad-featured') {

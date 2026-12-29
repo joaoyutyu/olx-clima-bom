@@ -2062,8 +2062,9 @@
       const hasVerifiedPlan = Boolean(currentUser && accountPlanLoaded);
       status.classList.toggle('hidden', !hasVerifiedPlan);
       if (!hasVerifiedPlan) return;
-      const planLabel = currentAccountPlan === 'partner' ? 'Loja Parceira' : 'Loja Grátis';
-      status.textContent = `Plano ativo nesta conta: ${planLabel}.`;
+      status.textContent = currentAccountPlan === 'partner'
+        ? 'Plano ativo nesta conta: Loja Parceira.'
+        : 'Plano atual: Loja Grátis.';
     }
 
     function updatePartnerDashboardButton() {
@@ -2502,8 +2503,7 @@
               />
               <!-- Badges -->
               <div class="absolute top-2 left-2 flex flex-col gap-1">
-                ${ad.featured ? `<span class="bg-amber-400 text-amber-950 text-[10px] font-extrabold uppercase tracking-wide px-2 py-0.5 rounded-full shadow-sm">Destaque</span>` : ''}
-                ${ad.boosted ? `<span class="bg-clima-purple text-white text-[10px] font-extrabold uppercase tracking-wide px-2 py-0.5 rounded-full shadow-sm">Turbinado</span>` : ''}
+                ${ad.featured ? `<span class="bg-amber-400 text-amber-950 text-[10px] font-extrabold uppercase tracking-wide px-2 py-0.5 rounded-full shadow-sm">Destaque</span>` : !ad.featured && ad.boosted ? `<span class="bg-clima-purple text-white text-[10px] font-extrabold uppercase tracking-wide px-2 py-0.5 rounded-full shadow-sm">Destaque</span>` : ''}
                 ${isMine ? `<span class="bg-clima-green text-white text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full shadow-sm">Seu anúncio</span>` : ''}
               </div>
               <!-- Favorite Button -->
@@ -2626,7 +2626,7 @@
       updateDetailImage(ad);
       document.getElementById('detailCategoryBadge').textContent = ad.category;
       const featuredBadge = document.getElementById('detailFeaturedBadge');
-      featuredBadge.textContent = ad.featured ? 'Destaque' : 'Turbinado';
+      featuredBadge.textContent = 'Destaque';
       featuredBadge.classList.toggle('hidden', !ad.featured && !ad.boosted);
       document.getElementById('detailPrice').textContent = formatAdPrice(ad);
       document.getElementById('detailTitle').textContent = ad.title;
@@ -3717,7 +3717,7 @@
           hour: '2-digit',
           minute: '2-digit'
         }).format(new Date(activeBoost.expires_at));
-        return `<p class="text-[10px] font-semibold text-clima-purple">Turbinado até ${expiration}</p>`;
+        return `<p class="text-[10px] font-semibold text-clima-purple">Destaque até ${expiration}</p>`;
       }
 
       const usage = getPartnerBoostUsage();
@@ -3776,7 +3776,7 @@
           return;
         }
 
-        showToast(`Anúncio turbinado por ${duration} ${duration === 1 ? 'dia' : 'dias'}.`);
+        showToast(`Anúncio destacado por ${duration} ${duration === 1 ? 'dia' : 'dias'}.`);
         try {
           await Promise.all([loadFeaturedAds(), loadAccountBoosts()]);
           applyFilters();
