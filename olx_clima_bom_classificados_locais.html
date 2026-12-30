@@ -1537,7 +1537,7 @@
             </label>
           </div>
           <div id="imagePreviewGrid" class="grid grid-cols-3 gap-2 mt-2"></div>
-          <p id="imageHelp" class="text-[11px] text-clima-muted mt-1">Escolha até 3 fotos. Toque no X para remover uma foto. Sem foto, usamos uma capa ilustrativa. Anúncios e fotos são públicos; só a conta autora pode gerenciar o anúncio.</p>
+          <p id="imageHelp" class="text-[11px] text-clima-muted mt-1">Fotos quadradas (1:1), ideal 1200 x 1200 px. Escolha até 3 fotos (JPG, PNG, WEBP ou GIF). Até 5 MB por foto online ou 1 MB no modo local. O cartão pode cortar as bordas; centralize o assunto. Sem foto, usamos uma capa ilustrativa. Anúncios e fotos são públicos; só a conta autora pode gerenciar o anúncio.</p>
         </div>
 
         <!-- Submit -->
@@ -1597,7 +1597,7 @@
               <button id="profilePhotoGalleryButton" type="button" onclick="openProfilePhotoPicker()" class="rounded-lg bg-clima-purple px-3 py-2 text-xs font-semibold text-white hover:opacity-90">
                 Escolher foto da galeria
               </button>
-              <p class="mt-2 text-[11px] text-clima-muted">JPEG, PNG ou WEBP • até 5 MB • foto otimizada antes de salvar.</p>
+              <p class="mt-2 text-[11px] text-clima-muted">Quadrada (1:1), ideal 400 x 400 px • JPEG, PNG ou WEBP • até 5 MB • foto otimizada antes de salvar.</p>
             </div>
             <p id="accountProfileStatus" class="hidden mt-2 text-xs text-clima-muted" role="status"></p>
           </section>
@@ -3301,7 +3301,7 @@
       document.getElementById('adSeller').value = ad ? ad.seller : '';
       document.getElementById('adPhone').value = ad ? ad.phone : '';
       document.getElementById('submitAdLabel').textContent = ad ? 'Salvar alterações' : 'Publicar anúncio grátis';
-      document.getElementById('imageHelp').textContent = `Escolha até ${MAX_AD_IMAGES} fotos (${isCloudConfigured() ? '5 MB' : '1 MB'} cada). Toque no X para remover uma foto.`;
+      document.getElementById('imageHelp').textContent = `Formato quadrado (1:1), ideal 1200 x 1200 px. Escolha até ${MAX_AD_IMAGES} fotos (JPG, PNG, WEBP ou GIF; ${isCloudConfigured() ? '5 MB' : '1 MB'} cada). O cartão pode cortar as bordas; centralize o assunto. Toque no X para remover uma foto.`;
       renderImagePreviews();
       const modal = document.getElementById('createModal');
       modal.classList.remove('hidden');

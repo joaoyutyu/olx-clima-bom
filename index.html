@@ -434,7 +434,7 @@
       overflow-wrap: anywhere;
     }
 
-    #profilePhotoOptions {
+    #profileSettingsOptions {
       min-width: 0;
       overflow-wrap: anywhere;
     }
@@ -864,6 +864,85 @@
       height: 100%;
       max-width: 100%;
       max-height: 100%;
+      object-fit: cover;
+    }
+
+    .public-profile-banner {
+      position: relative;
+      flex: 0 0 auto;
+      height: 13rem;
+      overflow: hidden;
+      background: linear-gradient(135deg, #341d91, #312e81, #008b5c);
+    }
+
+    .public-profile-banner-image {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .public-profile-banner-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to top, rgba(0, 0, 0, 0.72), rgba(0, 0, 0, 0.08));
+    }
+
+    .public-profile-banner-close {
+      position: absolute;
+      z-index: 20;
+      top: 1rem;
+      right: 1rem;
+      border-radius: 9999px;
+      background: rgba(0, 0, 0, 0.3);
+      padding: 0.5rem;
+      color: #fff;
+    }
+
+    .public-profile-banner-content {
+      position: absolute;
+      z-index: 10;
+      right: 1rem;
+      bottom: 1.25rem;
+      left: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      min-width: 0;
+    }
+
+    .public-profile-banner-name {
+      overflow-wrap: anywhere;
+      color: #fff;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+    }
+
+    @media (min-width: 640px) {
+      .public-profile-banner {
+        height: 15rem;
+      }
+
+      .public-profile-banner-content {
+        right: 2rem;
+        bottom: 1.5rem;
+        left: 2rem;
+      }
+    }
+
+    .profile-banner-preview {
+      position: relative;
+      display: block;
+      width: 64px;
+      height: 40px;
+      overflow: hidden;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #341d91, #1d4ed8, #00a859);
+    }
+
+    .profile-banner-preview img {
+      width: 100%;
+      height: 100%;
       object-fit: cover;
     }
 
@@ -1577,7 +1656,7 @@
             </label>
           </div>
           <div id="imagePreviewGrid" class="grid grid-cols-3 gap-2 mt-2"></div>
-          <p id="imageHelp" class="text-[11px] text-clima-muted mt-1">Escolha até 3 fotos. Toque no X para remover uma foto. Sem foto, usamos uma capa ilustrativa. Anúncios e fotos são públicos; só a conta autora pode gerenciar o anúncio.</p>
+          <p id="imageHelp" class="text-[11px] text-clima-muted mt-1">Fotos quadradas (1:1), ideal 1200 x 1200 px. Escolha até 3 fotos (JPG, PNG, WEBP ou GIF). Até 5 MB por foto online ou 1 MB no modo local. O cartão pode cortar as bordas; centralize o assunto. Sem foto, usamos uma capa ilustrativa. Anúncios e fotos são públicos; só a conta autora pode gerenciar o anúncio.</p>
         </div>
 
         <!-- Submit -->
@@ -1623,23 +1702,51 @@
           <span class="profile-active-dot" role="img" aria-label="Conta ativa"></span>
         </div>
         <div id="accountManagePanel" class="profile-panel hidden">
-          <section aria-label="Foto do perfil">
-            <button id="profilePhotoButton" type="button" onclick="toggleProfilePhotoOptions()" class="profile-action" aria-expanded="false" aria-controls="profilePhotoOptions">
+          <section aria-label="Editar perfil">
+            <button id="profileSettingsButton" type="button" onclick="toggleProfileSettings()" class="profile-action" aria-expanded="false" aria-controls="profileSettingsOptions">
               <span id="accountProfileAvatar" class="public-profile-avatar !h-10 !w-10 !border-0 !text-xl shrink-0" aria-hidden="true">🦁</span>
               <span class="profile-action-copy">
-                <span class="profile-action-title">Foto do perfil</span>
-                <span class="profile-action-description">Escolha uma foto da galeria.</span>
+                <span class="profile-action-title">Editar perfil</span>
+                <span class="profile-action-description">Altere seu nome, foto e banner.</span>
               </span>
               <i data-lucide="chevron-down" class="profile-action-arrow"></i>
             </button>
-            <div id="profilePhotoOptions" class="hidden mt-2 rounded-xl border border-clima-border bg-white p-3">
+            <div id="profileSettingsOptions" class="hidden mt-2 rounded-xl border border-clima-border bg-white p-3">
+              <form id="accountNameForm" onsubmit="saveAccountName(event)" class="rounded-xl border border-clima-border bg-white p-3">
+                <label for="accountDisplayName" class="block text-xs font-semibold text-clima-dark">Nome da conta</label>
+                <div class="mt-2 flex gap-2">
+                  <input id="accountDisplayName" type="text" autocomplete="name" minlength="2" maxlength="80" required class="auth-input min-w-0 flex-1 rounded-lg px-3 py-2 text-sm outline-none" placeholder="Seu nome" />
+                  <button id="saveAccountNameButton" type="submit" class="shrink-0 rounded-lg bg-clima-purple px-3 py-2 text-xs font-semibold text-white hover:opacity-90">Salvar</button>
+                </div>
+                <p id="accountNameStatus" class="hidden mt-2 text-xs" role="status"></p>
+              </form>
               <input id="profilePhotoInput" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" tabindex="-1" aria-hidden="true" onchange="uploadProfilePhoto(event)" />
-              <button id="profilePhotoGalleryButton" type="button" onclick="openProfilePhotoPicker()" class="rounded-lg bg-clima-purple px-3 py-2 text-xs font-semibold text-white hover:opacity-90">
-                Escolher foto da galeria
-              </button>
-              <p class="mt-2 text-[11px] text-clima-muted">JPEG, PNG ou WEBP • até 5 MB • foto otimizada antes de salvar.</p>
+              <div class="mt-3 flex items-center justify-between gap-3 rounded-xl border border-clima-border p-3">
+                <div class="min-w-0">
+                  <p class="text-xs font-semibold text-clima-dark">Foto do perfil</p>
+                  <p class="mt-1 text-[11px] text-clima-muted">Quadrada (1:1), ideal 400 x 400 px • JPEG, PNG ou WEBP • até 5 MB.</p>
+                </div>
+                <button id="profilePhotoGalleryButton" type="button" onclick="openProfilePhotoPicker()" class="shrink-0 rounded-lg bg-clima-purple px-3 py-2 text-xs font-semibold text-white hover:opacity-90">
+                  Alterar foto
+                </button>
+              </div>
+              <input id="profileBannerInput" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" tabindex="-1" aria-hidden="true" onchange="uploadProfileBanner(event)" />
+              <div class="mt-3 flex items-center justify-between gap-3 rounded-xl border border-clima-border p-3">
+                <div class="flex min-w-0 items-center gap-3">
+                  <span id="accountProfileBannerPreview" class="profile-banner-preview shrink-0" aria-hidden="true">
+                    <img id="accountProfileBannerImage" class="hidden" alt="" />
+                  </span>
+                  <div class="min-w-0">
+                    <p class="text-xs font-semibold text-clima-dark">Banner do perfil</p>
+                    <p class="mt-1 text-[11px] text-clima-muted">Horizontal (3:1), ideal 1200 x 400 px • mantenha o foco no centro • JPEG, PNG ou WEBP • até 5 MB.</p>
+                  </div>
+                </div>
+                <button id="profileBannerGalleryButton" type="button" onclick="openProfileBannerPicker()" class="shrink-0 rounded-lg bg-clima-purple px-3 py-2 text-xs font-semibold text-white hover:opacity-90">
+                  Alterar banner
+                </button>
+              </div>
+              <p id="accountProfileStatus" class="hidden mt-2 text-xs text-clima-muted" role="status"></p>
             </div>
-            <p id="accountProfileStatus" class="hidden mt-2 text-xs text-clima-muted" role="status"></p>
           </section>
 
           <button type="button" onclick="openSellMoreModal()" class="profile-action" aria-haspopup="dialog">
@@ -1694,17 +1801,31 @@
           </section>
         </div>
         <form id="authForm" onsubmit="handleAuthSubmit(event)" class="space-y-3">
+          <div id="signupNameField" class="hidden">
+            <label for="signupName" class="block text-xs font-bold text-clima-dark mb-1">Nome para exibir</label>
+            <input id="signupName" type="text" autocomplete="name" minlength="2" maxlength="80" placeholder="Como quer aparecer no site?" class="auth-input w-full px-3.5 py-3 rounded-xl text-sm outline-none" />
+          </div>
           <div id="authEmailField">
             <label for="authEmail" class="block text-xs font-bold text-clima-dark mb-1">E-mail</label>
             <input id="authEmail" type="email" autocomplete="email" placeholder="seu@email.com" required class="auth-input w-full px-3.5 py-3 rounded-xl text-sm outline-none" />
           </div>
           <div>
             <label id="authPasswordLabel" for="authPassword" class="block text-xs font-bold text-clima-dark mb-1">Senha (mínimo 8 caracteres)</label>
-            <input id="authPassword" type="password" autocomplete="current-password" placeholder="Sua senha" minlength="8" required class="auth-input w-full px-3.5 py-3 rounded-xl text-sm outline-none" />
+            <div class="relative">
+              <input id="authPassword" type="password" autocomplete="current-password" placeholder="Sua senha" minlength="8" required class="auth-input w-full px-3.5 py-3 pr-11 rounded-xl text-sm outline-none" />
+              <button type="button" onclick="togglePasswordVisibility('authPassword', this)" class="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-2 text-clima-muted hover:text-clima-purple focus-visible:outline focus-visible:outline-2 focus-visible:outline-clima-purple" aria-label="Mostrar senha" aria-pressed="false" title="Mostrar senha">
+                <i data-lucide="eye" class="h-4 w-4"></i>
+              </button>
+            </div>
           </div>
           <div id="authPasswordConfirmField" class="hidden">
             <label for="authPasswordConfirm" class="block text-xs font-bold text-clima-dark mb-1">Confirme a nova senha</label>
-            <input id="authPasswordConfirm" type="password" autocomplete="new-password" placeholder="Digite a senha novamente" minlength="8" class="auth-input w-full px-3.5 py-3 rounded-xl text-sm outline-none" />
+            <div class="relative">
+              <input id="authPasswordConfirm" type="password" autocomplete="new-password" placeholder="Digite a senha novamente" minlength="8" class="auth-input w-full px-3.5 py-3 pr-11 rounded-xl text-sm outline-none" />
+              <button type="button" onclick="togglePasswordVisibility('authPasswordConfirm', this)" class="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-2 text-clima-muted hover:text-clima-purple focus-visible:outline focus-visible:outline-2 focus-visible:outline-clima-purple" aria-label="Mostrar senha" aria-pressed="false" title="Mostrar senha">
+                <i data-lucide="eye" class="h-4 w-4"></i>
+              </button>
+            </div>
           </div>
           <div id="signupTermsField" class="hidden rounded-xl border border-clima-border bg-clima-bg p-3">
             <label for="acceptTerms" class="flex items-start gap-2 text-xs text-clima-dark">
@@ -1787,31 +1908,22 @@
 
   <div id="publicProfileModal" class="fixed inset-0 z-50 hidden flex-col overflow-hidden" role="dialog" aria-modal="true" aria-labelledby="publicProfileName">
     <div class="bg-white w-full h-full max-w-none rounded-none overflow-hidden flex flex-col">
-      <header class="flex items-center justify-between px-4 sm:px-6 py-3 border-b border-clima-border shrink-0">
-        <div>
-          <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-clima-purple">Clima Bom</p>
-          <h1 class="text-lg font-bold text-clima-dark">Perfil do anunciante</h1>
-        </div>
-        <button type="button" onclick="goBackFromModal()" class="p-2 rounded-full hover:bg-gray-100 text-gray-500" aria-label="Voltar à tela anterior">
+      <header id="publicProfileBanner" class="public-profile-banner">
+        <img id="publicProfileBannerImage" class="public-profile-banner-image hidden" alt="" aria-hidden="true" />
+        <div class="public-profile-banner-overlay"></div>
+        <button type="button" onclick="goBackFromModal()" class="public-profile-banner-close" aria-label="Voltar à tela anterior">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
+        <div class="public-profile-banner-content">
+          <div id="publicProfileAvatar" class="public-profile-avatar" aria-hidden="true">🦁</div>
+          <div class="min-w-0 flex-1">
+            <h1 id="publicProfileName" class="public-profile-banner-name text-xl font-extrabold sm:text-2xl">Perfil do anunciante</h1>
+            <p id="publicProfileLoading" class="mt-1 text-xs text-white/90" role="status"></p>
+          </div>
+        </div>
       </header>
       <main class="w-full max-w-5xl mx-auto p-4 sm:p-8 overflow-y-auto flex-1 min-h-0">
-        <section class="flex flex-col sm:flex-row items-center sm:items-start gap-5 sm:gap-7">
-          <div id="publicProfileAvatar" class="public-profile-avatar" aria-hidden="true">🦁</div>
-          <div class="min-w-0 flex-1 text-center sm:text-left">
-            <h2 id="publicProfileName" class="text-2xl font-extrabold text-clima-dark"></h2>
-            <p id="publicProfileMeta" class="mt-1 text-sm text-clima-muted">Anunciante local • Clima Bom</p>
-            <p id="publicProfileLoading" class="mt-3 text-sm text-clima-muted" role="status"></p>
-          </div>
-        </section>
         <section class="mt-8 sm:mt-10">
-          <div class="flex items-end justify-between gap-3 border-b border-clima-border pb-3">
-            <div>
-              <h2 class="text-lg font-bold text-clima-dark">Anúncios publicados</h2>
-              <p id="publicProfileAdsCount" class="mt-1 text-xs text-clima-muted"></p>
-            </div>
-          </div>
           <div id="publicProfileAds" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 py-4"></div>
           <p id="publicProfileEmpty" class="hidden py-10 text-center text-sm text-clima-muted">Este anunciante ainda não tem anúncios publicados.</p>
         </section>
@@ -1865,7 +1977,6 @@
           <i data-lucide="message-circle" class="h-5 w-5"></i>
           Fale conosco pelo WhatsApp
         </a>
-        <p class="mt-2 text-center text-xs text-clima-muted">WhatsApp: (82) 99386-9836</p>
       </div>
     </section>
   </div>
@@ -2126,7 +2237,7 @@
         throw new Error(`Não foi possível verificar a configuração do Supabase (HTTP ${response.status}). Confira a URL, a chave pública e as permissões.`);
       }
       try {
-        const profilesResponse = await fetch(`${supabaseBaseUrl()}/rest/v1/user_profiles?select=user_id,avatar_url,animal_avatar&limit=0`, {
+        const profilesResponse = await fetch(`${supabaseBaseUrl()}/rest/v1/user_profiles?select=user_id,avatar_url,banner_url,animal_avatar&limit=0`, {
           headers: supabaseHeaders()
         });
         if (!profilesResponse.ok) {
@@ -2346,13 +2457,14 @@
           const batch = userIds.slice(offset, offset + 100);
           const { data, error } = await supabaseClient
             .from('user_profiles')
-            .select('user_id,avatar_url,animal_avatar')
+            .select('user_id,avatar_url,banner_url,animal_avatar')
             .in('user_id', batch);
           if (error) throw error;
           const profiles = new Map((data || []).map(profile => [profile.user_id, profile]));
           batch.forEach(userId => {
             profileCache.set(userId, profiles.get(userId) || {
               avatar_url: null,
+              banner_url: null,
               animal_avatar: DEFAULT_PROFILE_AVATAR
             });
           });
@@ -2857,7 +2969,7 @@
     function openAdReportDialog() {
       if (!state.activeDetailId) return;
       const activeAd = getAllAds().find(ad => ad.id === state.activeDetailId);
-      if (currentUser && activeAd?.user_id === currentUser.id) {
+      if (currentUser && (activeAd?.userId ?? activeAd?.user_id) === currentUser.id) {
         showToast('Você não pode denunciar seu próprio anúncio.', 'error');
         return;
       }
@@ -2902,6 +3014,11 @@
         showToast('Não foi possível enviar a denúncia. Tente novamente.', 'error');
         return;
       }
+      const activeAd = getAllAds().find(ad => ad.id === state.activeDetailId);
+      if (!activeAd?.cloud || !activeAd.id.startsWith('cloud-')) {
+        showToast('Este anúncio não está disponível para denúncia.', 'error');
+        return;
+      }
       const reason = document.getElementById('adReportReason').value;
       if (!reason) {
         document.getElementById('adReportReason').focus();
@@ -2915,7 +3032,7 @@
       status.className = 'text-xs text-clima-muted';
       try {
         const { data, error } = await supabaseClient.functions.invoke('report-ad', {
-          body: { adId: state.activeDetailId, reason }
+          body: { adId: activeAd.id.slice(6), reason }
         });
         if (error) throw error;
         if (data && data.success === false) throw new Error(data.message || 'A denúncia não foi aceita.');
@@ -3018,6 +3135,32 @@
       setProfileAvatarElement(avatar, profile, 'Foto do perfil');
     }
 
+    function renderPublicProfileBanner(profile) {
+      const image = document.getElementById('publicProfileBannerImage');
+      if (!image) return;
+      if (!profile?.banner_url) {
+        image.removeAttribute('src');
+        image.classList.add('hidden');
+        return;
+      }
+      image.onerror = () => image.classList.add('hidden');
+      image.onload = () => image.classList.remove('hidden');
+      image.src = profile.banner_url;
+    }
+
+    function renderAccountProfileBanner(profile) {
+      const image = document.getElementById('accountProfileBannerImage');
+      if (!image) return;
+      if (!profile?.banner_url) {
+        image.removeAttribute('src');
+        image.classList.add('hidden');
+        return;
+      }
+      image.onerror = () => image.classList.add('hidden');
+      image.onload = () => image.classList.remove('hidden');
+      image.src = profile.banner_url;
+    }
+
     function setProfileAvatarElement(element, profile, imageAlt = 'Foto do perfil') {
       if (!element) return;
       element.replaceChildren();
@@ -3034,10 +3177,10 @@
       element.textContent = DEFAULT_PROFILE_AVATAR;
     }
 
-    function toggleProfilePhotoOptions() {
-      const options = document.getElementById('profilePhotoOptions');
+    function toggleProfileSettings() {
+      const options = document.getElementById('profileSettingsOptions');
       const isExpanded = options.classList.toggle('hidden') === false;
-      document.getElementById('profilePhotoButton').setAttribute('aria-expanded', String(isExpanded));
+      document.getElementById('profileSettingsButton').setAttribute('aria-expanded', String(isExpanded));
     }
 
     function openProfilePhotoPicker() {
@@ -3045,19 +3188,25 @@
       if (!input.disabled) input.click();
     }
 
-    function setProfilePhotoControlsDisabled(disabled) {
-      document.getElementById('profilePhotoButton').disabled = disabled;
+    function openProfileBannerPicker() {
+      const input = document.getElementById('profileBannerInput');
+      if (!input.disabled) input.click();
+    }
+
+    function setProfileMediaControlsDisabled(disabled) {
       document.getElementById('profilePhotoGalleryButton').disabled = disabled;
       document.getElementById('profilePhotoInput').disabled = disabled;
+      document.getElementById('profileBannerGalleryButton').disabled = disabled;
+      document.getElementById('profileBannerInput').disabled = disabled;
     }
 
     async function loadAccountProfile() {
       if (!currentUser) return;
       const userId = currentUser.id;
       const status = document.getElementById('accountProfileStatus');
-      setProfilePhotoControlsDisabled(profileSaving || !profileSchemaReady);
+      setProfileMediaControlsDisabled(profileSaving || !profileSchemaReady);
       if (!profileSchemaReady) {
-        status.textContent = profileSchemaError || 'Atualize o supabase_setup.sql para configurar a foto do perfil.';
+        status.textContent = profileSchemaError || 'Atualize o supabase_setup.sql para configurar a foto e o banner do perfil.';
         status.classList.remove('hidden');
         return;
       }
@@ -3068,9 +3217,10 @@
         if (!currentUser || currentUser.id !== userId) return;
         setProfileAvatarElement(document.getElementById('accountProfileAvatar'), profile);
         setProfileAvatarElement(document.getElementById('profileAvatar'), profile);
+        renderAccountProfileBanner(profile);
       } catch (error) {
         console.error('Não foi possível carregar as configurações de foto do perfil:', error);
-        status.textContent = 'Não foi possível carregar sua foto de perfil.';
+        status.textContent = 'Não foi possível carregar as configurações do perfil.';
         status.classList.remove('hidden');
       }
     }
@@ -3116,19 +3266,17 @@
         container.appendChild(card);
       });
 
-      document.getElementById('publicProfileAdsCount').textContent =
-        `${ads.length} ${ads.length === 1 ? 'anúncio publicado' : 'anúncios publicados'}`;
       document.getElementById('publicProfileEmpty').classList.toggle('hidden', ads.length > 0);
     }
 
     async function loadPublicProfile(userId) {
       beginSiteLoading('Carregando perfil...');
       try {
-        const fallback = { avatar_url: null, animal_avatar: DEFAULT_PROFILE_AVATAR };
+        const fallback = { avatar_url: null, banner_url: null, animal_avatar: DEFAULT_PROFILE_AVATAR };
         if (!userId || !supabaseClient || !profileSchemaReady) return fallback;
         const { data, error } = await supabaseClient
           .from('user_profiles')
-          .select('avatar_url,animal_avatar')
+          .select('avatar_url,banner_url,animal_avatar')
           .eq('user_id', userId)
           .maybeSingle();
         if (error) throw error;
@@ -3153,8 +3301,9 @@
         : 'Carregando perfil...';
       document.getElementById('publicProfileAds').replaceChildren();
       document.getElementById('publicProfileEmpty').classList.add('hidden');
-      const profile = profileCache.get(userId) || { avatar_url: null, animal_avatar: DEFAULT_PROFILE_AVATAR };
+      const profile = profileCache.get(userId) || { avatar_url: null, banner_url: null, animal_avatar: DEFAULT_PROFILE_AVATAR };
       renderPublicProfileAvatar(profile);
+      renderPublicProfileBanner(profile);
 
       const ads = getAllAds()
         .filter(ad => userId
@@ -3167,13 +3316,14 @@
       loadPublicProfile(userId).then(loadedProfile => {
         if (requestId !== publicProfileRequestId || !activePublicProfile) return;
         renderPublicProfileAvatar(loadedProfile);
+        renderPublicProfileBanner(loadedProfile);
         if (profileSchemaReady || !userId || !isCloudConfigured()) {
           document.getElementById('publicProfileLoading').textContent = '';
         }
       }).catch(error => {
         console.error('Falha ao carregar o perfil do anunciante:', error);
         if (requestId !== publicProfileRequestId || !activePublicProfile) return;
-        document.getElementById('publicProfileLoading').textContent = 'Não foi possível carregar a foto do perfil.';
+        document.getElementById('publicProfileLoading').textContent = 'Não foi possível carregar o perfil do anunciante.';
         showToast('Não foi possível carregar os dados do perfil.', 'error');
       });
     }
@@ -3258,14 +3408,14 @@
       document.body.style.overflow = anotherModalIsOpen ? 'hidden' : '';
     }
 
-    async function removeOldProfilePhoto(imageUrl, userId) {
+    async function removeOldProfileImage(imageUrl, userId) {
       const prefix = `${supabaseBaseUrl()}/storage/v1/object/public/${PROFILE_PHOTO_BUCKET}/`;
       if (!imageUrl || !imageUrl.startsWith(prefix)) return;
       let objectPath;
       try {
         objectPath = decodeURIComponent(imageUrl.slice(prefix.length));
       } catch (error) {
-        console.error('Não foi possível interpretar o endereço da foto de perfil antiga:', error);
+        console.error('Não foi possível interpretar o endereço da imagem de perfil antiga:', error);
         return;
       }
       if (!objectPath.startsWith(`${userId}/`)) return;
@@ -3273,8 +3423,52 @@
         const { error } = await supabaseClient.storage.from(PROFILE_PHOTO_BUCKET).remove([objectPath]);
         if (error) throw error;
       } catch (error) {
-        console.error('Falha ao remover a foto de perfil antiga:', error);
-        showToast('Perfil atualizado, mas não foi possível remover a foto antiga.', 'error');
+        console.error('Falha ao remover a imagem de perfil antiga:', error);
+        showToast('Perfil atualizado, mas não foi possível remover a imagem antiga.', 'error');
+      }
+    }
+
+    async function saveAccountName(event) {
+      event.preventDefault();
+      if (!currentUser) {
+        showToast('Entre na sua conta para editar o nome.', 'error');
+        return;
+      }
+
+      const input = document.getElementById('accountDisplayName');
+      const button = document.getElementById('saveAccountNameButton');
+      const status = document.getElementById('accountNameStatus');
+      const name = input.value.trim();
+      if (name.length < 2 || name.length > 80) {
+        input.setCustomValidity('Informe um nome com 2 a 80 caracteres.');
+        input.reportValidity();
+        input.setCustomValidity('');
+        return;
+      }
+
+      button.disabled = true;
+      status.textContent = '';
+      status.className = 'hidden mt-2 text-xs';
+      try {
+        const { data, error } = await supabaseClient.auth.updateUser({
+          data: {
+            ...currentUser.user_metadata,
+            full_name: name,
+            name
+          }
+        });
+        if (error) throw error;
+        if (!data.user) throw new Error('O Supabase não retornou os dados atualizados da conta.');
+        currentUser = data.user;
+        updateAuthUI();
+        status.textContent = 'Nome da conta atualizado.';
+        status.className = 'mt-2 text-xs text-green-700';
+      } catch (error) {
+        console.error('Falha ao atualizar o nome da conta:', error);
+        status.textContent = error.message || 'Não foi possível atualizar o nome.';
+        status.className = 'mt-2 text-xs text-red-600';
+      } finally {
+        button.disabled = false;
       }
     }
 
@@ -3283,22 +3477,31 @@
       if (!profileSchemaReady) {
         throw new Error(profileSchemaError || 'Atualize o supabase_setup.sql para editar seu perfil.');
       }
+      const previousProfile = profileCache.get(currentUser.id) || {
+        avatar_url: null,
+        banner_url: null,
+        animal_avatar: DEFAULT_PROFILE_AVATAR
+      };
+      const updatedProfile = { ...previousProfile, ...profile, animal_avatar: DEFAULT_PROFILE_AVATAR };
       const { data, error } = await supabaseClient
         .from('user_profiles')
         .upsert({
           user_id: currentUser.id,
-          avatar_url: profile.avatar_url,
-          animal_avatar: DEFAULT_PROFILE_AVATAR,
+          avatar_url: updatedProfile.avatar_url,
+          banner_url: updatedProfile.banner_url,
+          animal_avatar: updatedProfile.animal_avatar,
           updated_at: new Date().toISOString()
         }, { onConflict: 'user_id' })
-        .select('avatar_url,animal_avatar')
+        .select('avatar_url,banner_url,animal_avatar')
         .single();
       if (error) throw error;
       profileCache.set(currentUser.id, data);
       setProfileAvatarElement(document.getElementById('accountProfileAvatar'), data);
       setProfileAvatarElement(document.getElementById('profileAvatar'), data);
+      renderAccountProfileBanner(data);
       if (activePublicProfile?.userId === currentUser.id) {
         renderPublicProfileAvatar(data);
+        renderPublicProfileBanner(data);
       }
       applyFilters();
       const activeAd = getAllAds().find(ad => ad.id === state.activeDetailId);
@@ -3313,12 +3516,22 @@
     }
 
     async function uploadProfilePhoto(event) {
+      await uploadProfileImage(event, 'avatar_url');
+    }
+
+    async function uploadProfileBanner(event) {
+      await uploadProfileImage(event, 'banner_url');
+    }
+
+    async function uploadProfileImage(event, profileField) {
       const input = event.target;
       const file = input.files && input.files[0];
       input.value = '';
       if (!file) return;
       if (!currentUser) {
-        showToast('Entre na sua conta para adicionar uma foto de perfil.', 'error');
+        showToast(profileField === 'banner_url'
+          ? 'Entre na sua conta para adicionar um banner ao perfil.'
+          : 'Entre na sua conta para adicionar uma foto de perfil.', 'error');
         return;
       }
       if (!profileSchemaReady) {
@@ -3326,32 +3539,35 @@
         return;
       }
       if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-        showToast('Escolha uma foto JPEG, PNG ou WEBP.', 'error');
+        showToast('Escolha uma imagem JPEG, PNG ou WEBP.', 'error');
         return;
       }
       if (file.size > MAX_PROFILE_PHOTO_SIZE) {
-        showToast('A foto de perfil deve ter no máximo 5 MB.', 'error');
+        showToast('A imagem deve ter no máximo 5 MB.', 'error');
         return;
       }
       if (profileSaving) return;
 
       profileSaving = true;
-      setProfilePhotoControlsDisabled(true);
+      setProfileMediaControlsDisabled(true);
       profileCache.set(currentUser.id, profileCache.get(currentUser.id) || {
         avatar_url: null,
+        banner_url: null,
         animal_avatar: DEFAULT_PROFILE_AVATAR
       });
       let uploadedObjectPath = null;
       const previousProfile = profileCache.get(currentUser.id) || {
         avatar_url: null,
+        banner_url: null,
         animal_avatar: DEFAULT_PROFILE_AVATAR
       };
       try {
         const optimizedFile = await compressUploadedImage(file);
         const extensionByType = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
         const extension = extensionByType[optimizedFile.type];
-        if (!extension) throw new Error('Não foi possível preparar a foto para envio.');
-        uploadedObjectPath = `${currentUser.id}/${crypto.randomUUID()}.${extension}`;
+        if (!extension) throw new Error('Não foi possível preparar a imagem para envio.');
+        const imageFolder = profileField === 'banner_url' ? 'banners' : 'avatars';
+        uploadedObjectPath = `${currentUser.id}/${imageFolder}/${crypto.randomUUID()}.${extension}`;
         const { error: uploadError } = await supabaseClient.storage
           .from(PROFILE_PHOTO_BUCKET)
           .upload(uploadedObjectPath, optimizedFile, {
@@ -3366,31 +3582,31 @@
           .getPublicUrl(uploadedObjectPath);
         try {
           await persistProfile({
-            avatar_url: data.publicUrl,
-            animal_avatar: DEFAULT_PROFILE_AVATAR
+            ...previousProfile,
+            [profileField]: data.publicUrl
           });
         } catch (error) {
           try {
             const { error: cleanupError } = await supabaseClient.storage
               .from(PROFILE_PHOTO_BUCKET)
               .remove([uploadedObjectPath]);
-            if (cleanupError) console.error('Falha ao limpar a foto de perfil que não foi salva:', cleanupError);
+            if (cleanupError) console.error('Falha ao limpar a imagem de perfil que não foi salva:', cleanupError);
           } catch (cleanupError) {
-            console.error('Falha ao limpar a foto de perfil que não foi salva:', cleanupError);
+            console.error('Falha ao limpar a imagem de perfil que não foi salva:', cleanupError);
           }
           throw error;
         }
-        await removeOldProfilePhoto(previousProfile.avatar_url, currentUser.id);
+        await removeOldProfileImage(previousProfile[profileField], currentUser.id);
+        const savedMessage = profileField === 'banner_url' ? 'Banner salvo' : 'Foto de perfil salva';
         showToast(optimizedFile.size < file.size
-          ? `Foto otimizada e salva (${(optimizedFile.size / 1024).toFixed(0)} KB).`
-          : 'Foto de perfil salva.');
+          ? `${savedMessage} após otimização (${(optimizedFile.size / 1024).toFixed(0)} KB).`
+          : `${savedMessage}.`);
       } catch (error) {
-        console.error('Falha ao enviar a foto de perfil:', error);
-        showToast(error.message || 'Não foi possível salvar a foto de perfil.', 'error');
+        console.error('Falha ao enviar imagem do perfil:', error);
+        showToast(error.message || 'Não foi possível salvar a imagem do perfil.', 'error');
       } finally {
         profileSaving = false;
-        const profile = profileCache.get(currentUser.id) || previousProfile;
-        setProfilePhotoControlsDisabled(!profileSchemaReady);
+        setProfileMediaControlsDisabled(!profileSchemaReady);
       }
     }
 
@@ -3532,10 +3748,10 @@
       updateAdPriceField();
       document.getElementById('adDescription').value = ad ? ad.description : '';
       document.getElementById('adLocation').value = ad ? ad.location : 'Clima Bom I';
-      document.getElementById('adSeller').value = ad ? ad.seller : '';
+      document.getElementById('adSeller').value = ad ? ad.seller : getAccountDisplayName();
       document.getElementById('adPhone').value = ad ? ad.phone : '';
       document.getElementById('submitAdLabel').textContent = ad ? 'Salvar alterações' : 'Publicar anúncio grátis';
-      document.getElementById('imageHelp').textContent = `Escolha até ${MAX_AD_IMAGES} fotos (${isCloudConfigured() ? '5 MB' : '1 MB'} cada). Toque no X para remover uma foto.`;
+      document.getElementById('imageHelp').textContent = `Formato quadrado (1:1), ideal 1200 x 1200 px. Escolha até ${MAX_AD_IMAGES} fotos (JPG, PNG, WEBP ou GIF; ${isCloudConfigured() ? '5 MB' : '1 MB'} cada). O cartão pode cortar as bordas; centralize o assunto. Toque no X para remover uma foto.`;
       renderImagePreviews();
       const modal = document.getElementById('createModal');
       modal.classList.remove('hidden');
@@ -4484,10 +4700,33 @@
       status.classList.add(type === 'error' ? 'text-red-700' : 'text-clima-purple');
     }
 
+    function togglePasswordVisibility(inputId, button) {
+      const input = document.getElementById(inputId);
+      const isVisible = input.type === 'password';
+      input.type = isVisible ? 'text' : 'password';
+      const label = isVisible ? 'Ocultar senha' : 'Mostrar senha';
+      button.setAttribute('aria-label', label);
+      button.setAttribute('title', label);
+      button.setAttribute('aria-pressed', String(isVisible));
+      button.innerHTML = `<i data-lucide="${isVisible ? 'eye-off' : 'eye'}" class="h-4 w-4"></i>`;
+      lucide.createIcons();
+    }
+
+    function getAccountDisplayName(user = currentUser) {
+      const metadata = user?.user_metadata || {};
+      for (const key of ['full_name', 'name', 'display_name']) {
+        const value = metadata[key];
+        if (typeof value === 'string' && value.trim()) return value.trim();
+      }
+      return user?.email?.split('@')[0] || '';
+    }
+
     function setAuthMode(mode) {
       authMode = mode;
       const isSignup = mode === 'signup';
       const isRecovery = mode === 'recovery';
+      document.getElementById('signupNameField').classList.toggle('hidden', !isSignup);
+      document.getElementById('signupName').required = isSignup;
       document.getElementById('signupTermsField').classList.toggle('hidden', !isSignup);
       updateSignupTermsValidation();
       document.getElementById('authTitle').textContent = isSignup
@@ -4528,7 +4767,7 @@
       const signedIn = Boolean(currentUser);
       const isRecovery = authMode === 'recovery';
       const profileVisible = signedIn && !isRecovery;
-      buttonLabel.textContent = signedIn ? currentUser.email.split('@')[0] : 'Entrar';
+      buttonLabel.textContent = signedIn ? getAccountDisplayName() : 'Entrar';
       accountButton.title = signedIn ? `Conta: ${currentUser.email}` : 'Entrar ou criar conta';
       document.getElementById('authForm').classList.toggle('hidden', signedIn && !isRecovery);
       document.getElementById('authModeButton').classList.toggle('hidden', signedIn || isRecovery);
@@ -4546,10 +4785,15 @@
         document.getElementById('authTitle').textContent = 'Minha conta';
         document.getElementById('authSubtitle').textContent = 'Seus dados e anúncios em um só lugar.';
         document.getElementById('profileEmail').textContent = currentUser.email || '';
+        const accountNameInput = document.getElementById('accountDisplayName');
+        if (document.activeElement !== accountNameInput) {
+          accountNameInput.value = getAccountDisplayName();
+        }
         const profile = profileCache.get(currentUser.id);
         setProfileAvatarElement(document.getElementById('profileAvatar'), profile);
         setProfileAvatarElement(document.getElementById('accountProfileAvatar'), profile);
-        setProfilePhotoControlsDisabled(profileSaving || !profileSchemaReady);
+        setProfileMediaControlsDisabled(profileSaving || !profileSchemaReady);
+        renderAccountProfileBanner(profile);
         if (profileSchemaReady) document.getElementById('accountProfileStatus').classList.add('hidden');
         document.getElementById('authStatus').classList.add('hidden');
       } else {
@@ -4684,6 +4928,12 @@
         termsCheckbox.reportValidity();
         return;
       }
+      const signupName = document.getElementById('signupName').value.trim();
+      if (authMode === 'signup' && (signupName.length < 2 || signupName.length > 80)) {
+        showAuthStatus('Informe o nome que será exibido no site (2 a 80 caracteres).', 'error');
+        document.getElementById('signupName').focus();
+        return;
+      }
       const submitButton = document.getElementById('authSubmitButton');
       submitButton.disabled = true;
       document.getElementById('authStatus').classList.add('hidden');
@@ -4719,6 +4969,8 @@
               options: {
                 emailRedirectTo: getAuthRedirectUrl(),
                 data: {
+                  full_name: signupName,
+                  name: signupName,
                   accepted_terms_at: new Date().toISOString(),
                   accepted_terms_version: TERMS_OF_USE_VERSION
                 }

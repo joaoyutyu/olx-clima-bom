@@ -14,9 +14,6 @@ const USER_ID_PATTERN = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const AD_PHOTO_BUCKET = "ad-photos";
 const PENDING_PHOTO_BUCKET = "moderation-pending-photos";
 const AD_PHOTO_DELETE_BATCH_SIZE = 100;
-const MAX_AD_PHOTOS = 3;
-const MAX_AD_PHOTO_SIZE = 5 * 1024 * 1024;
-const AD_PHOTO_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 
 type AdImageRow = {
   image_url: string | null;
@@ -46,59 +43,6 @@ async function removeAdPhotoObjects(
     const batch = objectPaths.slice(offset, offset + AD_PHOTO_DELETE_BATCH_SIZE);
     const { error } = await adminClient.storage.from(AD_PHOTO_BUCKET).remove(batch);
     if (error) throw error;
-  }
-}
-
-async function publishPendingAdPhotos(
-  adminClient: ReturnType<typeof createClient>,
-  userId: string,
-  pendingPaths: string[],
-) {
-  if (pendingPaths.length > MAX_AD_PHOTOS) {
-    throw new HttpError(409, "O anúncio possui mais fotos do que o limite permitido.");
-  }
-
-  const uploaded: Array<{ path: string; url: string }> = [];
-  try {
-    for (const pendingPath of pendingPaths) {
-      if (!pendingPath.startsWith(`${userId}/`) || pendingPath.split("/").includes("..")) {
-        throw new HttpError(409, "Não foi possível validar uma foto aguardando moderação.");
-      }
-      const { data: file, error: downloadError } = await adminClient.storage
-        .from(PENDING_PHOTO_BUCKET)
-        .download(pendingPath);
-      if (downloadError || !file) {
-        throw new HttpError(500, "Não foi possível carregar uma foto aguardando moderação.");
-      }
-
-      const mimeType = file.type.split(";")[0].trim().toLowerCase();
-      if (!AD_PHOTO_MIME_TYPES.has(mimeType) || file.size === 0 || file.size > MAX_AD_PHOTO_SIZE) {
-        throw new HttpError(422, "Uma foto aguardando moderação está inválida.");
-      }
-      const extension = mimeType === "image/jpeg"
-        ? "jpg"
-        : mimeType.slice("image/".length);
-      const objectPath = `${userId}/${crypto.randomUUID()}.${extension}`;
-      const { error: uploadError } = await adminClient.storage
-        .from(AD_PHOTO_BUCKET)
-        .upload(objectPath, file, {
-          contentType: mimeType,
-          cacheControl: "31536000",
-          upsert: false,
-        });
-      if (uploadError) throw new HttpError(500, "Não foi possível publicar uma foto do anúncio.");
-
-      const { data: publicUrl } = adminClient.storage.from(AD_PHOTO_BUCKET).getPublicUrl(objectPath);
-      uploaded.push({ path: objectPath, url: publicUrl.publicUrl });
-    }
-    return uploaded;
-  } catch (error) {
-    try {
-      await removeAdPhotoObjects(adminClient, uploaded.map((image) => image.path));
-    } catch (cleanupError) {
-      console.error("Falha ao remover fotos parcialmente publicadas:", cleanupError);
-    }
-    throw error;
   }
 }
 
@@ -522,93 +466,27 @@ Deno.serve(async (request) => {
       if (body.status !== "approved" && body.status !== "blocked") {
         throw new HttpError(400, "Selecione aprovação ou reprovação.");
       }
-      const { data: ad, error: adLookupError } = await adminClient
-        .from("ads")
-        .select("id,user_id,image_url,image_urls,moderation_job_id,moderation_status")
-        .eq("id", adId)
-        .maybeSingle();
-      if (adLookupError) {
-        console.error("Falha ao carregar anúncio para decisão manual:", adLookupError);
-        throw new HttpError(500, "Não foi possível carregar o anúncio selecionado.");
-      }
-      if (!ad || !ad.user_id) throw new HttpError(404, "O anúncio não existe mais.");
-
-      const { data: retryJob, error: retryJobError } = await adminClient
-        .from("moderation_retry_queue")
-        .select("job_id,pending_photo_paths")
-        .eq("ad_id", ad.id)
-        .maybeSingle();
-      if (retryJobError) {
-        console.error("Falha ao carregar fotos aguardando aprovação:", retryJobError);
-        throw new HttpError(500, "Não foi possível carregar as fotos aguardando moderação.");
-      }
-      if (
-        retryJob &&
-        ad.moderation_status === "pending" &&
-        retryJob.job_id !== ad.moderation_job_id
-      ) {
-        throw new HttpError(409, "A fila de fotos mudou. Atualize o painel e tente novamente.");
-      }
-
-      const existingImageUrls = getAdImageUrls(ad);
-      if (existingImageUrls.some((url) => !getOwnedAdPhotoPath(url, ad.user_id, supabaseUrl))) {
-        throw new HttpError(409, "Não foi possível validar as fotos já vinculadas ao anúncio.");
-      }
-      const pendingPhotoPaths = [...new Set(retryJob?.pending_photo_paths || [])];
-      if (pendingPhotoPaths.some((path: unknown) =>
-        typeof path !== "string" ||
-        !path.startsWith(`${ad.user_id}/`) ||
-        path.split("/").includes("..")
-      )) {
-        throw new HttpError(409, "Não foi possível validar as fotos aguardando moderação.");
-      }
-
-      let publishedPhotos: Array<{ path: string; url: string }> = [];
-      if (body.status === "approved" && pendingPhotoPaths.length) {
-        if (existingImageUrls.length + pendingPhotoPaths.length > MAX_AD_PHOTOS) {
-          throw new HttpError(409, "O anúncio possui mais fotos do que o limite permitido.");
-        }
-        publishedPhotos = await publishPendingAdPhotos(adminClient, ad.user_id, pendingPhotoPaths);
-      }
-      const imageUrls = [
-        ...existingImageUrls,
-        ...publishedPhotos.map((image) => image.url),
-      ];
       const reason = body.status === "blocked"
         ? typeof body.reason === "string" && body.reason.trim()
           ? body.reason.trim().slice(0, 240)
           : "Reprovado manualmente pela administração."
         : null;
-      const { data: updatedAd, error: updateError } = await adminClient
+      const { data: ad, error: updateError } = await adminClient
         .from("ads")
         .update({
-          image_url: imageUrls[0] || null,
-          image_urls: imageUrls,
           moderation_status: body.status,
           moderation_reason: reason,
           moderated_at: new Date().toISOString(),
           moderation_job_id: null,
         })
         .eq("id", adId)
-        .select("id")
+        .select("id,user_id")
         .maybeSingle();
       if (updateError) {
-        try {
-          await removeAdPhotoObjects(adminClient, publishedPhotos.map((image) => image.path));
-        } catch (cleanupError) {
-          console.error("Falha ao remover fotos após erro na aprovação manual:", cleanupError);
-        }
         console.error("Falha ao atualizar status da moderação:", updateError);
         throw new HttpError(500, "Não foi possível atualizar o status do anúncio.");
       }
-      if (!updatedAd) {
-        try {
-          await removeAdPhotoObjects(adminClient, publishedPhotos.map((image) => image.path));
-        } catch (cleanupError) {
-          console.error("Falha ao remover fotos após anúncio não encontrado:", cleanupError);
-        }
-        throw new HttpError(404, "O anúncio não existe mais.");
-      }
+      if (!ad) throw new HttpError(404, "O anúncio não existe mais.");
       const { error: logError } = await adminClient.from("moderation_logs").insert({
         user_id: ad.user_id,
         ad_id: ad.id,
@@ -619,28 +497,7 @@ Deno.serve(async (request) => {
         console.error("O status foi alterado, mas não foi possível registrar a ação de moderação:", logError);
         throw new HttpError(500, "O status foi alterado, mas o histórico da moderação não foi salvo.");
       }
-
-      let cleanupWarning = false;
-      if (retryJob) {
-        const { error: queueDeleteError } = await adminClient
-          .from("moderation_retry_queue")
-          .delete()
-          .eq("ad_id", ad.id)
-          .eq("job_id", retryJob.job_id);
-        if (queueDeleteError) {
-          console.error("Anúncio decidido manualmente, mas a fila de fotos não foi removida:", queueDeleteError);
-          cleanupWarning = true;
-        } else if (pendingPhotoPaths.length) {
-          const { error: photoCleanupError } = await adminClient.storage
-            .from(PENDING_PHOTO_BUCKET)
-            .remove(pendingPhotoPaths);
-          if (photoCleanupError) {
-            console.error("Anúncio decidido manualmente, mas as fotos temporárias não foram removidas:", photoCleanupError);
-            cleanupWarning = true;
-          }
-        }
-      }
-      return jsonResponse({ updated: true, status: body.status, cleanupWarning });
+      return jsonResponse({ updated: true, status: body.status });
     }
 
     if (body.action === "reprocess-ad") {

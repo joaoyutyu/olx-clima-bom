@@ -61,10 +61,14 @@ alter table public.ads
 create table if not exists public.user_profiles (
   user_id uuid primary key references auth.users(id) on delete cascade,
   avatar_url text,
+  banner_url text,
   animal_avatar text not null default '🦁'
     check (animal_avatar in ('🐶', '🐱', '🐰', '🦊', '🐻', '🐼', '🦁', '🐸', '🐵', '🐢')),
   updated_at timestamptz not null default now()
 );
+
+alter table public.user_profiles
+  add column if not exists banner_url text;
 
 alter table public.user_profiles
   alter column animal_avatar set default '🦁';

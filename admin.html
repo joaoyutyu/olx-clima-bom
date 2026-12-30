@@ -80,6 +80,12 @@
     .admin-input { width: 100%; min-width: 0; margin-top: 6px; padding: 11px 12px; border: 1px solid var(--admin-border); border-radius: 11px; outline: none; background: var(--admin-surface); color: var(--admin-text); }
     .admin-input::placeholder { color: var(--admin-muted); opacity: .8; }
     .admin-input:focus { border-color: var(--admin-accent); box-shadow: 0 0 0 3px rgba(var(--admin-accent-rgb), .18); }
+    .admin-password-wrap { position: relative; margin-top: 6px; }
+    .admin-password-wrap .admin-input { margin-top: 0; padding-right: 44px; }
+    .admin-password-toggle { position: absolute; top: 50%; right: 7px; display: grid; width: 34px; height: 34px; place-items: center; transform: translateY(-50%); border: 0; border-radius: 8px; background: transparent; color: var(--admin-muted); }
+    .admin-password-toggle:hover { color: var(--admin-accent); background: var(--admin-accent-soft); }
+    .admin-password-toggle:focus-visible { outline: 2px solid var(--admin-accent); outline-offset: 2px; }
+    .admin-password-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
     .admin-label { display: block; margin-top: 16px; font-size: 13px; font-weight: 700; }
     .admin-button { min-height: 40px; padding: 9px 13px; border: 0; border-radius: 11px; font-size: 13px; font-weight: 700; transition: background-color .15s ease, transform .15s ease; }
     .admin-button:active { transform: translateY(1px); }
@@ -298,7 +304,16 @@
           <label class="admin-label" for="loginEmail">E-mail</label>
           <input id="loginEmail" class="admin-input" type="email" autocomplete="username" required />
           <label class="admin-label" for="loginPassword">Senha</label>
-          <input id="loginPassword" class="admin-input" type="password" autocomplete="current-password" required />
+          <div class="admin-password-wrap">
+            <input id="loginPassword" class="admin-input" type="password" autocomplete="current-password" required />
+            <button id="toggleLoginPassword" class="admin-password-toggle" type="button" aria-label="Mostrar senha" aria-controls="loginPassword" aria-pressed="false" title="Mostrar senha">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+                <path data-eye-slash d="m3 3 18 18" hidden></path>
+              </svg>
+            </button>
+          </div>
           <button id="loginButton" class="admin-button admin-primary" type="submit" style="width:100%;margin-top:18px">Entrar</button>
         </form>
         <p id="loginMessage" class="admin-alert" role="status" hidden></p>
@@ -870,8 +885,8 @@
       previousCpuCounters = null;
     }
 
-    async function callAdmin(body) {
-      const { data, error } = await supabaseClient.functions.invoke('admin-dashboard', { body });
+    async function callAdmin(body, functionName = 'admin-dashboard') {
+      const { data, error } = await supabaseClient.functions.invoke(functionName, { body });
       if (error) {
         let message = error.message || 'Falha ao falar com o servidor.';
         if (error.context instanceof Response) {
@@ -1079,7 +1094,9 @@
               <p class="admin-report-meta">${escapeHtml(statusLabels[ad.status] || ad.status)} · ${escapeHtml(ad.category || 'Sem categoria')} · ${escapeHtml(ad.location || 'Local não informado')} · ${escapeHtml(formatDate(ad.createdAt))}</p>
               ${ad.reason ? `<p class="admin-report-meta">${escapeHtml(ad.reason)}</p>` : ''}
               <div class="admin-feature-actions">
-                ${ad.status !== 'approved' ? `<button class="admin-button admin-primary" type="button" data-action="approve" data-ad-id="${escapeHtml(ad.id)}">Aprovar</button>` : ''}
+                ${ad.status !== 'approved'
+                  ? `<button class="admin-button admin-primary" type="button" data-action="approve" data-ad-id="${escapeHtml(ad.id)}">Aprovar</button>`
+                  : `<button class="admin-button admin-neutral" type="button" data-action="publish-photos" data-ad-id="${escapeHtml(ad.id)}">Publicar fotos pendentes</button>`}
                 ${ad.status !== 'blocked' ? `<button class="admin-button admin-danger" type="button" data-action="block" data-ad-id="${escapeHtml(ad.id)}">Reprovar</button>` : ''}
                 <button class="admin-button admin-neutral" type="button" data-action="reprocess" data-ad-id="${escapeHtml(ad.id)}">Reprocessar moderação</button>
                 <button class="admin-button admin-danger" type="button" data-action="delete-ad" data-ad-id="${escapeHtml(ad.id)}">Excluir anúncio</button>
@@ -1202,6 +1219,18 @@
       }
     }
 
+    byId('toggleLoginPassword').addEventListener('click', () => {
+      const input = byId('loginPassword');
+      const button = byId('toggleLoginPassword');
+      const isVisible = input.type === 'password';
+      input.type = isVisible ? 'text' : 'password';
+      const label = isVisible ? 'Ocultar senha' : 'Mostrar senha';
+      button.setAttribute('aria-label', label);
+      button.setAttribute('title', label);
+      button.setAttribute('aria-pressed', String(isVisible));
+      button.querySelector('[data-eye-slash]').hidden = !isVisible;
+    });
+
     byId('loginForm').addEventListener('submit', async (event) => {
       event.preventDefault();
       const button = byId('loginButton');
@@ -1292,12 +1321,18 @@
       if (action === 'reprocess' && !window.confirm('Enviar este anúncio à fila automática de nova moderação?')) return;
       button.disabled = true;
       try {
-        if (action === 'approve' || action === 'block') {
-          const result = await callAdmin({ action: 'set-moderation', adId, status: action === 'approve' ? 'approved' : 'blocked' });
-          const actionMessage = action === 'approve' ? 'Anúncio aprovado manualmente.' : 'Anúncio reprovado manualmente.';
+        if (action === 'approve' || action === 'publish-photos') {
+          const result = await callAdmin({ adId }, 'admin-approve-ad');
+          const photoCount = Number(result.photosPublished || 0);
+          const actionMessage = action === 'approve'
+            ? `Anúncio aprovado manualmente${photoCount ? `; ${photoCount} foto(s) publicada(s)` : ''}.`
+            : `${photoCount} foto(s) publicada(s) no anúncio.`;
           showMessage(byId('dashboardMessage'), result.cleanupWarning
             ? `${actionMessage} Não foi possível limpar as fotos temporárias; tente atualizar o painel.`
             : actionMessage);
+        } else if (action === 'block') {
+          await callAdmin({ action: 'set-moderation', adId, status: 'blocked' });
+          showMessage(byId('dashboardMessage'), 'Anúncio reprovado manualmente.');
         } else if (action === 'reprocess') {
           await callAdmin({ action: 'reprocess-ad', adId });
           showMessage(byId('dashboardMessage'), 'Anúncio adicionado à fila de nova tentativa automática.');
