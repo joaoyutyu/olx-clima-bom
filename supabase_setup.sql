@@ -646,7 +646,7 @@ create policy "Users can delete their own ad photos"
 
 create table if not exists public.ad_reports (
   id uuid primary key default gen_random_uuid(),
-  ad_id uuid references public.ads(id) on delete set null,
+  ad_id uuid not null references public.ads(id) on delete cascade,
   ad_title text not null,
   reporter_id uuid not null references auth.users(id) on delete cascade,
   reported_user_id uuid references auth.users(id) on delete set null,
@@ -657,6 +657,13 @@ create table if not exists public.ad_reports (
   reviewed_at timestamptz,
   reviewed_by uuid references auth.users(id) on delete set null
 );
+
+delete from public.ad_reports where ad_id is null;
+alter table public.ad_reports alter column ad_id set not null;
+alter table public.ad_reports drop constraint if exists ad_reports_ad_id_fkey;
+alter table public.ad_reports
+  add constraint ad_reports_ad_id_fkey
+  foreign key (ad_id) references public.ads(id) on delete cascade;
 
 create unique index if not exists ad_reports_reporter_ad_open_idx
   on public.ad_reports (reporter_id, ad_id)

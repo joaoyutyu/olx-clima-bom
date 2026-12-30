@@ -1317,7 +1317,7 @@
       if (!button) return;
       const action = button.dataset.action;
       const adId = button.dataset.adId;
-      if (action === 'delete-ad' && !window.confirm('Excluir permanentemente este anúncio e as fotos dele?')) return;
+      if (action === 'delete-ad' && !window.confirm('Excluir permanentemente este anúncio, as fotos e as denúncias relacionadas?')) return;
       if (action === 'reprocess' && !window.confirm('Enviar este anúncio à fila automática de nova moderação?')) return;
       button.disabled = true;
       try {
@@ -1338,7 +1338,7 @@
           showMessage(byId('dashboardMessage'), 'Anúncio adicionado à fila de nova tentativa automática.');
         } else if (action === 'delete-ad') {
           await callAdmin({ action: 'delete-ad', adId });
-          showMessage(byId('dashboardMessage'), 'Anúncio e fotos excluídos.');
+          showMessage(byId('dashboardMessage'), 'Anúncio, fotos e denúncias relacionadas excluídos.');
         } else {
           return;
         }
@@ -1355,7 +1355,7 @@
       if (!button) return;
       const resolution = button.dataset.action;
       const confirmation = resolution === 'delete'
-        ? 'Excluir o anúncio denunciado e suas fotos?'
+        ? 'Excluir o anúncio denunciado, suas fotos e todas as denúncias relacionadas?'
         : resolution === 'suspend'
           ? 'Suspender permanentemente o acesso do anunciante?'
           : '';
@@ -1369,7 +1369,9 @@
         });
         await loadReports();
         renderOverview(await callAdmin({ action: 'overview' }));
-        showMessage(byId('dashboardMessage'), 'Denúncia resolvida.');
+        showMessage(byId('dashboardMessage'), resolution === 'delete'
+          ? 'Anúncio excluído e denúncias relacionadas removidas.'
+          : 'Denúncia resolvida.');
       } catch (error) {
         showMessage(byId('dashboardMessage'), error.message, true);
       } finally {
