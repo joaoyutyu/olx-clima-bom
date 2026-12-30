@@ -338,12 +338,27 @@
       justify-content: center;
     }
 
+    html[data-theme="dark"] .brand-logo-frame img {
+      filter:
+        drop-shadow(0.25px 0 0 #fff)
+        drop-shadow(-0.25px 0 0 #fff)
+        drop-shadow(0 0.25px 0 #fff)
+        drop-shadow(0 -0.25px 0 #fff);
+    }
+
     .brand-logo-link {
       margin-left: -0.5rem;
     }
 
     .location-select-wrap {
       background-color: var(--surface);
+    }
+
+    #searchInputMobile + button {
+      align-self: stretch;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
     .auth-backdrop {
@@ -4601,8 +4616,8 @@
         });
         window.addEventListener('focus', refreshAccountPlanWhenPageReturns);
         const savedTheme = localStorage.getItem(STORAGE_THEME);
-        const preferredTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-        applyTheme(savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : preferredTheme);
+        const defaultTheme = 'light';
+        applyTheme(savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : defaultTheme);
         renderCategories();
         updateAuthUI();
         updateBadges();
