@@ -646,7 +646,9 @@
     }
 
     .ad-card-image-frame {
-      height: 128px;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1;
       flex: none;
       display: flex;
       align-items: center;
@@ -1036,10 +1038,6 @@
 
       body .ad-card {
         border-radius: 14px;
-      }
-
-      .ad-card-image-frame {
-        height: clamp(140px, 43vw, 220px);
       }
 
       body #adsGrid {
