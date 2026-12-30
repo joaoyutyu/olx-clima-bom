@@ -207,41 +207,7 @@
       border-top: 1px solid var(--border);
     }
 
-    .site-footer-links {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0.5rem;
-      width: 100%;
-      min-width: 0;
-    }
-
-    .site-footer-link {
-      min-width: 0;
-      padding: 0.65rem 0.5rem;
-      border: 1px solid var(--border);
-      border-radius: 0.75rem;
-      background: var(--surface-soft);
-      color: var(--muted);
-      font-size: 0.75rem;
-      font-weight: 600;
-      text-align: center;
-      overflow-wrap: anywhere;
-      transition: border-color 0.18s ease, color 0.18s ease, background-color 0.18s ease;
-    }
-
-    .site-footer-link:hover {
-      border-color: var(--brand-purple-text);
-      color: var(--brand-purple-text);
-    }
-
-    .site-footer-links > :nth-child(3) {
-      grid-column: 1 / -1;
-      justify-self: center;
-      width: calc(50% - 0.25rem);
-    }
-
     .site-footer-copyright {
-      grid-column: 1 / -1;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -292,15 +258,6 @@
         border-left: 1px solid var(--border);
       }
 
-      .site-footer-links {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-      }
-
-      .site-footer-links > :nth-child(3) {
-        grid-column: auto;
-        justify-self: stretch;
-        width: auto;
-      }
     }
 
     @media (min-width: 1024px) {
@@ -309,14 +266,7 @@
         justify-content: space-between;
       }
 
-      .site-footer-links {
-        display: flex;
-        width: auto;
-        align-items: center;
-      }
-
       .site-footer-copyright {
-        grid-column: auto;
         padding: 0 0 0 0.75rem;
         border-left: 1px solid var(--border);
       }
@@ -1541,12 +1491,7 @@
             <p class="text-xs text-clima-muted">Produtos, serviços e oportunidades do bairro.</p>
           </div>
         </div>
-        <nav class="site-footer-links" aria-label="Atalhos do site">
-          <button onclick="openCreateModal()" class="site-footer-link">Publicar anúncio</button>
-          <button onclick="openSavedModal('favorites')" class="site-footer-link">Favoritos</button>
-          <button onclick="openSavedModal('myads')" class="site-footer-link">Meus anúncios</button>
-          <span class="site-footer-copyright">© 2027 Clima Bom Compra e Venda</span>
-        </nav>
+        <div class="site-footer-copyright">© 2027 Clima Bom Compra e Venda</div>
       </div>
       <div class="site-footer-security">
         <i data-lucide="shield-check" class="site-footer-security-icon" aria-hidden="true"></i>
