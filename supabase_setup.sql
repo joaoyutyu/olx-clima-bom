@@ -834,6 +834,7 @@ create table if not exists public.moderation_retry_queue (
   job_id uuid not null,
   photo_paths text[] not null default '{}',
   pending_photo_paths text[] not null default '{}',
+  review_hold boolean not null default false,
   attempt_count integer not null default 0 check (attempt_count >= 0),
   moderated_photo_count integer not null default 0 check (moderated_photo_count >= 0),
   next_attempt_at timestamptz not null default now(),
@@ -860,7 +861,8 @@ begin
   with due_rows as (
     select queue.ad_id
     from public.moderation_retry_queue as queue
-    where queue.next_attempt_at <= now()
+    where not queue.review_hold
+      and queue.next_attempt_at <= now()
       and (queue.lease_until is null or queue.lease_until <= now())
     order by queue.next_attempt_at
     for update skip locked

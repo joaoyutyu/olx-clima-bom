@@ -432,6 +432,65 @@ async function removeRetryQueueEntry(
   }
 }
 
+async function persistPendingPhotosForReview(
+  job: ModerationJob,
+  supabaseUrl: string,
+) {
+  const photoPaths = job.keptImageUrls.map((url) => {
+    const path = getOwnedAdPhotoPath(url, job.userId, supabaseUrl);
+    if (!path) throw new Error("Não foi possível validar as fotos mantidas para moderação.");
+    return path;
+  });
+  const { data: previousQueue, error: previousQueueError } = await job.adminClient
+    .from("moderation_retry_queue")
+    .select("job_id,pending_photo_paths")
+    .eq("ad_id", job.adId)
+    .maybeSingle();
+  if (previousQueueError) {
+    throw new Error(`Não foi possível preparar a fila de moderação: ${previousQueueError.message}`);
+  }
+
+  const pendingPhotoPaths: string[] = [];
+  try {
+    for (const photo of job.newPhotos) {
+      const path = `${job.userId}/${job.jobId}/${crypto.randomUUID()}.${getImageExtension(photo.mimeType)}`;
+      const { error } = await job.adminClient.storage.from(PENDING_PHOTO_BUCKET).upload(path, photo.bytes, {
+        contentType: photo.mimeType,
+        cacheControl: "3600",
+        upsert: false,
+      });
+      if (error) throw new Error(`Não foi possível guardar uma foto para moderação: ${error.message}`);
+      pendingPhotoPaths.push(path);
+    }
+
+    const queuedAt = new Date();
+    const { error: queueError } = await job.adminClient.from("moderation_retry_queue").upsert({
+      ad_id: job.adId,
+      job_id: job.jobId,
+      photo_paths: photoPaths,
+      pending_photo_paths: pendingPhotoPaths,
+      attempt_count: 0,
+      moderated_photo_count: 0,
+      review_hold: true,
+      next_attempt_at: new Date().toISOString(),
+      lease_until: null,
+      updated_at: queuedAt.toISOString(),
+    }, { onConflict: "ad_id" });
+    if (queueError) throw new Error(`Não foi possível guardar as fotos para revisão: ${queueError.message}`);
+
+    if (previousQueue && previousQueue.job_id !== job.jobId) {
+      const replacedPaths = (previousQueue.pending_photo_paths || []).filter(
+        (path: string) => !pendingPhotoPaths.includes(path),
+      );
+      await removePendingPhotoFiles(job.adminClient, replacedPaths);
+    }
+    return pendingPhotoPaths;
+  } catch (error) {
+    await removePendingPhotoFiles(job.adminClient, pendingPhotoPaths);
+    throw error;
+  }
+}
+
 async function enqueueModerationRetry(job: ModerationJob) {
   const { data: activeAd, error: activeAdError } = await job.adminClient
     .from("ads")
@@ -454,7 +513,7 @@ async function enqueueModerationRetry(job: ModerationJob) {
   const stagedPaths: string[] = [];
   const pendingPhotoPaths = [...job.pendingPhotoPaths];
   try {
-    if (!job.retrying) {
+    if (!job.retrying && !pendingPhotoPaths.length) {
       for (const photo of job.newPhotos) {
         const path = `${job.userId}/${job.jobId}/${crypto.randomUUID()}.${getImageExtension(photo.mimeType)}`;
         const { error } = await job.adminClient.storage.from(PENDING_PHOTO_BUCKET).upload(path, photo.bytes, {
@@ -482,6 +541,7 @@ async function enqueueModerationRetry(job: ModerationJob) {
         pending_photo_paths: pendingPhotoPaths,
         attempt_count: 0,
         moderated_photo_count: 0,
+        review_hold: false,
         next_attempt_at: new Date(queuedAt.getTime() + 30_000).toISOString(),
         lease_until: null,
         updated_at: queuedAt.toISOString(),
@@ -610,6 +670,11 @@ async function moderatePendingAd(job: ModerationJob): Promise<boolean> {
       }
       return true;
     }
+    try {
+      await removeRetryQueueEntry(job.adminClient, job.adId, job.jobId);
+    } catch (cleanupError) {
+      console.error("Anúncio aprovado, mas as fotos temporárias não foram removidas:", cleanupError);
+    }
     return true;
   } catch (error) {
     console.error("Falha ao concluir a moderação em segundo plano:", error);
@@ -719,7 +784,29 @@ async function processModerationRetries(
       });
 
       if (completed) {
-        await removeRetryQueueEntry(adminClient, queuedJob.ad_id, queuedJob.job_id);
+        const { data: currentAd, error: currentAdError } = await adminClient
+          .from("ads")
+          .select("moderation_status,moderation_job_id")
+          .eq("id", queuedJob.ad_id)
+          .maybeSingle();
+        if (currentAdError) {
+          throw new Error(`Não foi possível confirmar o resultado da moderação: ${currentAdError.message}`);
+        }
+        if (currentAd?.moderation_status === "blocked" && !currentAd.moderation_job_id) {
+          const { error: holdError } = await adminClient
+            .from("moderation_retry_queue")
+            .update({
+              review_hold: true,
+              next_attempt_at: new Date().toISOString(),
+              lease_until: null,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("ad_id", queuedJob.ad_id)
+            .eq("job_id", queuedJob.job_id);
+          if (holdError) throw new Error(`Não foi possível manter as fotos para revisão administrativa: ${holdError.message}`);
+        } else {
+          await removeRetryQueueEntry(adminClient, queuedJob.ad_id, queuedJob.job_id);
+        }
       } else {
         throw new Error("A moderação automática não foi concluída; a tentativa será reagendada.");
       }
@@ -731,6 +818,7 @@ async function processModerationRetries(
         .from("moderation_retry_queue")
         .update({
           attempt_count: attemptCount,
+          review_hold: false,
           next_attempt_at: new Date(Date.now() + delaySeconds * 1000).toISOString(),
           lease_until: null,
           updated_at: new Date().toISOString(),
@@ -1089,7 +1177,7 @@ Deno.serve(async (request) => {
     }
     adIdForLog = saveResult.data.id;
 
-    EdgeRuntime.waitUntil(moderatePendingAd({
+    const reviewJob: ModerationJob = {
       adminClient,
       userId,
       adId: saveResult.data.id,
@@ -1105,6 +1193,29 @@ Deno.serve(async (request) => {
       openAiKey,
       visualModerationUrl: Deno.env.get("VISUAL_MODERATION_URL"),
       visualModerationKey: Deno.env.get("VISUAL_MODERATION_API_KEY") || "",
+    };
+    let pendingPhotoPaths: string[];
+    try {
+      pendingPhotoPaths = await persistPendingPhotosForReview(reviewJob, supabaseUrl);
+    } catch (error) {
+      console.error("Falha ao preparar as fotos para revisão administrativa:", error);
+      const { error: updateError } = await adminClient
+        .from("ads")
+        .update({
+          moderation_status: "blocked",
+          moderation_reason: "Não foi possível guardar as fotos para revisão. Edite e envie o anúncio novamente.",
+          moderated_at: new Date().toISOString(),
+          moderation_job_id: null,
+        })
+        .eq("id", saveResult.data.id)
+        .eq("moderation_job_id", jobId);
+      if (updateError) console.error("Falha ao atualizar o anúncio após erro ao guardar fotos:", updateError.message);
+      throw new HttpError(503, "Não foi possível guardar as fotos para moderação. Tente enviar o anúncio novamente.");
+    }
+
+    EdgeRuntime.waitUntil(moderatePendingAd({
+      ...reviewJob,
+      pendingPhotoPaths,
     }));
 
     return jsonResponse({ ad: saveResult.data }, 202);

@@ -1,5 +1,13 @@
 # olx-clima-bom
 
+## Aplicativo Android (APK)
+
+O projeto Android fica em `android-app/` e contém dois apps independentes: Clima Bom abre `https://joaoyutyu.github.io/olx-clima-bom/`, enquanto Clima Bom Admin abre `https://joaoyutyu.github.io/olx-clima-bom/admin.html`. O app público e o administrativo têm IDs próprios, podem ser instalados juntos e precisam de internet. As barras superior e inferior do Android acompanham o tema claro/escuro da página. Links externos são abertos no navegador do aparelho; no app público, o seletor de fotos do Android é usado para enviar imagens.
+
+Para gerar o APK público, use `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build-apk.ps1` dentro de `android-app/`. Para gerar o APK administrativo, acrescente `-Module admin`. Os arquivos ficam em `android-app/app/build/outputs/apk/debug/app-debug.apk` e `android-app/admin/build/outputs/apk/debug/admin-debug.apk`. No Android Studio, execute `:app:assembleDebug` ou `:admin:assembleDebug`.
+
+Os identificadores são `com.joaoyutyu.climabom` para o app público e `com.joaoyutyu.climabom.admin` para o administrativo; mantenha cada ID estável para permitir atualizações. Os APKs de depuração podem ser instalados diretamente, mas a distribuição final requer assinatura própria.
+
 ## Configuração do Supabase
 
 Execute o arquivo `supabase_setup.sql` no SQL Editor do projeto Supabase para configurar os anúncios, fotos, perfis públicos e planos de conta. Ele cria as contas existentes e novas no Plano Loja Grátis, com limite de 3 anúncios; contas confirmadas manualmente no Plano Loja Parceira podem cadastrar até 50. O limite é conferido na função de publicação e no banco, inclusive para anúncios pendentes.

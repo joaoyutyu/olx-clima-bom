@@ -32,7 +32,9 @@ function getOwnedAdPhotoPath(imageUrl: string, userId: string, supabaseUrl: stri
   if (!imageUrl.startsWith(prefix)) return null;
 
   const objectPath = decodeURIComponent(imageUrl.slice(prefix.length).split(/[?#]/, 1)[0]);
-  return objectPath.startsWith(`${userId}/`) ? objectPath : null;
+  return objectPath.startsWith(`${userId}/`) && !objectPath.split("/").includes("..")
+    ? objectPath
+    : null;
 }
 
 async function removeAdPhotoObjects(
@@ -432,7 +434,7 @@ Deno.serve(async (request) => {
         : "all";
       let adsQuery = adminClient
         .from("ads")
-        .select("id,user_id,title,category,location,created_at,moderation_status,moderation_reason", { count: "exact" })
+        .select("id,user_id,title,category,location,created_at,moderation_status,moderation_reason,image_url,image_urls", { count: "exact" })
         .order("created_at", { ascending: false });
       if (status !== "all") adsQuery = adsQuery.eq("moderation_status", status);
       const { data: ads, error: adsError, count } = await adsQuery
@@ -441,8 +443,64 @@ Deno.serve(async (request) => {
         console.error("Falha ao carregar fila de moderação:", adsError);
         throw new HttpError(500, "Não foi possível carregar os anúncios para moderação.");
       }
+      const adsOnPage = ads || [];
+      const adIds = adsOnPage.map((ad) => ad.id);
+      const pendingPhotoPathsByAd = new Map<string, string[]>();
+      if (adIds.length) {
+        const { data: retryJobs, error: retryJobsError } = await adminClient
+          .from("moderation_retry_queue")
+          .select("ad_id,pending_photo_paths")
+          .in("ad_id", adIds);
+        if (retryJobsError) {
+          console.error("Falha ao carregar fotos pendentes para moderação:", retryJobsError);
+          throw new HttpError(500, "Não foi possível carregar as fotos dos anúncios para moderação.");
+        }
+
+        const adsById = new Map(adsOnPage.map((ad) => [ad.id, ad]));
+        for (const retryJob of retryJobs || []) {
+          const ad = adsById.get(retryJob.ad_id);
+          const paths = Array.isArray(retryJob.pending_photo_paths)
+            ? [...new Set(retryJob.pending_photo_paths)]
+            : [];
+          if (!ad?.user_id || paths.some((path: unknown) =>
+            typeof path !== "string" ||
+            !path.startsWith(`${ad.user_id}/`) ||
+            path.split("/").includes("..")
+          )) {
+            console.error("A fila de moderação contém caminhos de fotos inválidos.", retryJob.ad_id);
+            throw new HttpError(500, "Não foi possível validar as fotos pendentes dos anúncios.");
+          }
+          pendingPhotoPathsByAd.set(retryJob.ad_id, paths);
+        }
+      }
+
+      const allPendingPhotoPaths = [...new Set(
+        [...pendingPhotoPathsByAd.values()].flat(),
+      )];
+      const signedUrlsByPath = new Map<string, string>();
+      if (allPendingPhotoPaths.length) {
+        const { data: signedPhotos, error: signedPhotosError } = await adminClient.storage
+          .from(PENDING_PHOTO_BUCKET)
+          .createSignedUrls(allPendingPhotoPaths, 900);
+        if (signedPhotosError) {
+          console.error("Falha ao criar links temporários para fotos da moderação:", signedPhotosError);
+          throw new HttpError(500, "Não foi possível abrir as fotos pendentes dos anúncios.");
+        }
+        for (const photo of signedPhotos || []) {
+          if (photo.error || !photo.path || !photo.signedUrl) {
+            console.error("Falha ao assinar uma foto pendente:", photo.error);
+            throw new HttpError(500, "Não foi possível abrir uma das fotos pendentes dos anúncios.");
+          }
+          signedUrlsByPath.set(photo.path, photo.signedUrl);
+        }
+        if (signedUrlsByPath.size !== allPendingPhotoPaths.length) {
+          console.error("Nem todas as fotos pendentes receberam um link temporário.");
+          throw new HttpError(500, "Não foi possível abrir todas as fotos pendentes dos anúncios.");
+        }
+      }
+
       return jsonResponse({
-        ads: (ads || []).map((ad) => ({
+        ads: adsOnPage.map((ad) => ({
           id: ad.id,
           userId: ad.user_id,
           title: ad.title,
@@ -451,6 +509,12 @@ Deno.serve(async (request) => {
           createdAt: ad.created_at,
           status: ad.moderation_status,
           reason: ad.moderation_reason,
+          imageUrls: [
+            ...getAdImageUrls(ad),
+            ...(pendingPhotoPathsByAd.get(ad.id) || [])
+              .map((path) => signedUrlsByPath.get(path))
+              .filter((url): url is string => Boolean(url)),
+          ],
         })),
         page,
         total: count || 0,
@@ -487,6 +551,20 @@ Deno.serve(async (request) => {
         throw new HttpError(500, "Não foi possível atualizar o status do anúncio.");
       }
       if (!ad) throw new HttpError(404, "O anúncio não existe mais.");
+      if (body.status === "blocked") {
+        const { error: holdError } = await adminClient
+          .from("moderation_retry_queue")
+          .update({
+            review_hold: true,
+            lease_until: null,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("ad_id", ad.id);
+        if (holdError) {
+          console.error("O anúncio foi reprovado, mas não foi possível pausar a nova tentativa automática:", holdError);
+          throw new HttpError(500, "O anúncio foi reprovado, mas não foi possível pausar a fila automática.");
+        }
+      }
       const { error: logError } = await adminClient.from("moderation_logs").insert({
         user_id: ad.user_id,
         ad_id: ad.id,
@@ -550,6 +628,7 @@ Deno.serve(async (request) => {
         pending_photo_paths: existingRetry?.pending_photo_paths || [],
         attempt_count: 0,
         moderated_photo_count: 0,
+        review_hold: false,
         next_attempt_at: queuedAt,
         lease_until: null,
         updated_at: queuedAt,

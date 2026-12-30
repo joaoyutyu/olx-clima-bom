@@ -103,8 +103,12 @@ Deno.serve(async (request) => {
       return jsonResponse({ error: "Não foi possível carregar o anúncio selecionado." }, 500);
     }
     if (!ad || !ad.user_id) return jsonResponse({ error: "O anúncio não existe mais." }, 404);
-    if (ad.moderation_status !== "pending" && ad.moderation_status !== "approved") {
-      return jsonResponse({ error: "Somente anúncios pendentes podem ser aprovados." }, 409);
+    if (
+      ad.moderation_status !== "pending" &&
+      ad.moderation_status !== "blocked" &&
+      ad.moderation_status !== "approved"
+    ) {
+      return jsonResponse({ error: "Este anúncio não pode ser aprovado neste status." }, 409);
     }
 
     const { data: retryJob, error: retryJobError } = await adminClient

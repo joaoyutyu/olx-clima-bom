@@ -155,6 +155,9 @@
     .admin-check input { width: 18px; height: 18px; accent-color: var(--admin-accent); }
     .admin-feature-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
     .admin-report-meta { margin-top: 6px; color: var(--admin-muted); font-size: 12px; }
+    .admin-moderation-photos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+    .admin-moderation-photo-link { display: block; width: min(160px, calc(50% - 4px)); height: 140px; overflow: hidden; border: 1px solid var(--admin-border); border-radius: 10px; background: var(--admin-surface-soft); }
+    .admin-moderation-photo-link img { width: 100%; height: 100%; object-fit: contain; }
     .admin-expiry-warning { width: fit-content; margin-top: 6px; padding: 5px 8px; border-radius: 8px; background: var(--admin-danger-soft); color: var(--admin-danger); font-size: 12px; font-weight: 700; }
     #businessSection, #moderationSection, #reportsSection, #bannerSection { margin-bottom: 20px; }
     #dashboardView:not([data-admin-section="overview"]) #businessSection,
@@ -1089,10 +1092,21 @@
         if (!data.ads.length && page > 1) return await loadModeration(page - 1);
         const statusLabels = { pending: 'Pendente', approved: 'Aprovado', blocked: 'Reprovado' };
         byId('moderationList').innerHTML = data.ads.length
-          ? data.ads.map((ad) => `<article class="admin-user-record">
+          ? data.ads.map((ad) => {
+            const photoUrls = Array.isArray(ad.imageUrls)
+              ? ad.imageUrls.filter((url) => typeof url === 'string' && url)
+              : [];
+            return `<article class="admin-user-record">
               <p class="admin-user-email">${escapeHtml(ad.title || 'Anúncio sem título')}</p>
               <p class="admin-report-meta">${escapeHtml(statusLabels[ad.status] || ad.status)} · ${escapeHtml(ad.category || 'Sem categoria')} · ${escapeHtml(ad.location || 'Local não informado')} · ${escapeHtml(formatDate(ad.createdAt))}</p>
               ${ad.reason ? `<p class="admin-report-meta">${escapeHtml(ad.reason)}</p>` : ''}
+              ${photoUrls.length
+                ? `<div class="admin-moderation-photos" aria-label="Fotos do anúncio">
+                    ${photoUrls.map((url, index) => `<a class="admin-moderation-photo-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" title="Abrir foto em tamanho real">
+                      <img src="${escapeHtml(url)}" alt="Foto ${index + 1} do anúncio ${escapeHtml(ad.title || '')}" loading="lazy">
+                    </a>`).join('')}
+                  </div>`
+                : '<p class="admin-report-meta">Este anúncio não tem fotos anexadas.</p>'}
               <div class="admin-feature-actions">
                 ${ad.status !== 'approved'
                   ? `<button class="admin-button admin-primary" type="button" data-action="approve" data-ad-id="${escapeHtml(ad.id)}">Aprovar</button>`
@@ -1101,7 +1115,8 @@
                 <button class="admin-button admin-neutral" type="button" data-action="reprocess" data-ad-id="${escapeHtml(ad.id)}">Reprocessar moderação</button>
                 <button class="admin-button admin-danger" type="button" data-action="delete-ad" data-ad-id="${escapeHtml(ad.id)}">Excluir anúncio</button>
               </div>
-            </article>`).join('')
+            </article>`;
+          }).join('')
           : '<p class="admin-muted">Nenhum anúncio encontrado com este status.</p>';
       } finally {
         endPageLoading();
