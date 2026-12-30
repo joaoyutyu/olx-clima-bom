@@ -184,6 +184,144 @@
       color: var(--text) !important;
     }
 
+    .site-footer-main {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1.5rem;
+      min-width: 0;
+    }
+
+    .site-footer-brand {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.75rem;
+      min-width: 0;
+      text-align: center;
+    }
+
+    .site-footer-brand-copy {
+      min-width: 0;
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .site-footer-links {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.5rem;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .site-footer-link {
+      min-width: 0;
+      padding: 0.65rem 0.5rem;
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      background: var(--surface-soft);
+      color: var(--muted);
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-align: center;
+      overflow-wrap: anywhere;
+      transition: border-color 0.18s ease, color 0.18s ease, background-color 0.18s ease;
+    }
+
+    .site-footer-link:hover {
+      border-color: var(--brand-purple-text);
+      color: var(--brand-purple-text);
+    }
+
+    .site-footer-links > :nth-child(3) {
+      grid-column: 1 / -1;
+      justify-self: center;
+      width: calc(50% - 0.25rem);
+    }
+
+    .site-footer-copyright {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding-top: 0.25rem;
+      color: var(--muted);
+      font-size: 0.75rem;
+      text-align: center;
+    }
+
+    .site-footer-security {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.75rem;
+      max-width: 70rem;
+      margin: 1.5rem auto 0;
+      padding: 0.875rem;
+      border: 1px solid var(--border);
+      border-radius: 0.875rem;
+      background: var(--surface-soft);
+    }
+
+    .site-footer-security-icon {
+      width: 1.125rem;
+      height: 1.125rem;
+      flex: none;
+      margin-top: 0.1rem;
+      color: var(--brand-purple-text);
+    }
+
+    .site-footer-security p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.75rem;
+      line-height: 1.55;
+      overflow-wrap: anywhere;
+    }
+
+    @media (min-width: 640px) {
+      .site-footer-brand {
+        flex-direction: row;
+        text-align: left;
+      }
+
+      .site-footer-brand-copy {
+        padding-top: 0;
+        padding-left: 0.75rem;
+        border-top: 0;
+        border-left: 1px solid var(--border);
+      }
+
+      .site-footer-links {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+
+      .site-footer-links > :nth-child(3) {
+        grid-column: auto;
+        justify-self: stretch;
+        width: auto;
+      }
+    }
+
+    @media (min-width: 1024px) {
+      .site-footer-main {
+        flex-direction: row;
+        justify-content: space-between;
+      }
+
+      .site-footer-links {
+        display: flex;
+        width: auto;
+        align-items: center;
+      }
+
+      .site-footer-copyright {
+        grid-column: auto;
+        padding: 0 0 0 0.75rem;
+        border-left: 1px solid var(--border);
+      }
+    }
+
     body .text-clima-purple {
       color: var(--brand-purple-text) !important;
     }
@@ -1297,27 +1435,29 @@
   <!-- ==================== FOOTER ==================== -->
   <footer class="bg-white border-t border-clima-border mt-10">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <div class="flex flex-col md:flex-row items-center justify-between gap-4">
-        <div class="flex items-center gap-3 text-center md:text-left">
+      <div class="site-footer-main">
+        <div class="site-footer-brand">
           <span class="brand-logo-frame">
             <img src="./imagem/1.png" alt="Clima Bom Compra e Venda" class="w-[130px] h-auto object-contain" />
           </span>
-          <div class="border-l border-clima-border pl-3">
+          <div class="site-footer-brand-copy">
             <p class="text-sm font-semibold text-clima-dark">Classificados locais de Maceió, AL</p>
             <p class="text-xs text-clima-muted">Produtos, serviços e oportunidades do bairro.</p>
           </div>
         </div>
-        <div class="flex flex-wrap items-center justify-center gap-4 text-xs text-clima-muted">
-          <button onclick="openCreateModal()" class="hover:text-clima-purple font-medium">Publicar anúncio</button>
-          <button onclick="openSavedModal('favorites')" class="hover:text-clima-purple font-medium">Favoritos</button>
-          <button onclick="openSavedModal('myads')" class="hover:text-clima-purple font-medium">Meus anúncios</button>
-          <span class="text-gray-300">|</span>
-          <span>© 2027 Clima Bom Compra e Venda</span>
-        </div>
+        <nav class="site-footer-links" aria-label="Atalhos do site">
+          <button onclick="openCreateModal()" class="site-footer-link">Publicar anúncio</button>
+          <button onclick="openSavedModal('favorites')" class="site-footer-link">Favoritos</button>
+          <button onclick="openSavedModal('myads')" class="site-footer-link">Meus anúncios</button>
+          <span class="site-footer-copyright">© 2027 Clima Bom Compra e Venda</span>
+        </nav>
       </div>
-      <p class="text-[11px] text-center text-gray-400 mt-5">
+      <div class="site-footer-security">
+        <i data-lucide="shield-check" class="site-footer-security-icon" aria-hidden="true"></i>
+        <p>
         Dica de segurança: ao comprar ou vender no bairro, prefira locais movimentados e iluminados (como próximo ao Terminal do Clima Bom, praças ou avenidas principais) e só faça o pagamento após conferir o produto.
-      </p>
+        </p>
+      </div>
     </div>
   </footer>
 
