@@ -1177,22 +1177,26 @@
   <section class="bg-white border-b border-clima-border">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-4 pb-3">
       <!-- Local community notice strip -->
-      <div class="hidden sm:flex items-center justify-between brand-promo text-clima-dark border border-clima-border rounded-2xl px-6 py-4 mb-5">
+      <div id="communityPromoStrip" class="hidden sm:flex items-center justify-between brand-promo text-clima-dark border border-clima-border rounded-2xl px-6 py-4 mb-5">
         <div class="flex items-center gap-4">
           <div class="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center shrink-0">
             <i data-lucide="store" class="w-6 h-6 text-clima-purple bg-white rounded-lg p-1"></i>
           </div>
           <div>
-            <h1 class="text-lg font-bold tracking-tight">Seu bairro, suas boas escolhas.</h1>
-            <p class="text-xs text-clima-muted mt-0.5">Compre, venda e encontre serviços locais em Maceió.</p>
+            <h1 id="communityPromoTitle" class="text-lg font-bold tracking-tight">Seu bairro, suas boas escolhas.</h1>
+            <p id="communityPromoSubtitle" class="text-xs text-clima-muted mt-0.5">Compre, venda e encontre serviços locais em Maceió.</p>
+            <p id="communityPromoNotice" class="hidden text-xs font-semibold text-clima-purple mt-1" role="status"></p>
           </div>
         </div>
-        <button
-          onclick="openCreateModal()"
+        <a
+          id="communityPromoButton"
+          href="#"
+          data-create-action="true"
+          onclick="return handleCommunityPromoClick(event)"
           class="bg-clima-orange hover:bg-clima-orange-dark text-white text-sm font-bold px-5 py-2.5 rounded-full shadow transition-transform active:scale-95 shrink-0"
         >
           Publicar agora
-        </button>
+        </a>
       </div>
 
       <!-- Interactive Category Strip -->
@@ -1396,15 +1400,51 @@
                   href="#"
                   target="_blank"
                   rel="noopener noreferrer"
+                  onclick="recordDetailWhatsAppClick()"
                   class="flex-1 bg-clima-green hover:bg-clima-green-dark text-white font-bold text-sm py-3 px-4 rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95"
                 >
                   <i data-lucide="message-circle" class="w-5 h-5"></i>
                   Chamar no WhatsApp
                 </a>
               </div>
+              <button
+                type="button"
+                onclick="openAdReportDialog()"
+                class="mt-3 text-xs font-semibold text-clima-muted hover:text-red-600 underline underline-offset-2"
+              >
+                Denunciar anúncio
+              </button>
             </div>
           </div>
         </div>
+      </div>
+    </div>
+    <div id="adReportDialog" class="hidden fixed inset-0 z-[60] items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="adReportTitle" aria-describedby="adReportDescription" aria-hidden="true" onclick="if(event.target===this) closeAdReportDialog()">
+      <div class="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h2 id="adReportTitle" class="text-base font-bold text-clima-dark">Denunciar anúncio</h2>
+            <p id="adReportDescription" class="mt-1 text-xs text-clima-muted">Conte o motivo para ajudar a manter a comunidade segura.</p>
+          </div>
+          <button type="button" onclick="closeAdReportDialog()" class="rounded-full p-1 text-gray-500 hover:bg-gray-100" aria-label="Fechar denúncia">
+            <i data-lucide="x" class="h-5 w-5"></i>
+          </button>
+        </div>
+        <form id="adReportForm" onsubmit="submitAdReport(event)" class="mt-4 space-y-3">
+          <label for="adReportReason" class="block text-xs font-semibold text-clima-dark">Motivo da denúncia</label>
+          <select id="adReportReason" name="reason" required class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-clima-dark focus:border-clima-purple focus:outline-none">
+            <option value="" selected disabled>Selecione um motivo</option>
+            <option value="Golpe/Fraude">Golpe/Fraude</option>
+            <option value="Produto já vendido">Produto já vendido</option>
+            <option value="Categoria errada">Categoria errada</option>
+            <option value="Outro">Outro</option>
+          </select>
+          <p id="adReportStatus" class="hidden text-xs" role="status" aria-live="polite"></p>
+          <div class="flex justify-end gap-2 pt-1">
+            <button type="button" onclick="closeAdReportDialog()" class="rounded-lg border border-gray-300 px-3 py-2 text-xs font-semibold text-clima-dark hover:bg-gray-50">Cancelar</button>
+            <button id="adReportSubmit" type="submit" class="rounded-lg bg-clima-purple px-3 py-2 text-xs font-bold text-white hover:bg-purple-800 disabled:cursor-not-allowed disabled:opacity-60">Enviar denúncia</button>
+          </div>
+        </form>
       </div>
     </div>
   </div>
@@ -2417,6 +2457,75 @@
       return String(value).replace(/[&<>"']/g, character => characters[character]);
     }
 
+    function getSafeCommunityPromoUrl(value) {
+      if (typeof value !== 'string') return null;
+      const candidate = value.trim();
+      if (!candidate || /[\u0000-\u0020\\]/.test(candidate) || candidate.startsWith('//')) return null;
+      const hasScheme = /^[a-z][a-z\d+.-]*:/i.test(candidate);
+      if (hasScheme && !/^https?:\/\//i.test(candidate)) return null;
+      try {
+        const url = new URL(candidate, window.location.href);
+        if (hasScheme && ((url.protocol !== 'http:' && url.protocol !== 'https:') || url.username || url.password)) return null;
+        if (!hasScheme && url.origin !== window.location.origin) return null;
+        return hasScheme ? url.href : candidate;
+      } catch (error) {
+        return null;
+      }
+    }
+
+    function handleCommunityPromoClick(event) {
+      if (event.currentTarget.dataset.createAction !== 'true') return true;
+      event.preventDefault();
+      openCreateModal();
+      return false;
+    }
+
+    async function loadCommunityPromo() {
+      if (!supabaseClient) return;
+      try {
+        const { data, error } = await supabaseClient
+          .from('store_settings')
+          .select('value')
+          .eq('key', 'global_banner')
+          .maybeSingle();
+        if (error) throw error;
+        if (!data || data.value == null) return;
+
+        let config = data.value;
+        if (typeof config === 'string') {
+          try {
+            config = JSON.parse(config);
+          } catch (error) {
+            return;
+          }
+        }
+        if (!config || typeof config !== 'object' || Array.isArray(config) ||
+          typeof config.enabled !== 'boolean' ||
+          typeof config.title !== 'string' ||
+          typeof config.subtitle !== 'string' ||
+          typeof config.buttonLabel !== 'string' ||
+          typeof config.buttonUrl !== 'string' ||
+          typeof config.noticeEnabled !== 'boolean' ||
+          typeof config.noticeText !== 'string') return;
+
+        document.getElementById('communityPromoTitle').textContent = config.title;
+        document.getElementById('communityPromoSubtitle').textContent = config.subtitle;
+        const promoButton = document.getElementById('communityPromoButton');
+        promoButton.textContent = config.buttonLabel;
+        const safeUrl = getSafeCommunityPromoUrl(config.buttonUrl);
+        promoButton.href = safeUrl || '#';
+        promoButton.dataset.createAction = safeUrl ? 'false' : 'true';
+        const notice = document.getElementById('communityPromoNotice');
+        notice.textContent = config.noticeText;
+        notice.classList.toggle('hidden', !config.noticeEnabled || !config.noticeText.trim());
+        const strip = document.getElementById('communityPromoStrip');
+        strip.style.display = config.enabled ? '' : 'none';
+        strip.setAttribute('aria-hidden', config.enabled ? 'false' : 'true');
+      } catch (error) {
+        console.error('Não foi possível carregar a faixa promocional da comunidade:', error);
+      }
+    }
+
     // Toast feedback
     function showToast(message, type = 'success') {
       const container = document.getElementById('toastContainer');
@@ -2725,6 +2834,98 @@
       updateDetailImage(ad);
     }
 
+    let adReportReturnFocus = null;
+
+    function openAdReportDialog() {
+      if (!state.activeDetailId) return;
+      const dialog = document.getElementById('adReportDialog');
+      document.getElementById('adReportForm').reset();
+      const status = document.getElementById('adReportStatus');
+      status.textContent = '';
+      status.classList.add('hidden');
+      adReportReturnFocus = document.activeElement;
+      dialog.classList.remove('hidden');
+      dialog.classList.add('flex');
+      dialog.setAttribute('aria-hidden', 'false');
+      document.getElementById('adReportReason').focus();
+    }
+
+    function closeAdReportDialog(restoreFocus = true) {
+      const dialog = document.getElementById('adReportDialog');
+      if (!dialog || dialog.classList.contains('hidden')) return;
+      dialog.classList.add('hidden');
+      dialog.classList.remove('flex');
+      dialog.setAttribute('aria-hidden', 'true');
+      document.getElementById('adReportForm').reset();
+      const status = document.getElementById('adReportStatus');
+      status.textContent = '';
+      status.classList.add('hidden');
+      document.getElementById('adReportSubmit').disabled = false;
+      if (restoreFocus && adReportReturnFocus && document.contains(adReportReturnFocus)) {
+        adReportReturnFocus.focus();
+      }
+      adReportReturnFocus = null;
+    }
+
+    async function submitAdReport(event) {
+      event.preventDefault();
+      if (!currentUser) {
+        showToast('Entre na sua conta para denunciar um anúncio.', 'error');
+        closeAdReportDialog(false);
+        openAuthModal();
+        return;
+      }
+      if (!supabaseClient || !state.activeDetailId) {
+        showToast('Não foi possível enviar a denúncia. Tente novamente.', 'error');
+        return;
+      }
+      const reason = document.getElementById('adReportReason').value;
+      if (!reason) {
+        document.getElementById('adReportReason').focus();
+        return;
+      }
+
+      const submitButton = document.getElementById('adReportSubmit');
+      const status = document.getElementById('adReportStatus');
+      submitButton.disabled = true;
+      status.textContent = 'Enviando denúncia…';
+      status.className = 'text-xs text-clima-muted';
+      try {
+        const { data, error } = await supabaseClient.functions.invoke('report-ad', {
+          body: { adId: state.activeDetailId, reason }
+        });
+        if (error) throw error;
+        if (data && data.success === false) throw new Error(data.message || 'A denúncia não foi aceita.');
+        showToast('Denúncia enviada. Obrigado por ajudar a comunidade.');
+        closeAdReportDialog(false);
+      } catch (error) {
+        console.error('Falha ao enviar denúncia do anúncio:', error);
+        status.textContent = 'Não foi possível enviar a denúncia. Confira sua conexão e tente novamente.';
+        status.className = 'text-xs text-red-600';
+        showToast('Não foi possível enviar a denúncia. Tente novamente.', 'error');
+        submitButton.disabled = false;
+      }
+    }
+
+    function recordDetailWhatsAppClick() {
+      const activeAdId = state.activeDetailId;
+      if (!activeAdId || !supabaseClient) {
+        console.error('Não foi possível registrar o contato pelo WhatsApp: anúncio ou serviço indisponível.');
+        return;
+      }
+      try {
+        supabaseClient.rpc('record_ad_contact_click', { target_ad_id: activeAdId })
+          .then(({ error }) => {
+            if (error) console.error('Falha ao registrar o clique de contato do anúncio:', error);
+          })
+          .catch(error => {
+            console.error('Falha ao registrar o clique de contato do anúncio:', error);
+          });
+      } catch (error) {
+        console.error('Falha ao registrar o clique de contato do anúncio:', error);
+      }
+    }
+
     // Detail Modal
     function openDetailModal(adId) {
       const ad = getAllAds().find(a => a.id === adId);
@@ -2769,6 +2970,7 @@
     }
 
     function closeDetailModal() {
+      closeAdReportDialog(false);
       const modal = document.getElementById('detailModal');
       modal.classList.add('hidden');
       modal.classList.remove('flex');
@@ -3502,6 +3704,31 @@
       });
     }
 
+    async function deleteCloudAd(adId) {
+      const response = await fetch(`${supabaseBaseUrl()}/functions/v1/moderate-and-publish-ad`, {
+        method: 'POST',
+        headers: supabaseHeaders({
+          Accept: 'application/json',
+          'Content-Type': 'application/json'
+        }),
+        body: JSON.stringify({ action: 'delete-ad', adId })
+      });
+      let result;
+      try {
+        result = await response.json();
+      } catch {
+        throw new Error('A função de exclusão do anúncio retornou uma resposta inválida.');
+      }
+      if (!response.ok) {
+        throw new Error(typeof result.error === 'string'
+          ? result.error
+          : `Não foi possível excluir o anúncio (HTTP ${response.status}).`);
+      }
+      if (result.deleted !== true) {
+        throw new Error('O anúncio não foi confirmado como excluído.');
+      }
+    }
+
     async function handleCreateAd(event) {
       event.preventDefault();
       const submitButton = document.querySelector('#createAdForm button[type="submit"]');
@@ -3666,24 +3893,11 @@
         return;
       }
       if (!window.confirm(`Excluir o anúncio "${ad.title}"? Essa ação não pode ser desfeita.`)) return;
-      let imageCleanupFailed = false;
 
       try {
         if (ad.cloud) {
-          const rows = await supabaseRequest(`/rest/v1/ads?id=eq.${encodeURIComponent(adId.slice(6))}`, {
-            method: 'DELETE',
-            headers: { Prefer: 'return=representation' }
-          });
-          if (!rows || rows.length !== 1) {
-            throw new Error('O anúncio não foi excluído. Confirme que ele pertence à sua conta.');
-          }
+          await deleteCloudAd(adId.slice(6));
           cloudAds = cloudAds.filter(item => item.id !== adId);
-          try {
-            imageCleanupFailed = !(await deleteCloudImagesIfOwned(getAdImages(ad)));
-          } catch (error) {
-            console.error('Anúncio excluído, mas não foi possível remover as fotos do Storage:', error);
-            imageCleanupFailed = true;
-          }
         } else {
           saveMyAds(getMyAds().filter(item => item.id !== adId));
         }
@@ -3692,12 +3906,7 @@
         updateBadges();
         applyFilters();
         renderSavedModalContent();
-        showToast(
-          imageCleanupFailed
-            ? 'Anúncio excluído, mas uma ou mais fotos não foram removidas do Storage.'
-            : ad.cloud ? 'Anúncio e fotos removidos do Supabase Storage.' : 'Anúncio e fotos excluídos.',
-          imageCleanupFailed ? 'error' : 'info'
-        );
+        showToast(ad.cloud ? 'Anúncio e fotos removidos do Supabase Storage.' : 'Anúncio e fotos excluídos.', 'info');
       } catch (error) {
         console.error('Falha ao excluir anúncio:', error);
         showToast(error.message || 'Não foi possível excluir o anúncio.', 'error');
@@ -4199,7 +4408,26 @@
 
     // Keyboard ESC to close modals
     document.addEventListener('keydown', (e) => {
+      const reportDialog = document.getElementById('adReportDialog');
+      if (!reportDialog.classList.contains('hidden') && e.key === 'Tab') {
+        const focusable = reportDialog.querySelectorAll('button:not(:disabled), select:not(:disabled), input:not(:disabled), textarea:not(:disabled), a[href]');
+        if (focusable.length) {
+          const first = focusable[0];
+          const last = focusable[focusable.length - 1];
+          if (e.shiftKey && (document.activeElement === first || !reportDialog.contains(document.activeElement))) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && (document.activeElement === last || !reportDialog.contains(document.activeElement))) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      }
       if (e.key === 'Escape') {
+        if (!reportDialog.classList.contains('hidden')) {
+          closeAdReportDialog();
+          return;
+        }
         if (!document.getElementById('sellMoreModal').classList.contains('hidden')) {
           closeSellMoreModal();
           return;
@@ -4507,6 +4735,7 @@
         const savedTheme = localStorage.getItem(STORAGE_THEME);
         const preferredTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         applyTheme(savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : preferredTheme);
+        loadCommunityPromo();
         renderCategories();
         updateAuthUI();
         updateBadges();

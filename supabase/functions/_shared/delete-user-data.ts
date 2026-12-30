@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const STORAGE_BUCKETS = ["ad-photos", "profile-photos"];
+const STORAGE_BUCKETS = ["ad-photos", "profile-photos", "moderation-pending-photos"];
 const STORAGE_PAGE_SIZE = 100;
 const STORAGE_DELETE_BATCH_SIZE = 100;
 const ROW_PAGE_SIZE = 1000;

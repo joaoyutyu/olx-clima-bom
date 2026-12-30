@@ -9,7 +9,8 @@
     (() => {
       let theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
       try {
-        const savedTheme = localStorage.getItem('clima-bom-admin-theme');
+        const savedTheme = localStorage.getItem('olx_climabom_theme_v1')
+          || localStorage.getItem('clima-bom-admin-theme-preference');
         if (savedTheme === 'dark' || savedTheme === 'light') theme = savedTheme;
       } catch (error) {
         console.warn('Não foi possível carregar a preferência de tema salva.', error);
@@ -21,37 +22,44 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       color-scheme: light;
-      --admin-page: #f5f6fa;
+      --admin-page: #f7f6fb;
       --admin-surface: #fff;
-      --admin-surface-soft: #f8f8fc;
-      --admin-border: #e7e8ef;
-      --admin-text: #20212a;
-      --admin-muted: #727481;
-      --admin-accent: #4936a5;
-      --admin-accent-hover: #392884;
-      --admin-accent-soft: #f0eef9;
+      --admin-surface-soft: #f2eff8;
+      --admin-border: #e8e4ef;
+      --admin-text: #23202b;
+      --admin-muted: #716d7d;
+      --admin-accent: #341d91;
+      --admin-accent-rgb: 52, 29, 145;
+      --admin-accent-hover: #28156f;
+      --admin-accent-soft: #f2eff8;
+      --admin-orange: #fc6901;
+      --admin-orange-hover: #e85f00;
       --admin-danger: #b42332;
       --admin-danger-soft: #fff0f1;
-      --admin-shadow: 0 10px 30px rgba(30, 34, 50, .045);
+      --admin-shadow: 0 1px 6px rgba(35, 32, 43, .035);
     }
     :root[data-admin-theme="dark"] {
       color-scheme: dark;
-      --admin-page: #111318;
-      --admin-surface: #191b22;
-      --admin-surface-soft: #20232c;
-      --admin-border: #2d303a;
-      --admin-text: #f2f3f7;
-      --admin-muted: #a3a6b2;
-      --admin-accent: #b8aaff;
+      --admin-page: #15131b;
+      --admin-surface: #1e1b26;
+      --admin-surface-soft: #292532;
+      --admin-border: #393442;
+      --admin-text: #f6f3fa;
+      --admin-muted: #b3adbd;
+      --admin-accent: #b9a9ff;
+      --admin-accent-rgb: 185, 169, 255;
       --admin-accent-hover: #d0c8ff;
-      --admin-accent-soft: #29263a;
+      --admin-accent-soft: #292532;
+      --admin-orange: #fc6901;
+      --admin-orange-hover: #ff7b1a;
       --admin-danger: #ff9aa4;
       --admin-danger-soft: #38252b;
-      --admin-shadow: 0 10px 30px rgba(0, 0, 0, .18);
+      --admin-shadow: 0 1px 6px rgba(0, 0, 0, .1);
     }
     html, body { min-height: 100%; scrollbar-width: none; -ms-overflow-style: none; }
     html::-webkit-scrollbar, body::-webkit-scrollbar, *::-webkit-scrollbar { display: none; width: 0; height: 0; }
@@ -60,27 +68,25 @@
     .admin-topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
     .admin-brand { color: var(--admin-accent); font-weight: 800; text-decoration: none; }
     .admin-brand-label { color: var(--admin-muted); font-weight: 600; }
-    .admin-topbar-actions, .admin-toolbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    #themeToggle { display: inline-flex; width: 40px; height: 40px; align-items: center; justify-content: center; border: 1px solid var(--admin-border); border-radius: 999px; background: var(--admin-surface); color: var(--admin-text); transition: .2s ease; }
+    #themeToggle:hover { border-color: var(--admin-accent); color: var(--admin-accent); }
+    #themeToggle:focus-visible { outline: 2px solid var(--admin-accent); outline-offset: 2px; }
+    #themeToggle svg { width: 18px; height: 18px; }
+    .admin-toolbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .admin-panel { padding: 22px; border: 1px solid var(--admin-border); border-radius: 18px; background: var(--admin-surface); box-shadow: var(--admin-shadow); }
     .admin-login { width: min(440px, 100%); margin: 8vh auto 0; }
     .admin-title { font-size: clamp(21px, 3vw, 25px); font-weight: 800; letter-spacing: -.025em; }
     .admin-subtitle { margin-top: 6px; color: var(--admin-muted); font-size: 14px; line-height: 1.5; }
     .admin-input { width: 100%; min-width: 0; margin-top: 6px; padding: 11px 12px; border: 1px solid var(--admin-border); border-radius: 11px; outline: none; background: var(--admin-surface); color: var(--admin-text); }
     .admin-input::placeholder { color: var(--admin-muted); opacity: .8; }
-    .admin-input:focus { border-color: var(--admin-accent); box-shadow: 0 0 0 3px rgba(73, 54, 165, .18); }
+    .admin-input:focus { border-color: var(--admin-accent); box-shadow: 0 0 0 3px rgba(var(--admin-accent-rgb), .18); }
     .admin-label { display: block; margin-top: 16px; font-size: 13px; font-weight: 700; }
     .admin-button { min-height: 40px; padding: 9px 13px; border: 0; border-radius: 11px; font-size: 13px; font-weight: 700; transition: background-color .15s ease, transform .15s ease; }
     .admin-button:active { transform: translateY(1px); }
     .admin-button:focus-visible { outline: 2px solid var(--admin-accent); outline-offset: 2px; }
     .admin-button:disabled { cursor: wait; opacity: .6; }
-    #themeToggle { display: grid; width: 40px; height: 40px; min-height: 40px; padding: 0; place-items: center; border-radius: 50%; }
-    #themeToggle svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
-    #themeToggle .theme-icon-sun { display: none; }
-    :root[data-admin-theme="dark"] #themeToggle .theme-icon-moon { display: none; }
-    :root[data-admin-theme="dark"] #themeToggle .theme-icon-sun { display: block; }
-    .admin-primary { color: #fff; background: #4936a5; }
-    :root[data-admin-theme="dark"] .admin-primary { color: #171323; background: var(--admin-accent); }
-    .admin-primary:hover { background: var(--admin-accent-hover); }
+    .admin-primary { color: #211c2d; background: var(--admin-orange); }
+    .admin-primary:hover { background: var(--admin-orange-hover); }
     .admin-neutral { color: var(--admin-accent); background: var(--admin-accent-soft); }
     .admin-neutral:hover { filter: brightness(.96); }
     .admin-danger { color: var(--admin-danger); background: var(--admin-danger-soft); }
@@ -129,10 +135,35 @@
     .admin-mobile-nav button { display: grid; width: 48px; height: 44px; place-items: center; justify-self: center; border: 0; border-radius: 11px; background: transparent; color: var(--admin-muted); }
     .admin-mobile-nav button[aria-current="true"] { background: var(--admin-accent-soft); color: var(--admin-accent); }
     .admin-mobile-nav svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
+    .admin-mobile-nav-label { display: none; }
     #statsCards, #serverMetricsSection, #usersSection, #userSearch { scroll-margin-top: 78px; }
     .admin-alert { margin-top: 16px; padding: 11px 13px; border-radius: 11px; font-size: 13px; line-height: 1.5; }
     .admin-alert-error { color: var(--admin-danger); background: var(--admin-danger-soft); }
     .admin-alert-info { color: var(--admin-accent); background: var(--admin-accent-soft); }
+    .admin-business-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 16px; }
+    .admin-business-list { display: grid; gap: 8px; margin-top: 10px; }
+    .admin-business-row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--admin-border); border-radius: 10px; color: var(--admin-text); font-size: 13px; }
+    .admin-boost-form { display: grid; grid-template-columns: minmax(220px, 1fr) 150px auto; align-items: end; gap: 10px; margin-top: 14px; padding: 14px; border: 1px solid var(--admin-border); border-radius: 12px; }
+    .admin-banner-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; max-width: 760px; margin-top: 16px; }
+    .admin-check { display: flex; align-items: center; gap: 9px; color: var(--admin-text); font-size: 14px; font-weight: 600; }
+    .admin-check input { width: 18px; height: 18px; accent-color: var(--admin-accent); }
+    .admin-feature-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .admin-report-meta { margin-top: 6px; color: var(--admin-muted); font-size: 12px; }
+    .admin-expiry-warning { width: fit-content; margin-top: 6px; padding: 5px 8px; border-radius: 8px; background: var(--admin-danger-soft); color: var(--admin-danger); font-size: 12px; font-weight: 700; }
+    #businessSection, #moderationSection, #reportsSection, #bannerSection { margin-bottom: 20px; }
+    #dashboardView:not([data-admin-section="overview"]) #businessSection,
+    #dashboardView:not([data-admin-section="moderation"]) #moderationSection,
+    #dashboardView:not([data-admin-section="reports"]) #reportsSection,
+    #dashboardView:not([data-admin-section="banner"]) #bannerSection { display: none; }
+    #dashboardView[data-admin-section="moderation"] #statsCards,
+    #dashboardView[data-admin-section="moderation"] #serverMetricsSection,
+    #dashboardView[data-admin-section="moderation"] #usersSection,
+    #dashboardView[data-admin-section="reports"] #statsCards,
+    #dashboardView[data-admin-section="reports"] #serverMetricsSection,
+    #dashboardView[data-admin-section="reports"] #usersSection,
+    #dashboardView[data-admin-section="banner"] #statsCards,
+    #dashboardView[data-admin-section="banner"] #serverMetricsSection,
+    #dashboardView[data-admin-section="banner"] #usersSection { display: none; }
     .admin-pagination { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 16px; }
     .admin-page-loader { position: fixed; inset: 0; z-index: 1000; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; background: var(--admin-page); color: var(--admin-text); text-align: center; }
     .admin-page-loader[hidden] { display: none !important; }
@@ -144,7 +175,50 @@
       .admin-shell { width: min(100% - 32px, 760px); padding-top: 18px; }
       .admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .admin-toolbar { align-items: flex-start; }
-      .admin-mobile-nav { position: sticky; top: 0; z-index: 20; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: calc(100% + 32px); margin: 0 -16px 14px; padding: 7px 12px; border-bottom: 1px solid var(--admin-border); background: var(--admin-surface); }
+      .admin-mobile-nav { position: sticky; top: 0; z-index: 20; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; overflow: visible; width: calc(100% + 32px); margin: 0 -16px 14px; padding: 8px 12px; border: 1px solid var(--admin-border); border-radius: 14px; background: var(--admin-surface); box-shadow: var(--admin-shadow); }
+      .admin-mobile-nav button { display: flex; width: 100%; height: 100%; min-width: 0; min-height: 56px; justify-self: stretch; justify-content: flex-start; gap: 8px; padding: 8px; border-radius: 10px; font-size: 12px; font-weight: 700; text-align: left; }
+      .admin-mobile-nav svg { width: 20px; height: 20px; flex: 0 0 auto; }
+      .admin-mobile-nav-label { display: inline; min-width: 0; line-height: 1.2; overflow-wrap: anywhere; }
+      #dashboardView[data-admin-section="overview"] #serverMetricsSection,
+      #dashboardView[data-admin-section="overview"] #usersSection,
+      #dashboardView[data-admin-section="resources"] #statsCards,
+      #dashboardView[data-admin-section="resources"] #usersSection,
+      #dashboardView[data-admin-section="users"] #statsCards,
+      #dashboardView[data-admin-section="users"] #serverMetricsSection { display: none; }
+      #dashboardView[data-admin-section="resources"] #refreshButton { display: none; }
+    }
+    @media (min-width: 901px) {
+      .admin-shell { width: min(1480px, calc(100% - 64px)); padding: 28px 0 48px; }
+      .admin-topbar { margin-bottom: 30px; }
+      .admin-panel { padding: 28px; border-radius: 20px; }
+      .admin-title { font-size: clamp(26px, 2vw, 34px); }
+      .admin-subtitle { font-size: 16px; }
+      .admin-button { min-height: 46px; padding: 11px 16px; font-size: 14px; }
+      .admin-toolbar { align-items: center; }
+      .admin-mobile-nav { position: sticky; top: 0; z-index: 20; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; width: 100%; margin: 0 0 24px; padding: 10px; border: 1px solid var(--admin-border); border-radius: 16px; background: var(--admin-surface); box-shadow: var(--admin-shadow); }
+      .admin-mobile-nav button { display: flex; width: 100%; height: auto; min-height: 56px; gap: 10px; padding: 10px 16px; border-radius: 12px; font-size: 15px; font-weight: 700; }
+      .admin-mobile-nav svg { width: 22px; height: 22px; flex: 0 0 auto; }
+      .admin-mobile-nav-label { display: inline; }
+      .admin-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 22px 0; }
+      #serverMetricCards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .admin-stat { padding: 20px; border-radius: 16px; }
+      .admin-stat-label { font-size: 14px; }
+      .admin-stat-value { margin-top: 10px; font-size: clamp(26px, 2.2vw, 34px); }
+      .admin-users h2 { font-size: 20px; }
+      .admin-users-head { gap: 20px; }
+      .admin-search { width: min(420px, 45%); font-size: 14px; }
+      .admin-user-list { gap: 14px; margin-top: 20px; }
+      .admin-user-row { gap: 20px; padding: 20px; border-radius: 16px; }
+      .admin-user-email { font-size: 15px; }
+      .admin-user-actions { gap: 10px; }
+      .admin-user-ads { padding: 20px; }
+      .admin-ad-category { padding: 16px; }
+      .admin-ad-item { grid-template-columns: 68px minmax(0, 1fr) auto; gap: 14px; padding: 14px; }
+      .admin-ad-thumb { width: 68px; height: 68px; }
+      .admin-ad-title { font-size: 15px; }
+      .admin-ad-meta { font-size: 13px; }
+      .admin-ad-item .admin-button { min-height: 42px; padding: 10px 14px; font-size: 13px; }
+      .admin-pagination { justify-content: flex-end; }
       #dashboardView[data-admin-section="overview"] #serverMetricsSection,
       #dashboardView[data-admin-section="overview"] #usersSection,
       #dashboardView[data-admin-section="resources"] #statsCards,
@@ -155,9 +229,8 @@
     }
     @media (max-width: 600px) {
       .admin-shell { width: calc(100% - 24px); padding: 12px 0 24px; }
-      .admin-topbar { align-items: flex-start; margin-bottom: 18px; }
-      .admin-topbar-actions { justify-content: flex-end; }
-      .admin-topbar-actions .admin-button { min-height: 38px; padding: 8px 10px; }
+      .admin-topbar { align-items: flex-start; flex-wrap: wrap; margin-bottom: 18px; }
+      #themeToggle { width: 36px; height: 36px; margin-left: auto; }
       .admin-panel { padding: 16px; border-radius: 15px; }
       .admin-login { margin-top: 6vh; }
       .admin-toolbar { display: grid; gap: 14px; }
@@ -171,8 +244,13 @@
       .admin-user-row { grid-template-columns: 1fr; gap: 12px; padding: 12px; }
       .admin-user-actions { justify-content: flex-start; }
       .admin-user-actions .admin-button { flex: 1; }
+      .admin-business-columns { grid-template-columns: 1fr; }
+      .admin-boost-form { grid-template-columns: 1fr; }
+      .admin-banner-form { grid-template-columns: 1fr; }
       .admin-user-ads { padding: 10px; }
       .admin-mobile-nav { width: calc(100% + 24px); margin: 0 -12px 12px; }
+      .admin-mobile-nav button { flex-direction: column; justify-content: center; gap: 4px; min-height: 60px; padding: 6px 3px; font-size: 10px; text-align: center; }
+      .admin-mobile-nav-label { font-size: 10px; line-height: 1.15; text-align: center; }
       .admin-ad-category { padding: 9px; }
       .admin-ad-item { grid-template-columns: 48px minmax(0, 1fr) auto; gap: 8px; padding: 8px; }
       .admin-ad-thumb { width: 48px; height: 48px; }
@@ -181,12 +259,14 @@
       .admin-ad-item .admin-button { min-height: 34px; padding: 7px 8px; font-size: 11px; }
       .admin-pagination { justify-content: space-between; }
     }
+    @media (min-width: 601px) and (max-width: 900px) {
+      .admin-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      #serverMetricCards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
     @media (max-width: 360px) {
       .admin-shell { width: calc(100% - 18px); }
       .admin-topbar { gap: 8px; }
       .admin-brand { font-size: 13px; }
-      .admin-topbar-actions { gap: 5px; }
-      .admin-topbar-actions .admin-button { font-size: 11px; padding: 7px; }
       .admin-panel { padding: 13px; }
       .admin-stat { padding: 10px; }
       .admin-stat-label { font-size: 11px; }
@@ -205,13 +285,9 @@
   <div class="admin-shell">
     <header class="admin-topbar">
       <a class="admin-brand" href="./index.html">Clima Bom <span class="admin-brand-label">/ Administração</span></a>
-      <div class="admin-topbar-actions">
-        <button id="themeToggle" class="admin-button admin-neutral" type="button" aria-pressed="false" title="Ativar modo escuro">
-          <svg class="theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 15.3A8.5 8.5 0 0 1 8.7 3.5 8.5 8.5 0 1 0 20.5 15.3Z"></path></svg>
-          <svg class="theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg>
-        </button>
-        <button id="signOutButton" class="admin-button admin-neutral" type="button" hidden>Sair</button>
-      </div>
+      <button id="themeToggle" type="button" title="Alternar tema" aria-label="Alternar entre tema claro e escuro" aria-pressed="true">
+        <i id="themeIcon" data-lucide="sun" aria-hidden="true"></i>
+      </button>
     </header>
 
     <main>
@@ -232,16 +308,32 @@
           <nav id="adminMobileNav" class="admin-mobile-nav" aria-label="Navegação do painel">
             <button type="button" data-admin-section="overview" aria-label="Visão geral" title="Visão geral" aria-current="true">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"></path><path d="m19 9-5 5-4-4-5 5"></path></svg>
+            <span class="admin-mobile-nav-label" aria-hidden="true">Visão geral</span>
           </button>
             <button type="button" data-admin-section="resources" aria-label="Recursos do Supabase" title="Recursos do Supabase">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"></rect><rect x="3" y="13" width="18" height="7" rx="2"></rect><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"></path></svg>
+            <span class="admin-mobile-nav-label" aria-hidden="true">Recursos</span>
           </button>
             <button type="button" data-admin-section="users" aria-label="Usuários" title="Usuários">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+            <span class="admin-mobile-nav-label" aria-hidden="true">Usuários</span>
           </button>
             <button type="button" data-admin-section="users" data-admin-focus="true" aria-label="Buscar usuário" title="Buscar usuário">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
+            <span class="admin-mobile-nav-label" aria-hidden="true">Buscar usuário</span>
           </button>
+            <button type="button" data-admin-section="moderation" aria-label="Anúncios e moderação" title="Anúncios e moderação">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h10"></path><path d="m17 17 2 2 4-4"></path></svg>
+              <span class="admin-mobile-nav-label" aria-hidden="true">Moderação</span>
+            </button>
+            <button type="button" data-admin-section="reports" aria-label="Denúncias" title="Denúncias">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4m0 4h.01"></path><path d="M10.3 3.9 1.8 18.6A1.6 1.6 0 0 0 3.2 21h17.6a1.6 1.6 0 0 0 1.4-2.4L13.7 3.9a2 2 0 0 0-3.4 0Z"></path></svg>
+              <span class="admin-mobile-nav-label" aria-hidden="true">Denúncias</span>
+            </button>
+            <button type="button" data-admin-section="banner" aria-label="Banner global" title="Banner global">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M7 9h10M7 13h7M7 17h4"></path></svg>
+              <span class="admin-mobile-nav-label" aria-hidden="true">Banner</span>
+            </button>
         </nav>
         <div class="admin-toolbar">
           <div>
@@ -249,13 +341,38 @@
               <p id="dashboardSubtitle" class="admin-subtitle">Resumo do Clima Bom e gerenciamento de contas.</p>
           </div>
           <div class="admin-toolbar-actions">
-            <button id="changePasswordButton" class="admin-button admin-neutral" type="button">Trocar minha senha</button>
             <button id="refreshButton" class="admin-button admin-neutral" type="button">Atualizar</button>
+            <button id="signOutButton" class="admin-button admin-neutral" type="button">Sair</button>
           </div>
         </div>
         <p id="dashboardMessage" class="admin-alert" role="status" hidden></p>
 
         <div id="statsCards" class="admin-stats"></div>
+        <section id="businessSection" class="admin-panel admin-users">
+          <div class="admin-users-head">
+            <div>
+              <h2>Indicadores comerciais</h2>
+              <p class="admin-muted" style="margin-top:4px">Receita recorrente estimada, movimento e turbinadas ativas.</p>
+            </div>
+            <button id="refreshBusinessButton" class="admin-button admin-neutral" type="button">Atualizar indicadores</button>
+          </div>
+          <div id="businessStats" class="admin-stats"></div>
+          <div class="admin-business-columns">
+            <section><h3 class="admin-products-title">Anúncios por categoria</h3><div id="adsByCategory" class="admin-business-list"></div></section>
+            <section><h3 class="admin-products-title">Anúncios por localidade</h3><div id="adsByLocation" class="admin-business-list"></div></section>
+          </div>
+          <div class="admin-users-head" style="margin-top:18px">
+            <div><h3 class="admin-products-title">Turbinadas ativas</h3><p class="admin-muted">Bônus administrativo não consome o limite mensal da conta.</p></div>
+          </div>
+          <div id="activeBoostList" class="admin-user-list"></div>
+          <form id="grantBoostForm" class="admin-boost-form">
+            <label class="admin-label" for="boostAdId">Anúncio aprovado</label>
+            <input id="boostAdId" class="admin-input" type="text" inputmode="text" placeholder="ID do anúncio" required />
+            <label class="admin-label" for="boostDuration">Duração da turbinada extra</label>
+            <select id="boostDuration" class="admin-input"><option value="1">1 dia</option><option value="2">2 dias</option><option value="3">3 dias</option></select>
+            <button class="admin-button admin-primary" type="submit">Conceder bônus</button>
+          </form>
+        </section>
         <section id="serverMetricsSection" class="admin-panel admin-users" style="margin-bottom:20px">
           <div class="admin-users-head">
             <div>
@@ -310,6 +427,12 @@
               <p class="admin-muted" style="margin-top:4px">Abra um usuário para ver os anúncios por categoria, acompanhar o plano e ativar ou desativar a Loja Parceira.</p>
             </div>
             <input id="userSearch" class="admin-input admin-search" type="search" placeholder="Filtrar por nome ou e-mail" aria-label="Filtrar usuários por nome ou e-mail" />
+            <select id="userPlanFilter" class="admin-input" aria-label="Filtrar usuários por plano">
+              <option value="all">Todos os planos</option><option value="partner">Lojas Parceiras</option><option value="free">Lojas Grátis</option>
+            </select>
+            <select id="userAccountFilter" class="admin-input" aria-label="Filtrar situação da conta">
+              <option value="all">Todas as contas</option><option value="active">Ativas</option><option value="suspended">Suspensas</option>
+            </select>
           </div>
           <div id="userList" class="admin-user-list" aria-live="polite"></div>
           <div class="admin-pagination">
@@ -317,6 +440,43 @@
             <span id="pageLabel" class="admin-muted"></span>
             <button id="nextPage" class="admin-button admin-neutral" type="button">Próxima</button>
           </div>
+        </section>
+        <section id="moderationSection" class="admin-panel admin-users">
+          <div class="admin-users-head">
+            <div><h2>Anúncios / Moderação</h2><p class="admin-muted" style="margin-top:4px">Revise anúncios e devolva falhas de moderação à fila automática.</p></div>
+            <select id="moderationStatusFilter" class="admin-input" aria-label="Filtrar anúncios por status">
+              <option value="all">Todos</option><option value="pending">Pendentes</option><option value="approved">Aprovados</option><option value="blocked">Reprovados</option>
+            </select>
+          </div>
+          <div id="moderationList" class="admin-user-list" aria-live="polite"></div>
+          <div class="admin-pagination">
+            <button id="moderationPrevious" class="admin-button admin-neutral" type="button">Anterior</button>
+            <span id="moderationPageLabel" class="admin-muted"></span>
+            <button id="moderationNext" class="admin-button admin-neutral" type="button">Próxima</button>
+          </div>
+        </section>
+        <section id="reportsSection" class="admin-panel admin-users">
+          <div class="admin-users-head"><div><h2>Denúncias</h2><p class="admin-muted" style="margin-top:4px">Analise relatos dos moradores e tome uma ação sobre o anúncio ou anunciante.</p></div></div>
+          <div id="reportsList" class="admin-user-list" aria-live="polite"></div>
+          <div class="admin-pagination">
+            <button id="reportsPrevious" class="admin-button admin-neutral" type="button">Anterior</button>
+            <span id="reportsPageLabel" class="admin-muted"></span>
+            <button id="reportsNext" class="admin-button admin-neutral" type="button">Próxima</button>
+          </div>
+        </section>
+        <section id="bannerSection" class="admin-panel admin-users">
+          <h2>Banner e aviso global</h2>
+          <p class="admin-muted" style="margin-top:4px">Altere a faixa promocional e publique avisos sem editar o HTML do site.</p>
+          <form id="bannerForm" class="admin-banner-form">
+            <label class="admin-check"><input id="bannerEnabled" type="checkbox" /> Exibir faixa promocional</label>
+            <label class="admin-label" for="bannerTitle">Título</label><input id="bannerTitle" class="admin-input" maxlength="120" required />
+            <label class="admin-label" for="bannerSubtitle">Subtítulo</label><textarea id="bannerSubtitle" class="admin-input" maxlength="240" rows="2"></textarea>
+            <label class="admin-label" for="bannerButtonLabel">Texto do botão</label><input id="bannerButtonLabel" class="admin-input" maxlength="60" required />
+            <label class="admin-label" for="bannerButtonUrl">Link do botão</label><input id="bannerButtonUrl" class="admin-input" maxlength="500" placeholder="#publicar ou https://..." />
+            <label class="admin-check"><input id="bannerNoticeEnabled" type="checkbox" /> Exibir aviso global</label>
+            <label class="admin-label" for="bannerNoticeText">Texto do aviso</label><textarea id="bannerNoticeText" class="admin-input" maxlength="500" rows="3"></textarea>
+            <button class="admin-button admin-primary" type="submit">Salvar banner e aviso</button>
+          </form>
         </section>
       </section>
     </main>
@@ -328,8 +488,14 @@
     let supabaseClient = null;
     let currentPage = 1;
     let currentUsers = [];
+    let currentUserTotal = 0;
+    let currentUserHasNext = false;
+    let currentModerationPage = 1;
+    let currentModerationHasNext = false;
+    let currentReportPage = 1;
+    let currentReportHasNext = false;
+    let userSearchTimer = null;
     let currentAdminId = '';
-    let currentAdminEmail = '';
     const expandedUserIds = new Set();
     const loadedUserAds = new Map();
     let onlinePresenceChannel = null;
@@ -340,6 +506,30 @@
     const ADMIN_NAV_HISTORY_KEY = '__climaBomAdminNavigation';
 
     const byId = (id) => document.getElementById(id);
+    const themeToggle = byId('themeToggle');
+    function setAdminTheme(theme, persist = false) {
+      const selectedTheme = theme === 'light' ? 'light' : 'dark';
+      document.documentElement.dataset.adminTheme = selectedTheme;
+      const isDark = selectedTheme === 'dark';
+      themeToggle.setAttribute('aria-pressed', String(isDark));
+      themeToggle.innerHTML = `<i id="themeIcon" data-lucide="${isDark ? 'sun' : 'moon'}" aria-hidden="true"></i>`;
+      if (window.lucide) window.lucide.createIcons();
+      if (persist) {
+        try {
+          localStorage.setItem('olx_climabom_theme_v1', selectedTheme);
+          localStorage.setItem('clima-bom-admin-theme-preference', selectedTheme);
+        } catch (error) {
+          console.error('Não foi possível salvar a preferência de tema.', error);
+        }
+      }
+    }
+
+    setAdminTheme(document.documentElement.dataset.adminTheme);
+    themeToggle.addEventListener('click', () => {
+      const nextTheme = document.documentElement.dataset.adminTheme === 'dark' ? 'light' : 'dark';
+      setAdminTheme(nextTheme, true);
+    });
+
     function beginPageLoading(message = 'Carregando painel...') {
       pageLoadingCount += 1;
       byId('adminPageLoaderMessage').textContent = message;
@@ -360,29 +550,9 @@
     const formatDate = (value) => value
       ? new Date(value).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
       : '—';
-
-    const themeToggle = byId('themeToggle');
-    function setAdminTheme(theme, persist = false) {
-      const isDark = theme === 'dark';
-      document.documentElement.dataset.adminTheme = isDark ? 'dark' : 'light';
-      const themeAction = isDark ? 'Ativar modo claro' : 'Ativar modo escuro';
-      themeToggle.setAttribute('aria-pressed', String(isDark));
-      themeToggle.setAttribute('aria-label', themeAction);
-      themeToggle.title = themeAction;
-      if (persist) {
-        try {
-          localStorage.setItem('clima-bom-admin-theme', isDark ? 'dark' : 'light');
-        } catch (error) {
-          console.error('Não foi possível salvar a preferência de tema.', error);
-        }
-      }
-    }
-
-    setAdminTheme(document.documentElement.dataset.adminTheme);
-    themeToggle.addEventListener('click', () => {
-      const nextTheme = document.documentElement.dataset.adminTheme === 'dark' ? 'light' : 'dark';
-      setAdminTheme(nextTheme, true);
-    });
+    const formatDateOnly = (value) => value
+      ? new Date(value).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' })
+      : '—';
 
     function setDashboardSection(section, focusSearch = false, recordHistory = false) {
       const sections = {
@@ -397,6 +567,18 @@
         users: {
           title: 'Usuários',
           subtitle: 'Pesquise contas e gerencie anúncios por categoria.',
+        },
+        moderation: {
+          title: 'Anúncios / Moderação',
+          subtitle: 'Revise anúncios e reenvie falhas à fila automática.',
+        },
+        reports: {
+          title: 'Denúncias',
+          subtitle: 'Analise denúncias de anúncios e anunciantes.',
+        },
+        banner: {
+          title: 'Banner e aviso global',
+          subtitle: 'Edite a comunicação exibida no topo do site.',
         },
       };
       const selectedSection = sections[section];
@@ -434,7 +616,7 @@
     async function restoreAdminNavigationHistory(historyState) {
       const navigation = historyState && historyState[ADMIN_NAV_HISTORY_KEY];
       if (!navigation) return;
-      if (!['overview', 'resources', 'users'].includes(navigation.section)) {
+      if (!['overview', 'resources', 'users', 'moderation', 'reports', 'banner'].includes(navigation.section)) {
         console.error('A seção do histórico do painel não existe:', navigation.section);
         return;
       }
@@ -442,6 +624,10 @@
       beginPageLoading('Restaurando painel...');
       try {
         setDashboardSection(navigation.section);
+        if (navigation.section === 'users') await loadUsers(currentPage);
+        if (navigation.section === 'moderation') await loadModeration();
+        if (navigation.section === 'reports') await loadReports();
+        if (navigation.section === 'banner') await loadBanner();
         expandedUserIds.clear();
         const validUserIds = new Set(currentUsers.map(user => user.id));
         const expandedIds = Array.isArray(navigation.expandedUserIds)
@@ -477,6 +663,10 @@
       beginPageLoading('Abrindo seção...');
       try {
         setDashboardSection(button.dataset.adminSection, button.dataset.adminFocus === 'true', true);
+        if (button.dataset.adminSection === 'users') await loadUsers(1);
+        if (button.dataset.adminSection === 'moderation') await loadModeration();
+        if (button.dataset.adminSection === 'reports') await loadReports();
+        if (button.dataset.adminSection === 'banner') await loadBanner();
         await new Promise(resolve => window.setTimeout(resolve, 160));
       } finally {
         endPageLoading();
@@ -695,14 +885,53 @@
     }
 
     function renderOverview(data) {
+      const business = data.business || {};
       const cards = [
         ['Usuários', data.users],
         ['Anúncios', data.ads],
         ['Pendentes', data.pendingAds],
+        ['Lojas Parceiras', business.partnerCount || 0],
+        ['MRR estimado', formatCurrency(business.mrr || 0)],
+        ['Cliques no WhatsApp', business.whatsappClicks || 0],
       ];
       byId('statsCards').innerHTML = cards.map(([label, value]) =>
         `<article class="admin-stat"><p class="admin-stat-label">${escapeHtml(label)}</p><p class="admin-stat-value">${escapeHtml(value)}</p></article>`
       ).join('');
+      renderBusiness(business);
+    }
+
+    function formatCurrency(value) {
+      const amount = Number(value);
+      return Number.isFinite(amount)
+        ? amount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+        : 'Indisponível';
+    }
+
+    function renderBusiness(business) {
+      const businessCards = [
+        ['Lojas Parceiras ativas', business.partnerCount || 0],
+        ['MRR estimado', formatCurrency(business.mrr || 0)],
+        ['Cliques no WhatsApp', business.whatsappClicks || 0],
+        ['Denúncias em aberto', business.openReports || 0],
+      ];
+      byId('businessStats').innerHTML = businessCards.map(([label, value]) =>
+        `<article class="admin-stat"><p class="admin-stat-label">${escapeHtml(label)}</p><p class="admin-stat-value">${escapeHtml(value)}</p></article>`
+      ).join('');
+      const renderCountList = (elementId, entries, emptyLabel) => {
+        byId(elementId).innerHTML = Array.isArray(entries) && entries.length
+          ? entries.map((entry) => `<div class="admin-business-row"><span>${escapeHtml(entry.label)}</span><strong>${escapeHtml(entry.count)}</strong></div>`).join('')
+          : `<p class="admin-muted">${emptyLabel}</p>`;
+      };
+      renderCountList('adsByCategory', business.adsByCategory, 'Ainda não há anúncios aprovados por categoria.');
+      renderCountList('adsByLocation', business.adsByLocation, 'Ainda não há anúncios aprovados por localidade.');
+      const boosts = Array.isArray(business.activeBoosts) ? business.activeBoosts : [];
+      byId('activeBoostList').innerHTML = boosts.length
+        ? boosts.map((boost) => `<article class="admin-user-record">
+            <p class="admin-user-email">${escapeHtml(boost.title || 'Anúncio sem título')}</p>
+            <p class="admin-report-meta">${escapeHtml(boost.seller || 'Anunciante')} · termina ${escapeHtml(formatDate(boost.expiresAt))}</p>
+            <p class="admin-report-meta">${boost.manualBonus ? 'Bônus manual' : 'Turbinada da conta'} · ID: ${escapeHtml(boost.adId)}</p>
+          </article>`).join('')
+        : '<p class="admin-muted">Nenhuma turbinada ativa.</p>';
     }
 
     function renderUserAdsContent(ads, userId) {
@@ -743,9 +972,12 @@
                 <p class="admin-ad-meta">${escapeHtml(priceLabel)} · ${escapeHtml(ad.location || 'Local não informado')}</p>
                 <p class="admin-ad-meta">${escapeHtml(statusLabels[ad.moderationStatus] || 'Status desconhecido')} · ${escapeHtml(formatDate(ad.createdAt))}</p>
               </div>
-              ${approved || ad.featured
-                ? `<button class="admin-button ${ad.featured ? 'admin-primary' : 'admin-neutral'}" type="button" data-action="ad-featured" data-user-id="${escapeHtml(userId)}" data-ad-id="${escapeHtml(ad.id)}" data-featured="${Boolean(ad.featured)}">${ad.featured ? 'Remover destaque' : 'Destacar anúncio'}</button>`
-                : '<span class="admin-ad-pending">Após aprovação</span>'}
+              <div class="admin-feature-actions">
+                ${approved || ad.featured
+                  ? `<button class="admin-button ${ad.featured ? 'admin-primary' : 'admin-neutral'}" type="button" data-action="ad-featured" data-user-id="${escapeHtml(userId)}" data-ad-id="${escapeHtml(ad.id)}" data-featured="${Boolean(ad.featured)}">${ad.featured ? 'Remover destaque' : 'Destacar anúncio'}</button>`
+                  : '<span class="admin-ad-pending">Após aprovação</span>'}
+                ${approved ? `<button class="admin-button admin-neutral" type="button" data-action="ad-boost" data-user-id="${escapeHtml(userId)}" data-ad-id="${escapeHtml(ad.id)}">Turbinada bônus</button>` : ''}
+              </div>
             </article>`;
           }).join('');
           return `<section class="admin-ad-category">
@@ -759,20 +991,34 @@
       return `${productsHeader}${categorySections}`;
     }
 
-    function renderUsers(users) {
+    function renderUsers(users, total = currentUserTotal, hasNext = currentUserHasNext) {
       currentUsers = users;
-      byId('pageLabel').textContent = `Página ${currentPage}`;
+      currentUserTotal = total;
+      currentUserHasNext = hasNext;
+      byId('pageLabel').textContent = `Página ${currentPage} · ${total.toLocaleString('pt-BR')} usuários`;
       byId('previousPage').disabled = currentPage <= 1;
-      byId('nextPage').disabled = users.length < 25;
+      byId('nextPage').disabled = !hasNext;
       byId('userList').innerHTML = users.length
         ? users.map((user) => {
           const suspended = user.bannedUntil && new Date(user.bannedUntil).getTime() > Date.now();
             const partnerPlan = user.plan === 'partner';
+          const partnerExpiryTime = user.partnerExpiresAt ? new Date(user.partnerExpiresAt).getTime() : null;
+          const partnerExpiryWarning = partnerPlan && partnerExpiryTime
+          ? partnerExpiryTime <= Date.now()
+            ? `Loja Parceira vencida em ${formatDateOnly(user.partnerExpiresAt)}`
+            : partnerExpiryTime <= Date.now() + 7 * 86400000
+              ? `Atenção: vence em ${formatDateOnly(user.partnerExpiresAt)}`
+              : `Validade: ${formatDateOnly(user.partnerExpiresAt)}`
+          : partnerPlan ? 'Sem data de vencimento' : '';
+          const partnerExpiryUrgent = partnerExpiryTime && partnerExpiryTime <= Date.now() + 7 * 86400000;
           const expanded = expandedUserIds.has(user.id);
             const planAction = `<button class="admin-button ${partnerPlan ? 'admin-neutral' : 'admin-primary'}" type="button" data-action="account-plan" data-user-id="${escapeHtml(user.id)}" data-plan="${partnerPlan ? 'free' : 'partner'}">${partnerPlan ? 'Desativar Parceira' : 'Ativar Parceira'}</button>`;
+          const expiryAction = partnerPlan
+          ? `<button class="admin-button admin-neutral" type="button" data-action="plan-expiration" data-user-id="${escapeHtml(user.id)}">Alterar validade</button>`
+          : '';
           const accountActions = user.id === currentAdminId
-              ? `<span class="admin-muted">Conta administradora</span>${planAction}`
-              : `${planAction}
+            ? `<span class="admin-muted">Conta administradora</span>${planAction}${expiryAction}`
+            : `${planAction}${expiryAction}
                 <button class="admin-button admin-neutral" type="button" data-action="suspension" data-user-id="${escapeHtml(user.id)}" data-suspended="${!suspended}">${suspended ? 'Reativar' : 'Suspender'}</button>
               <button class="admin-button admin-danger" type="button" data-action="delete" data-user-id="${escapeHtml(user.id)}" data-email="${escapeHtml(user.email)}">Excluir conta</button>`;
           const adsContent = expanded
@@ -788,6 +1034,7 @@
                 <p class="admin-muted">Cadastro: ${escapeHtml(formatDate(user.createdAt))} · Último acesso: ${escapeHtml(formatDate(user.lastSignInAt))}</p>
                 <p class="admin-muted">${suspended ? `Suspensa até ${escapeHtml(formatDate(user.bannedUntil))}` : 'Conta ativa'}</p>
                 <span class="admin-plan-pill ${partnerPlan ? 'admin-plan-pill-partner' : 'admin-plan-pill-free'}">Plano ${partnerPlan ? 'Loja Parceira' : 'Loja Grátis'}</span>
+                ${partnerExpiryWarning ? `<p class="${partnerExpiryUrgent ? 'admin-expiry-warning' : 'admin-report-meta'}">${escapeHtml(partnerExpiryWarning)}</p>` : ''}
                 <span class="admin-user-toggle-hint">${expanded ? 'Ocultar anúncios' : 'Ver anúncios por categoria'}</span>
               </button>
               <div class="admin-user-actions">${accountActions}</div>
@@ -796,22 +1043,110 @@
           </article>`;
         }).join('')
         : '<p class="admin-muted">Nenhum usuário nesta página.</p>';
-      filterUsers();
-    }
-
-    function filterUsers() {
-      const query = byId('userSearch').value.trim().toLowerCase();
-      for (const record of byId('userList').querySelectorAll('.admin-user-record')) {
-        record.hidden = !record.dataset.email.includes(query) && !record.dataset.name.includes(query);
-      }
     }
 
     async function loadUsers(page = currentPage) {
       beginPageLoading('Carregando usuários...');
       try {
         currentPage = page;
-        const data = await callAdmin({ action: 'list-users', page });
-        renderUsers(data.users);
+        const data = await callAdmin({
+          action: 'list-users',
+          page,
+          search: byId('userSearch').value.trim(),
+          planFilter: byId('userPlanFilter').value,
+          accountFilter: byId('userAccountFilter').value,
+        });
+        renderUsers(data.users, data.total, data.hasNext);
+      } finally {
+        endPageLoading();
+      }
+    }
+
+    async function loadModeration(page = currentModerationPage) {
+      beginPageLoading('Carregando anúncios para moderação...');
+      try {
+        currentModerationPage = page;
+        const data = await callAdmin({ action: 'list-moderation', page, status: byId('moderationStatusFilter').value });
+        currentModerationHasNext = data.hasNext === true;
+        byId('moderationPageLabel').textContent = `Página ${page} · ${Number(data.total || 0).toLocaleString('pt-BR')} anúncios`;
+        byId('moderationPrevious').disabled = page <= 1;
+        byId('moderationNext').disabled = !currentModerationHasNext;
+        if (!data.ads.length && page > 1) return await loadModeration(page - 1);
+        const statusLabels = { pending: 'Pendente', approved: 'Aprovado', blocked: 'Reprovado' };
+        byId('moderationList').innerHTML = data.ads.length
+          ? data.ads.map((ad) => `<article class="admin-user-record">
+              <p class="admin-user-email">${escapeHtml(ad.title || 'Anúncio sem título')}</p>
+              <p class="admin-report-meta">${escapeHtml(statusLabels[ad.status] || ad.status)} · ${escapeHtml(ad.category || 'Sem categoria')} · ${escapeHtml(ad.location || 'Local não informado')} · ${escapeHtml(formatDate(ad.createdAt))}</p>
+              ${ad.reason ? `<p class="admin-report-meta">${escapeHtml(ad.reason)}</p>` : ''}
+              <div class="admin-feature-actions">
+                ${ad.status !== 'approved' ? `<button class="admin-button admin-primary" type="button" data-action="approve" data-ad-id="${escapeHtml(ad.id)}">Aprovar</button>` : ''}
+                ${ad.status !== 'blocked' ? `<button class="admin-button admin-danger" type="button" data-action="block" data-ad-id="${escapeHtml(ad.id)}">Reprovar</button>` : ''}
+                <button class="admin-button admin-neutral" type="button" data-action="reprocess" data-ad-id="${escapeHtml(ad.id)}">Reprocessar moderação</button>
+                <button class="admin-button admin-danger" type="button" data-action="delete-ad" data-ad-id="${escapeHtml(ad.id)}">Excluir anúncio</button>
+              </div>
+            </article>`).join('')
+          : '<p class="admin-muted">Nenhum anúncio encontrado com este status.</p>';
+      } finally {
+        endPageLoading();
+      }
+    }
+
+    async function loadReports(page = currentReportPage) {
+      beginPageLoading('Carregando denúncias...');
+      try {
+        currentReportPage = page;
+        const data = await callAdmin({ action: 'list-reports', page });
+        currentReportHasNext = data.hasNext === true;
+        byId('reportsPageLabel').textContent = `Página ${page} · ${Number(data.total || 0).toLocaleString('pt-BR')} denúncias`;
+        byId('reportsPrevious').disabled = page <= 1;
+        byId('reportsNext').disabled = !currentReportHasNext;
+        if (!data.reports.length && page > 1) return await loadReports(page - 1);
+        byId('reportsList').innerHTML = data.reports.length
+          ? data.reports.map((report) => `<article class="admin-user-record">
+              <p class="admin-user-email">${escapeHtml(report.title || 'Anúncio removido')}</p>
+              <p class="admin-report-meta">${escapeHtml(report.reason)} · Recebida ${escapeHtml(formatDate(report.createdAt))}</p>
+              <div class="admin-feature-actions">
+                <button class="admin-button admin-neutral" type="button" data-action="ignore" data-report-id="${escapeHtml(report.id)}">Ignorar denúncia</button>
+                <button class="admin-button admin-danger" type="button" data-action="delete" data-report-id="${escapeHtml(report.id)}" ${report.adId ? '' : 'disabled'}>Excluir anúncio</button>
+                <button class="admin-button admin-danger" type="button" data-action="suspend" data-report-id="${escapeHtml(report.id)}" ${report.reportedUserId && report.reportedUserId !== currentAdminId ? '' : 'disabled'}>Suspender anunciante</button>
+              </div>
+            </article>`).join('')
+          : '<p class="admin-muted">Não há denúncias em aberto.</p>';
+      } finally {
+        endPageLoading();
+      }
+    }
+
+    async function loadBanner() {
+      beginPageLoading('Carregando configuração do banner...');
+      try {
+        const data = await callAdmin({ action: 'get-global-banner' });
+        const banner = data.banner || {
+          enabled: true,
+          title: 'Seu bairro, suas boas escolhas',
+          subtitle: 'Encontre e anuncie produtos e serviços perto de você.',
+          buttonLabel: 'Publicar agora',
+          buttonUrl: '',
+          noticeEnabled: false,
+          noticeText: '',
+        };
+        byId('bannerEnabled').checked = banner.enabled === true;
+        byId('bannerTitle').value = banner.title || '';
+        byId('bannerSubtitle').value = banner.subtitle || '';
+        byId('bannerButtonLabel').value = banner.buttonLabel || '';
+        byId('bannerButtonUrl').value = banner.buttonUrl || '';
+        byId('bannerNoticeEnabled').checked = banner.noticeEnabled === true;
+        byId('bannerNoticeText').value = banner.noticeText || '';
+      } finally {
+        endPageLoading();
+      }
+    }
+
+    async function loadBusiness() {
+      beginPageLoading('Atualizando indicadores comerciais...');
+      try {
+        const data = await callAdmin({ action: 'business-dashboard' });
+        renderBusiness(data.business);
       } finally {
         endPageLoading();
       }
@@ -845,12 +1180,10 @@
       setDashboardSection('overview');
       expandedUserIds.clear();
       saveAdminNavigationHistory(true);
-      byId('signOutButton').hidden = false;
       try {
         const { data: userData, error: authError } = await supabaseClient.auth.getUser();
         if (authError || !userData.user) throw new Error('Sua sessão expirou. Entre novamente.');
         currentAdminId = userData.user.id;
-        currentAdminEmail = userData.user.email || '';
         const overview = await callAdmin({ action: 'overview' });
         renderOverview(overview);
         startOnlinePresence();
@@ -860,9 +1193,7 @@
         stopOnlinePresence();
         stopServerMetricsUpdates();
         byId('dashboardView').hidden = true;
-        byId('signOutButton').hidden = true;
         currentAdminId = '';
-        currentAdminEmail = '';
         byId('loginView').hidden = false;
         showMessage(byId('loginMessage'), error.message, true);
         await supabaseClient.auth.signOut();
@@ -895,64 +1226,20 @@
       }
     });
 
-    byId('signOutButton').addEventListener('click', async () => {
-      beginPageLoading('Saindo do painel...');
-      try {
-        const { error } = await supabaseClient.auth.signOut();
-        if (error) {
-          showMessage(byId('dashboardMessage'), error.message, true);
-          return;
-        }
-        stopOnlinePresence();
-        stopServerMetricsUpdates();
-        byId('dashboardView').hidden = true;
-        byId('signOutButton').hidden = true;
-        currentAdminId = '';
-        currentAdminEmail = '';
-        byId('loginView').hidden = false;
-        byId('loginPassword').value = '';
-      } catch (error) {
-        showMessage(byId('dashboardMessage'), error.message || 'Não foi possível sair do painel.', true);
-      } finally {
-        endPageLoading();
-      }
-    });
-
-    byId('changePasswordButton').addEventListener('click', async () => {
-      const button = byId('changePasswordButton');
-      button.disabled = true;
-      beginPageLoading('Enviando solicitação...');
-      try {
-        if (!currentAdminEmail) throw new Error('Não foi possível identificar o e-mail da conta administradora.');
-        const redirectUrl = new URL('./', window.location.href);
-        redirectUrl.search = '';
-        redirectUrl.hash = '';
-        redirectUrl.searchParams.set('auth', 'recovery');
-        const { error } = await supabaseClient.auth.resetPasswordForEmail(currentAdminEmail, {
-          redirectTo: redirectUrl.toString(),
-        });
-        if (error) throw error;
-        showMessage(byId('dashboardMessage'), 'Enviamos um link para trocar a senha ao e-mail da conta administradora.');
-      } catch (error) {
-        showMessage(byId('dashboardMessage'), error.message || 'Não foi possível enviar o link para trocar a senha.', true);
-      } finally {
-        button.disabled = false;
-        endPageLoading();
-      }
-    });
-
     byId('refreshButton').addEventListener('click', async () => {
       byId('refreshButton').disabled = true;
       beginPageLoading('Atualizando painel...');
       try {
-        renderOverview(await callAdmin({ action: 'overview' }));
-        await loadUsers(currentPage);
+        const section = byId('dashboardView').dataset.adminSection;
+        if (section === 'overview') renderOverview(await callAdmin({ action: 'overview' }));
+        if (section === 'users') await loadUsers(currentPage);
+        if (section === 'resources') await loadServerMetrics();
+        if (section === 'moderation') await loadModeration();
+        if (section === 'reports') await loadReports();
+        if (section === 'banner') await loadBanner();
         showMessage(byId('dashboardMessage'), 'Painel atualizado.');
       } catch (error) {
         showMessage(byId('dashboardMessage'), error.message, true);
-        if (button.dataset.action === 'delete') {
-          byId('dashboardMessage').scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
       } finally {
         byId('refreshButton').disabled = false;
         endPageLoading();
@@ -968,18 +1255,177 @@
       }
     });
 
-    byId('userSearch').addEventListener('input', filterUsers);
+    const scheduleUserSearch = () => {
+      if (userSearchTimer) window.clearTimeout(userSearchTimer);
+      userSearchTimer = window.setTimeout(() => {
+        loadUsers(1).catch((error) => showMessage(byId('dashboardMessage'), error.message, true));
+      }, 300);
+    };
+    byId('userSearch').addEventListener('input', scheduleUserSearch);
+    byId('userPlanFilter').addEventListener('change', () => loadUsers(1).catch((error) => showMessage(byId('dashboardMessage'), error.message, true)));
+    byId('userAccountFilter').addEventListener('change', () => loadUsers(1).catch((error) => showMessage(byId('dashboardMessage'), error.message, true)));
     byId('previousPage').addEventListener('click', () => {
       if (currentPage > 1) loadUsers(currentPage - 1).catch((error) => showMessage(byId('dashboardMessage'), error.message, true));
     });
     byId('nextPage').addEventListener('click', () => {
-      if (currentUsers.length === 25) loadUsers(currentPage + 1).catch((error) => showMessage(byId('dashboardMessage'), error.message, true));
+      if (currentUserHasNext) loadUsers(currentPage + 1).catch((error) => showMessage(byId('dashboardMessage'), error.message, true));
+    });
+    byId('moderationStatusFilter').addEventListener('change', () => loadModeration(1).catch((error) => showMessage(byId('dashboardMessage'), error.message, true)));
+    byId('moderationPrevious').addEventListener('click', () => {
+      if (currentModerationPage > 1) loadModeration(currentModerationPage - 1).catch((error) => showMessage(byId('dashboardMessage'), error.message, true));
+    });
+    byId('moderationNext').addEventListener('click', () => {
+      if (currentModerationHasNext) loadModeration(currentModerationPage + 1).catch((error) => showMessage(byId('dashboardMessage'), error.message, true));
+    });
+    byId('reportsPrevious').addEventListener('click', () => {
+      if (currentReportPage > 1) loadReports(currentReportPage - 1).catch((error) => showMessage(byId('dashboardMessage'), error.message, true));
+    });
+    byId('reportsNext').addEventListener('click', () => {
+      if (currentReportHasNext) loadReports(currentReportPage + 1).catch((error) => showMessage(byId('dashboardMessage'), error.message, true));
+    });
+    byId('moderationList').addEventListener('click', async (event) => {
+      const button = event.target.closest('button[data-action]');
+      if (!button) return;
+      const action = button.dataset.action;
+      const adId = button.dataset.adId;
+      if (action === 'delete-ad' && !window.confirm('Excluir permanentemente este anúncio e as fotos dele?')) return;
+      if (action === 'reprocess' && !window.confirm('Enviar este anúncio à fila automática de nova moderação?')) return;
+      button.disabled = true;
+      try {
+        if (action === 'approve' || action === 'block') {
+          await callAdmin({ action: 'set-moderation', adId, status: action === 'approve' ? 'approved' : 'blocked' });
+          showMessage(byId('dashboardMessage'), action === 'approve' ? 'Anúncio aprovado manualmente.' : 'Anúncio reprovado manualmente.');
+        } else if (action === 'reprocess') {
+          await callAdmin({ action: 'reprocess-ad', adId });
+          showMessage(byId('dashboardMessage'), 'Anúncio adicionado à fila de nova tentativa automática.');
+        } else if (action === 'delete-ad') {
+          await callAdmin({ action: 'delete-ad', adId });
+          showMessage(byId('dashboardMessage'), 'Anúncio e fotos excluídos.');
+        } else {
+          return;
+        }
+        await loadModeration();
+        renderOverview(await callAdmin({ action: 'overview' }));
+      } catch (error) {
+        showMessage(byId('dashboardMessage'), error.message, true);
+      } finally {
+        button.disabled = false;
+      }
+    });
+    byId('reportsList').addEventListener('click', async (event) => {
+      const button = event.target.closest('button[data-action]');
+      if (!button) return;
+      const resolution = button.dataset.action;
+      const confirmation = resolution === 'delete'
+        ? 'Excluir o anúncio denunciado e suas fotos?'
+        : resolution === 'suspend'
+          ? 'Suspender permanentemente o acesso do anunciante?'
+          : '';
+      if (confirmation && !window.confirm(confirmation)) return;
+      button.disabled = true;
+      try {
+        await callAdmin({
+          action: 'resolve-report',
+          reportId: button.dataset.reportId,
+          resolution: resolution === 'delete' ? 'delete' : resolution === 'suspend' ? 'suspend' : 'ignore',
+        });
+        await loadReports();
+        renderOverview(await callAdmin({ action: 'overview' }));
+        showMessage(byId('dashboardMessage'), 'Denúncia resolvida.');
+      } catch (error) {
+        showMessage(byId('dashboardMessage'), error.message, true);
+      } finally {
+        button.disabled = false;
+      }
+    });
+    byId('bannerForm').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const button = event.submitter || byId('bannerForm').querySelector('button[type="submit"]');
+      button.disabled = true;
+      try {
+        const banner = {
+          enabled: byId('bannerEnabled').checked,
+          title: byId('bannerTitle').value.trim(),
+          subtitle: byId('bannerSubtitle').value.trim(),
+          buttonLabel: byId('bannerButtonLabel').value.trim(),
+          buttonUrl: byId('bannerButtonUrl').value.trim(),
+          noticeEnabled: byId('bannerNoticeEnabled').checked,
+          noticeText: byId('bannerNoticeText').value.trim(),
+        };
+        await callAdmin({ action: 'set-global-banner', banner });
+        showMessage(byId('dashboardMessage'), 'Banner e aviso global salvos.');
+      } catch (error) {
+        showMessage(byId('dashboardMessage'), error.message, true);
+      } finally {
+        button.disabled = false;
+      }
+    });
+    byId('refreshBusinessButton').addEventListener('click', () => loadBusiness().catch((error) => showMessage(byId('dashboardMessage'), error.message, true)));
+    byId('grantBoostForm').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const adId = byId('boostAdId').value.trim();
+      const durationDays = Number(byId('boostDuration').value);
+      if (!window.confirm(`Conceder ${durationDays} dia(s) de turbinada extra ao anúncio ${adId}?`)) return;
+      const button = byId('grantBoostForm').querySelector('button[type="submit"]');
+      button.disabled = true;
+      try {
+        await callAdmin({ action: 'grant-boost', adId, durationDays });
+        byId('boostAdId').value = '';
+        await loadBusiness();
+        showMessage(byId('dashboardMessage'), 'Turbinada extra concedida.');
+      } catch (error) {
+        showMessage(byId('dashboardMessage'), error.message, true);
+      } finally {
+        button.disabled = false;
+      }
+    });
+    byId('signOutButton').addEventListener('click', async () => {
+      byId('signOutButton').disabled = true;
+      beginPageLoading('Encerrando sessão...');
+      try {
+        stopOnlinePresence();
+        stopServerMetricsUpdates();
+        const { error } = await supabaseClient.auth.signOut();
+        if (error) throw error;
+        byId('dashboardView').hidden = true;
+        byId('loginView').hidden = false;
+        currentAdminId = '';
+        showMessage(byId('loginMessage'), 'Sessão encerrada.');
+      } catch (error) {
+        showMessage(byId('dashboardMessage'), error.message || 'Não foi possível encerrar a sessão.', true);
+      } finally {
+        byId('signOutButton').disabled = false;
+        endPageLoading();
+      }
     });
 
     byId('userList').addEventListener('click', async (event) => {
       const button = event.target.closest('button[data-action]');
       if (!button) return;
       const userId = button.dataset.userId;
+      if (button.dataset.action === 'plan-expiration') {
+        const user = currentUsers.find((record) => record.id === userId);
+        const currentDate = user?.partnerExpiresAt
+          ? new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Maceio', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(user.partnerExpiresAt))
+          : '';
+        const expiresAt = window.prompt('Nova data de validade (AAAA-MM-DD). Deixe vazio para remover a validade:', currentDate);
+        if (expiresAt === null) return;
+        if (!window.confirm(`Salvar validade ${expiresAt || 'sem vencimento'} para esta Loja Parceira?`)) return;
+        button.disabled = true;
+        beginPageLoading('Atualizando validade da parceria...');
+        try {
+          await callAdmin({ action: 'set-account-plan', userId, plan: 'partner', expiresAt });
+          renderOverview(await callAdmin({ action: 'overview' }));
+          await loadUsers(currentPage);
+          showMessage(byId('dashboardMessage'), 'Validade da Loja Parceira atualizada.');
+        } catch (error) {
+          showMessage(byId('dashboardMessage'), error.message, true);
+        } finally {
+          button.disabled = false;
+          endPageLoading();
+        }
+        return;
+      }
       if (button.dataset.action === 'user-ads') {
         const panel = byId(`user-ads-${userId}`);
         const expanded = button.getAttribute('aria-expanded') === 'true';
@@ -1016,13 +1462,21 @@
         if (button.dataset.action === 'account-plan') {
           const plan = button.dataset.plan;
           const planLabel = plan === 'partner' ? 'Loja Parceira' : 'Loja Grátis';
+          let expiresAt = null;
+          if (plan === 'partner') {
+            const suggestedDate = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+            expiresAt = window.prompt('Data de validade da Loja Parceira (AAAA-MM-DD). Deixe vazio para não definir vencimento:', suggestedDate);
+            if (expiresAt === null) return;
+          }
           const confirmation = plan === 'partner'
-            ? `Ativar a Loja Parceira para ${currentUsers.find((user) => user.id === userId)?.email || 'esta conta'}? Confirme que a contratação foi validada.`
+            ? `Ativar a Loja Parceira para ${currentUsers.find((user) => user.id === userId)?.email || 'esta conta'} até ${expiresAt || 'sem vencimento'}? Confirme que a contratação foi validada.`
             : `Desativar a Loja Parceira para ${currentUsers.find((user) => user.id === userId)?.email || 'esta conta'}? Os 3 anúncios mais recentes serão mantidos; os demais e suas fotos serão excluídos permanentemente. Destaques e turbinadas ativas serão encerrados.`;
           if (!window.confirm(confirmation)) return;
-          const result = await callAdmin({ action: 'set-account-plan', userId, plan });
+          const result = await callAdmin({ action: 'set-account-plan', userId, plan, expiresAt });
           loadedUserAds.delete(userId);
-          renderUsers(currentUsers.map((user) => user.id === userId ? { ...user, plan } : user));
+          renderUsers(currentUsers.map((user) => user.id === userId
+            ? { ...user, plan, partnerExpiresAt: result.partnerExpiresAt }
+            : user));
           let adsReloadError = null;
           if (expandedUserIds.has(userId)) {
             try {
@@ -1048,6 +1502,18 @@
           loadedUserAds.set(userId, updatedAds);
           byId(`user-ads-${userId}`).innerHTML = renderUserAdsContent(updatedAds, userId);
           showMessage(byId('dashboardMessage'), featured ? 'Anúncio destacado.' : 'Destaque removido.');
+          return;
+        }
+        if (button.dataset.action === 'ad-boost') {
+          const durationValue = window.prompt('Duração da turbinada extra em dias (1 a 3):', '1');
+          if (durationValue === null) return;
+          const durationDays = Number(durationValue);
+          if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > 3) {
+            throw new Error('Informe uma duração de 1 a 3 dias.');
+          }
+          await callAdmin({ action: 'grant-boost', adId: button.dataset.adId, durationDays });
+          await loadBusiness();
+          showMessage(byId('dashboardMessage'), 'Turbinada bônus concedida.');
           return;
         }
         if (button.dataset.action === 'suspension') {

@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const PHOTO_BUCKET = "ad-photos";
+const PENDING_PHOTO_BUCKET = "moderation-pending-photos";
 const MAX_PHOTOS = 3;
 const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set([
@@ -12,7 +13,7 @@ const ALLOWED_MIME_TYPES = new Set([
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, accept, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, accept, content-type, x-moderation-retry-secret",
 };
 
 class HttpError extends Error {
@@ -333,14 +334,158 @@ type ModerationJob = {
   keptImageUrls: string[];
   keptPhotos: Photo[];
   newPhotos: Photo[];
+  pendingPhotoPaths: string[];
+  retrying: boolean;
   openAiKey: string;
   visualModerationUrl: string | undefined;
   visualModerationKey: string;
 };
 
-async function moderatePendingAd(job: ModerationJob) {
+function getOwnedAdPhotoPath(imageUrl: string, userId: string, supabaseUrl: string) {
+  const prefix = `${supabaseUrl.replace(/\/+$/, "")}/storage/v1/object/public/${PHOTO_BUCKET}/`;
+  if (!imageUrl.startsWith(prefix)) return null;
+  try {
+    const path = decodeURIComponent(imageUrl.slice(prefix.length).split(/[?#]/, 1)[0]);
+    return path.startsWith(`${userId}/`) && !path.split("/").includes("..") ? path : null;
+  } catch {
+    return null;
+  }
+}
+
+async function loadPhotoFromStorage(
+  adminClient: ReturnType<typeof createClient>,
+  bucket: string,
+  path: string,
+  userId: string,
+): Promise<Photo> {
+  if (!path.startsWith(`${userId}/`) || path.split("/").includes("..")) {
+    throw new Error("A fila de moderação contém um caminho de foto inválido.");
+  }
+  const { data: file, error } = await adminClient.storage.from(bucket).download(path);
+  if (error || !file) {
+    throw new Error(`Não foi possível carregar uma foto para nova moderação: ${error?.message || "arquivo não encontrado"}`);
+  }
+  const mimeType = file.type.split(";")[0].trim().toLowerCase();
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (!ALLOWED_MIME_TYPES.has(mimeType) || bytes.length > MAX_PHOTO_SIZE || !matchesImageSignature(bytes, mimeType)) {
+    throw new Error("Uma foto na fila de moderação está inválida.");
+  }
+  return { bytes, mimeType, base64: bytesToBase64(bytes) };
+}
+
+async function removePendingPhotoFiles(
+  adminClient: ReturnType<typeof createClient>,
+  paths: string[],
+) {
+  if (!paths.length) return true;
+  const { error } = await adminClient.storage.from(PENDING_PHOTO_BUCKET).remove(paths);
+  if (error) {
+    console.error("Falha ao remover fotos temporárias da moderação:", error.message);
+    return false;
+  }
+  return true;
+}
+
+async function removeRetryQueueEntry(
+  adminClient: ReturnType<typeof createClient>,
+  adId: string,
+  jobId: string,
+) {
+  const { data: queueEntry, error: lookupError } = await adminClient
+    .from("moderation_retry_queue")
+    .select("pending_photo_paths")
+    .eq("ad_id", adId)
+    .eq("job_id", jobId)
+    .maybeSingle();
+  if (lookupError) throw new Error(`Não foi possível consultar a fila de moderação: ${lookupError.message}`);
+  if (!queueEntry) return;
+
+  const { data: removedEntry, error: removeError } = await adminClient
+    .from("moderation_retry_queue")
+    .delete()
+    .eq("ad_id", adId)
+    .eq("job_id", jobId)
+    .select("ad_id")
+    .maybeSingle();
+  if (removeError) throw new Error(`Não foi possível concluir a tentativa enfileirada: ${removeError.message}`);
+  if (removedEntry) {
+    await removePendingPhotoFiles(adminClient, queueEntry.pending_photo_paths || []);
+  }
+}
+
+async function enqueueModerationRetry(job: ModerationJob) {
+  const { data: activeAd, error: activeAdError } = await job.adminClient
+    .from("ads")
+    .select("id")
+    .eq("id", job.adId)
+    .eq("moderation_job_id", job.jobId)
+    .eq("moderation_status", "pending")
+    .maybeSingle();
+  if (activeAdError) throw new Error(`Não foi possível confirmar a moderação pendente: ${activeAdError.message}`);
+  if (!activeAd) return false;
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL")?.replace(/\/+$/, "");
+  if (!supabaseUrl) throw new Error("A URL do Supabase não está configurada.");
+  const photoPaths = job.keptImageUrls.map((url) => {
+    const path = getOwnedAdPhotoPath(url, job.userId, supabaseUrl);
+    if (!path) throw new Error("Não foi possível validar as fotos mantidas para nova moderação.");
+    return path;
+  });
+
+  const stagedPaths: string[] = [];
+  const pendingPhotoPaths = [...job.pendingPhotoPaths];
+  try {
+    if (!job.retrying) {
+      for (const photo of job.newPhotos) {
+        const path = `${job.userId}/${job.jobId}/${crypto.randomUUID()}.${getImageExtension(photo.mimeType)}`;
+        const { error } = await job.adminClient.storage.from(PENDING_PHOTO_BUCKET).upload(path, photo.bytes, {
+          contentType: photo.mimeType,
+          cacheControl: "3600",
+          upsert: false,
+        });
+        if (error) throw new Error(`Não foi possível guardar uma foto para nova verificação: ${error.message}`);
+        stagedPaths.push(path);
+        pendingPhotoPaths.push(path);
+      }
+
+      const { data: previousQueue, error: previousQueueError } = await job.adminClient
+        .from("moderation_retry_queue")
+        .select("job_id,pending_photo_paths")
+        .eq("ad_id", job.adId)
+        .maybeSingle();
+      if (previousQueueError) throw new Error(`Não foi possível preparar a fila de nova verificação: ${previousQueueError.message}`);
+
+      const queuedAt = new Date();
+      const { error: queueError } = await job.adminClient.from("moderation_retry_queue").upsert({
+        ad_id: job.adId,
+        job_id: job.jobId,
+        photo_paths: photoPaths,
+        pending_photo_paths: pendingPhotoPaths,
+        attempt_count: 0,
+        moderated_photo_count: 0,
+        next_attempt_at: new Date(queuedAt.getTime() + 30_000).toISOString(),
+        lease_until: null,
+        updated_at: queuedAt.toISOString(),
+      }, { onConflict: "ad_id" });
+      if (queueError) throw new Error(`Não foi possível agendar nova verificação automática: ${queueError.message}`);
+
+      if (previousQueue && previousQueue.job_id !== job.jobId) {
+        const replacedPaths = (previousQueue.pending_photo_paths || []).filter(
+          (path: string) => !pendingPhotoPaths.includes(path),
+        );
+        await removePendingPhotoFiles(job.adminClient, replacedPaths);
+      }
+    }
+    return true;
+  } catch (error) {
+    await removePendingPhotoFiles(job.adminClient, stagedPaths);
+    throw error;
+  }
+}
+
+async function moderatePendingAd(job: ModerationJob): Promise<boolean> {
   const uploadedObjectPaths: string[] = [];
-  const failureReason = "Não foi possível concluir a verificação. Edite e envie o anúncio novamente.";
+  const failureReason = "Nova tentativa automática: a verificação teve uma falha temporária. Vamos tentar novamente sem precisar editar o anúncio.";
 
   try {
     let reason = detectTextViolation(job.title, job.description);
@@ -377,7 +522,7 @@ async function moderatePendingAd(job: ModerationJob) {
       .eq("moderation_job_id", job.jobId)
       .maybeSingle();
     if (activeAdError) throw new Error(`Não foi possível confirmar o anúncio pendente: ${activeAdError.message}`);
-    if (!activeAd) return;
+    if (!activeAd) return true;
 
     if (reason) {
       const { error: logError } = await job.adminClient.from("moderation_logs").insert({
@@ -399,7 +544,7 @@ async function moderatePendingAd(job: ModerationJob) {
         .eq("id", job.adId)
         .eq("moderation_job_id", job.jobId);
       if (updateError) throw new Error(`Não foi possível atualizar o status bloqueado: ${updateError.message}`);
-      return;
+      return true;
     }
 
     const uploadResults = await Promise.all(job.newPhotos.map(async (photo) => {
@@ -444,8 +589,9 @@ async function moderatePendingAd(job: ModerationJob) {
         const { error: cleanupError } = await job.adminClient.storage.from(PHOTO_BUCKET).remove(uploadedObjectPaths);
         if (cleanupError) console.error("Falha ao remover fotos de um anúncio alterado durante a moderação:", cleanupError.message);
       }
-      return;
+      return true;
     }
+    return true;
   } catch (error) {
     console.error("Falha ao concluir a moderação em segundo plano:", error);
 
@@ -454,9 +600,20 @@ async function moderatePendingAd(job: ModerationJob) {
       if (cleanupError) console.error("Falha ao remover fotos do anúncio pendente:", cleanupError.message);
     }
 
+    let retryScheduled = job.retrying;
+    if (!job.retrying) {
+      try {
+        retryScheduled = await enqueueModerationRetry(job);
+      } catch (retryError) {
+        console.error("Falha ao agendar nova verificação automática:", retryError);
+      }
+    }
+    const visibleFailureReason = retryScheduled
+      ? failureReason
+      : "A verificação automática falhou e não foi possível agendar uma nova tentativa. Tente novamente mais tarde.";
     const { error: updateError } = await job.adminClient
       .from("ads")
-      .update({ moderation_reason: failureReason })
+      .update({ moderation_reason: visibleFailureReason })
       .eq("id", job.adId)
       .eq("moderation_job_id", job.jobId)
       .eq("moderation_status", "pending");
@@ -466,9 +623,103 @@ async function moderatePendingAd(job: ModerationJob) {
       user_id: job.userId,
       ad_id: job.adId,
       decision: "error",
-      reason: failureReason,
+      reason: visibleFailureReason,
     });
     if (logError) console.error("Falha ao registrar erro de moderação:", logError.message);
+    return false;
+  }
+}
+
+async function processModerationRetries(
+  adminClient: ReturnType<typeof createClient>,
+  openAiKey: string,
+) {
+  const { data: jobs, error: claimError } = await adminClient.rpc("claim_moderation_retry_jobs", {
+    p_limit: 5,
+  });
+  if (claimError) throw new Error(`Não foi possível reservar tentativas de moderação: ${claimError.message}`);
+
+  for (const queuedJob of jobs || []) {
+    try {
+      const { data: retryDetails, error: retryDetailsError } = await adminClient
+        .from("moderation_retry_queue")
+        .select("pending_photo_paths")
+        .eq("ad_id", queuedJob.ad_id)
+        .eq("job_id", queuedJob.job_id)
+        .maybeSingle();
+      if (retryDetailsError) throw new Error(`Não foi possível carregar as fotos temporárias da fila: ${retryDetailsError.message}`);
+      if (!retryDetails) continue;
+
+      const { data: ad, error: adError } = await adminClient
+        .from("ads")
+        .select("id,user_id,title,category,description,image_url,image_urls,moderation_status,moderation_job_id")
+        .eq("id", queuedJob.ad_id)
+        .eq("moderation_status", "pending")
+        .eq("moderation_job_id", queuedJob.job_id)
+        .maybeSingle();
+      if (adError) throw new Error(`Não foi possível carregar o anúncio pendente: ${adError.message}`);
+      if (!ad || !ad.user_id) {
+        await removeRetryQueueEntry(adminClient, queuedJob.ad_id, queuedJob.job_id);
+        continue;
+      }
+
+      const paths = Array.isArray(queuedJob.photo_paths) ? queuedJob.photo_paths : [];
+      const pendingPaths = Array.isArray(retryDetails.pending_photo_paths)
+        ? retryDetails.pending_photo_paths
+        : [];
+      if (paths.length + pendingPaths.length > MAX_PHOTOS || [...paths, ...pendingPaths].some((path: unknown) =>
+        typeof path !== "string" || !path.startsWith(`${ad.user_id}/`) || path.split("/").includes("..")
+      )) {
+        throw new Error("A fila contém caminhos de fotos inválidos.");
+      }
+      const keptPhotos = await Promise.all(paths.map((path: string) =>
+        loadPhotoFromStorage(adminClient, PHOTO_BUCKET, path, ad.user_id)
+      ));
+      const newPhotos = await Promise.all(pendingPaths.map((path: string) =>
+        loadPhotoFromStorage(adminClient, PENDING_PHOTO_BUCKET, path, ad.user_id)
+      ));
+      const imageUrls = Array.isArray(ad.image_urls) && ad.image_urls.length
+        ? ad.image_urls.filter((url: unknown): url is string => typeof url === "string")
+        : ad.image_url ? [ad.image_url] : [];
+      const completed = await moderatePendingAd({
+        adminClient,
+        userId: ad.user_id,
+        adId: ad.id,
+        jobId: queuedJob.job_id,
+        title: ad.title,
+        category: ad.category,
+        description: ad.description,
+        keptImageUrls: imageUrls,
+        keptPhotos,
+        newPhotos,
+        pendingPhotoPaths: pendingPaths,
+        retrying: true,
+        openAiKey,
+        visualModerationUrl: Deno.env.get("VISUAL_MODERATION_URL"),
+        visualModerationKey: Deno.env.get("VISUAL_MODERATION_API_KEY") || "",
+      });
+
+      if (completed) {
+        await removeRetryQueueEntry(adminClient, queuedJob.ad_id, queuedJob.job_id);
+      } else {
+        throw new Error("A moderação automática não foi concluída; a tentativa será reagendada.");
+      }
+    } catch (error) {
+      console.error("Falha ao processar nova tentativa de moderação:", error);
+      const attemptCount = Number(queuedJob.attempt_count || 0) + 1;
+      const delaySeconds = Math.min(3600, 30 * (2 ** Math.min(attemptCount, 7)));
+      const { error: retryError } = await adminClient
+        .from("moderation_retry_queue")
+        .update({
+          attempt_count: attemptCount,
+          next_attempt_at: new Date(Date.now() + delaySeconds * 1000).toISOString(),
+          lease_until: null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("ad_id", queuedJob.ad_id)
+        .eq("job_id", queuedJob.job_id);
+      if (retryError) console.error("Falha ao reagendar moderação automática:", retryError.message);
+    }
   }
 }
 
@@ -483,8 +734,44 @@ Deno.serve(async (request) => {
   let adminClient: ReturnType<typeof createClient> | null = null;
   let userId: string | null = null;
   let adIdForLog: string | null = null;
+  let payload: Record<string, unknown> | null = null;
 
   try {
+    if (request.headers.get("content-type")?.includes("application/json")) {
+      try {
+        payload = await request.json();
+      } catch {
+        throw new HttpError(400, "A solicitação da fila de moderação está inválida.");
+      }
+      if (payload?.action === "process_retries") {
+        const supabaseUrl = Deno.env.get("SUPABASE_URL")?.replace(/\/+$/, "");
+        const publishableKey = getPublishableKey();
+        const serviceRoleKey = getDefaultKey("SUPABASE_SERVICE_ROLE_KEY");
+        const openAiKey = Deno.env.get("OPENAI_API_KEY");
+        if (!supabaseUrl || !publishableKey || !serviceRoleKey || !openAiKey) {
+          throw new HttpError(503, "A fila de moderação não está configurada corretamente.");
+        }
+        adminClient = createClient(supabaseUrl, serviceRoleKey, {
+          auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+        });
+        const retrySecret = request.headers.get("x-moderation-retry-secret") || "";
+        const { data: isAuthorized, error: authorizationError } = await adminClient.rpc(
+          "is_moderation_retry_secret",
+          { candidate: retrySecret },
+        );
+        if (authorizationError) {
+          console.error("Falha ao validar segredo da fila de moderação:", authorizationError.message);
+          throw new HttpError(503, "Não foi possível validar a fila de moderação.");
+        }
+        if (isAuthorized !== true) throw new HttpError(401, "A fila de moderação não está autorizada.");
+
+        const retryWork = processModerationRetries(adminClient, openAiKey)
+          .catch((error) => console.error("Falha ao processar a fila automática de moderação:", error));
+        EdgeRuntime.waitUntil(retryWork);
+        return jsonResponse({ accepted: true }, 202);
+      }
+    }
+
     const authorization = request.headers.get("Authorization");
     if (!authorization?.startsWith("Bearer ")) {
       throw new HttpError(401, "Entre na sua conta para publicar ou editar anúncios.");
@@ -496,9 +783,6 @@ Deno.serve(async (request) => {
     const openAiKey = Deno.env.get("OPENAI_API_KEY");
     if (!supabaseUrl || !publishableKey || !serviceRoleKey) {
       throw new HttpError(503, "A função de moderação não está configurada corretamente.");
-    }
-    if (!openAiKey) {
-      throw new HttpError(503, "A verificação automática está indisponível. O anúncio não foi publicado.");
     }
 
     const userClient = createClient(supabaseUrl, publishableKey, {
@@ -513,6 +797,75 @@ Deno.serve(async (request) => {
     adminClient = createClient(supabaseUrl, serviceRoleKey, {
       auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
     });
+
+    if (payload?.action === "delete-ad") {
+      const requestedAdId = payload.adId;
+      if (typeof requestedAdId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestedAdId)
+      ) {
+        throw new HttpError(400, "O anúncio selecionado não é válido.");
+      }
+      const { data: ad, error: adError } = await adminClient
+        .from("ads")
+        .select("id,user_id,image_url,image_urls")
+        .eq("id", requestedAdId)
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (adError) {
+        console.error("Falha ao carregar anúncio para exclusão:", adError.message);
+        throw new HttpError(500, "Não foi possível carregar o anúncio selecionado.");
+      }
+      if (!ad) throw new HttpError(404, "O anúncio não existe ou não pertence à sua conta.");
+
+      const { data: retryJob, error: retryJobError } = await adminClient
+        .from("moderation_retry_queue")
+        .select("pending_photo_paths")
+        .eq("ad_id", ad.id)
+        .maybeSingle();
+      if (retryJobError) throw new HttpError(500, "Não foi possível carregar as fotos temporárias do anúncio.");
+      const pendingPhotoPaths = retryJob?.pending_photo_paths || [];
+      if (pendingPhotoPaths.some((path: unknown) =>
+        typeof path !== "string" || !path.startsWith(`${userData.user.id}/`) || path.split("/").includes("..")
+      )) {
+        throw new HttpError(409, "Não foi possível validar as fotos temporárias do anúncio.");
+      }
+      const imageUrls = Array.isArray(ad.image_urls) ? ad.image_urls : [];
+      const photoPaths = [...new Set([
+        ...imageUrls,
+        ...(ad.image_url ? [ad.image_url] : []),
+      ])]
+        .filter((url): url is string => typeof url === "string")
+        .map((url) => getOwnedAdPhotoPath(url, userData.user.id, supabaseUrl))
+        .filter((path): path is string => Boolean(path));
+      if (photoPaths.length) {
+        const { error: photoError } = await adminClient.storage.from(PHOTO_BUCKET).remove(photoPaths);
+        if (photoError) {
+          console.error("Falha ao remover fotos do anúncio:", photoError.message);
+          throw new HttpError(500, "Não foi possível remover as fotos do anúncio.");
+        }
+      }
+      if (!await removePendingPhotoFiles(adminClient, pendingPhotoPaths)) {
+        throw new HttpError(500, "Não foi possível remover todas as fotos temporárias do anúncio.");
+      }
+
+      const { data: deletedAd, error: deleteError } = await adminClient
+        .from("ads")
+        .delete()
+        .eq("id", ad.id)
+        .eq("user_id", userId)
+        .select("id")
+        .maybeSingle();
+      if (deleteError) {
+        console.error("Falha ao excluir anúncio:", deleteError.message);
+        throw new HttpError(500, "Não foi possível excluir o anúncio.");
+      }
+      if (!deletedAd) throw new HttpError(404, "O anúncio não existe ou não pertence à sua conta.");
+      return jsonResponse({ deleted: true });
+    }
+
+    if (!openAiKey) {
+      throw new HttpError(503, "A verificação automática está indisponível. O anúncio não foi publicado.");
+    }
 
     const contentLength = Number(request.headers.get("Content-Length") || 0);
     if (contentLength > 17 * 1024 * 1024) {
@@ -728,6 +1081,8 @@ Deno.serve(async (request) => {
       keptImageUrls,
       keptPhotos,
       newPhotos,
+      pendingPhotoPaths: [],
+      retrying: false,
       openAiKey,
       visualModerationUrl: Deno.env.get("VISUAL_MODERATION_URL"),
       visualModerationKey: Deno.env.get("VISUAL_MODERATION_API_KEY") || "",
