@@ -887,19 +887,33 @@
     #emailConfirmationScreen {
       align-items: stretch;
       justify-content: stretch;
+      padding: 0;
+      overflow: hidden;
     }
 
     #emailConfirmationScreen > div {
       display: flex;
+      flex-direction: column;
+      box-sizing: border-box;
       width: 100%;
       height: 100%;
       max-width: none;
       max-height: none;
       margin: 0;
+      padding: 24px;
       align-items: center;
       justify-content: center;
       overflow-y: auto;
       border-radius: 0;
+      background: var(--page-bg);
+      box-shadow: none;
+    }
+
+    #emailConfirmationScreen > div > p,
+    #emailConfirmationScreen > div > h1,
+    #emailConfirmationScreen > div > button {
+      width: 100%;
+      max-width: 32rem;
     }
 
     #savedModal {
