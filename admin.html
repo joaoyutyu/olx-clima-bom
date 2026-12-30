@@ -1293,8 +1293,11 @@
       button.disabled = true;
       try {
         if (action === 'approve' || action === 'block') {
-          await callAdmin({ action: 'set-moderation', adId, status: action === 'approve' ? 'approved' : 'blocked' });
-          showMessage(byId('dashboardMessage'), action === 'approve' ? 'Anúncio aprovado manualmente.' : 'Anúncio reprovado manualmente.');
+          const result = await callAdmin({ action: 'set-moderation', adId, status: action === 'approve' ? 'approved' : 'blocked' });
+          const actionMessage = action === 'approve' ? 'Anúncio aprovado manualmente.' : 'Anúncio reprovado manualmente.';
+          showMessage(byId('dashboardMessage'), result.cleanupWarning
+            ? `${actionMessage} Não foi possível limpar as fotos temporárias; tente atualizar o painel.`
+            : actionMessage);
         } else if (action === 'reprocess') {
           await callAdmin({ action: 'reprocess-ad', adId });
           showMessage(byId('dashboardMessage'), 'Anúncio adicionado à fila de nova tentativa automática.');

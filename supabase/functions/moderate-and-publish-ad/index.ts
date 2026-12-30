@@ -258,7 +258,24 @@ async function runOpenAiModeration(input: Array<Record<string, unknown>>, apiKey
   }
 
   if (!response.ok) {
-    console.error("Serviço de moderação retornou HTTP", response.status);
+    let providerError: Record<string, unknown> = {};
+    try {
+      const payload = await response.json();
+      if (payload && typeof payload === "object" && payload.error && typeof payload.error === "object") {
+        const error = payload.error as Record<string, unknown>;
+        providerError = {
+          type: error.type,
+          code: error.code,
+          param: error.param,
+        };
+      }
+    } catch (error) {
+      console.error("Não foi possível ler os detalhes do erro de moderação:", error);
+    }
+    console.error("Serviço de moderação retornou erro:", JSON.stringify({
+      status: response.status,
+      ...providerError,
+    }));
     throw new HttpError(503, "A verificação automática está indisponível. O anúncio não foi publicado.");
   }
 
