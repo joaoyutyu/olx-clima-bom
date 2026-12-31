@@ -195,12 +195,41 @@ function getDatabaseMetric(
   )?.value ?? null;
 }
 
+function calculateCpuUsage(
+  currentCounters: { cpu: string; mode: string; seconds: number }[],
+  previousCounters: unknown,
+) {
+  if (!Array.isArray(previousCounters) || previousCounters.length === 0) return null;
+  const previous = new Map<string, number>();
+  for (const sample of previousCounters) {
+    if (
+      sample && typeof sample.cpu === "string" && typeof sample.mode === "string" &&
+      typeof sample.seconds === "number" && Number.isFinite(sample.seconds)
+    ) {
+      previous.set(`${sample.cpu}:${sample.mode}`, sample.seconds);
+    }
+  }
+
+  let totalDelta = 0;
+  let idleDelta = 0;
+  for (const sample of currentCounters) {
+    const previousValue = previous.get(`${sample.cpu}:${sample.mode}`);
+    if (typeof previousValue !== "number" || sample.seconds < previousValue) continue;
+    const delta = sample.seconds - previousValue;
+    totalDelta += delta;
+    if (sample.mode === "idle" || sample.mode === "iowait") idleDelta += delta;
+  }
+  return totalDelta > 0
+    ? Math.max(0, Math.min(100, ((totalDelta - idleDelta) / totalDelta) * 100))
+    : null;
+}
+
 async function getSystemMetrics(
   adminClient: ReturnType<typeof createClient>,
   supabaseUrl: string,
   serviceRoleKey: string,
 ) {
-  const [metricsResponse, runtimeStatsResult] = await Promise.all([
+  const [metricsResponse, runtimeStatsResult, previousSnapshotResult] = await Promise.all([
     fetch(`${supabaseUrl}/customer/v1/privileged/metrics`, {
       headers: {
         Accept: "text/plain",
@@ -208,6 +237,11 @@ async function getSystemMetrics(
       },
     }),
     adminClient.rpc("admin_runtime_stats"),
+    adminClient.from("admin_runtime_snapshots")
+      .select("sampled_at,cpu_counters")
+      .order("sampled_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
   ]);
   if (!metricsResponse.ok) {
     console.error("A API de métricas do Supabase respondeu com erro:", metricsResponse.status);
@@ -216,6 +250,10 @@ async function getSystemMetrics(
   if (runtimeStatsResult.error || !runtimeStatsResult.data) {
     console.error("Falha ao consultar o tamanho do banco e do Storage:", runtimeStatsResult.error);
     throw new HttpError(500, "Não foi possível carregar o tamanho do banco e do Storage.");
+  }
+  if (previousSnapshotResult.error) {
+    console.error("Falha ao carregar a amostra anterior de recursos:", previousSnapshotResult.error);
+    throw new HttpError(500, "Não foi possível carregar o histórico dos recursos.");
   }
 
   const exposition = await metricsResponse.text();
@@ -226,39 +264,132 @@ async function getSystemMetrics(
       mode: sample.labels.mode || "",
       seconds: sample.value,
     }));
+  const cpuPercent = calculateCpuUsage(cpuCounters, previousSnapshotResult.data?.cpu_counters);
   const stats = runtimeStatsResult.data as Record<string, unknown>;
   const numericStat = (value: unknown) => {
-    const number = typeof value === "number" ? value : Number(value);
+    const number = typeof value === "number"
+      ? value
+      : typeof value === "string" && value.trim()
+        ? Number(value)
+        : Number.NaN;
     return Number.isFinite(number) && number >= 0 ? number : null;
   };
 
-  return {
-    timestamp: new Date().toISOString(),
+  const memory = {
+    totalBytes: getDatabaseMetric(exposition, "node_memory_MemTotal_bytes"),
+    availableBytes: getDatabaseMetric(exposition, "node_memory_MemAvailable_bytes"),
+  };
+  const disk = {
+    totalBytes: getDatabaseMetric(
+      exposition,
+      "node_filesystem_size_bytes",
+      (labels) => labels.mountpoint === "/",
+    ),
+    availableBytes: getDatabaseMetric(
+      exposition,
+      "node_filesystem_avail_bytes",
+      (labels) => labels.mountpoint === "/",
+    ),
+  };
+  const metrics = {
     cpuCounters,
-    memory: {
-      totalBytes: getDatabaseMetric(exposition, "node_memory_MemTotal_bytes"),
-      availableBytes: getDatabaseMetric(exposition, "node_memory_MemAvailable_bytes"),
-    },
-    disk: {
-      totalBytes: getDatabaseMetric(
-        exposition,
-        "node_filesystem_size_bytes",
-        (labels) => labels.mountpoint === "/",
-      ),
-      availableBytes: getDatabaseMetric(
-        exposition,
-        "node_filesystem_avail_bytes",
-        (labels) => labels.mountpoint === "/",
-      ),
-    },
+    cpuPercent,
+    memory,
+    disk,
     databaseBytes: numericStat(stats.databaseBytes),
     storageBytes: numericStat(stats.storageBytes),
     storageObjects: numericStat(stats.storageObjects),
     activeConnections: numericStat(stats.activeConnections),
     maxConnections: numericStat(stats.maxConnections),
   };
+  const now = new Date();
+  const sampledAt = new Date(Date.UTC(
+    now.getUTCFullYear(),
+    now.getUTCMonth(),
+    now.getUTCDate(),
+    now.getUTCHours(),
+  )).toISOString();
+  const { error: snapshotError } = await adminClient
+    .from("admin_runtime_snapshots")
+    .upsert({
+      sampled_at: sampledAt,
+      cpu_counters: cpuCounters,
+      cpu_percent: cpuPercent,
+      memory_total_bytes: memory.totalBytes,
+      memory_available_bytes: memory.availableBytes,
+      disk_total_bytes: disk.totalBytes,
+      disk_available_bytes: disk.availableBytes,
+      database_bytes: metrics.databaseBytes,
+      storage_bytes: metrics.storageBytes,
+      active_connections: metrics.activeConnections,
+    }, { onConflict: "sampled_at" });
+  if (snapshotError) {
+    console.error("Falha ao registrar a amostra de recursos:", snapshotError);
+    throw new HttpError(500, "Não foi possível guardar o histórico dos recursos.");
+  }
+
+  const previousSampleDay = previousSnapshotResult.data?.sampled_at?.slice(0, 10);
+  if (previousSampleDay !== now.toISOString().slice(0, 10)) {
+    const retentionCutoff = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000).toISOString();
+    const { error: retentionError } = await adminClient
+      .from("admin_runtime_snapshots")
+      .delete()
+      .lt("sampled_at", retentionCutoff);
+    if (retentionError) {
+      console.error("Falha ao limitar o histórico de recursos a 90 dias:", retentionError);
+      throw new HttpError(500, "Não foi possível atualizar a retenção do histórico.");
+    }
+  }
+
+  return { timestamp: now.toISOString(), ...metrics };
 }
 
+async function getMarketplaceAnalytics(
+  adminClient: ReturnType<typeof createClient>,
+  days: number,
+) {
+  const { data, error } = await adminClient.rpc("admin_marketplace_analytics", {
+    period_days: days,
+  });
+  if (error || !data) {
+    console.error("Falha ao carregar os indicadores do marketplace:", error);
+    throw new HttpError(500, "Não foi possível carregar as métricas do marketplace.");
+  }
+
+  const numericOrNull = (value: unknown) => {
+    if (value === null || value === undefined) return null;
+    const number = typeof value === "number" ? value : Number(value);
+    return Number.isFinite(number) ? number : null;
+  };
+  const snapshots = Array.isArray(data.runtimeSamples) ? data.runtimeSamples : [];
+  const runtimeSamples = snapshots.map((sample) => {
+    const memoryTotal = numericOrNull(sample.memoryTotalBytes);
+    const memoryAvailable = numericOrNull(sample.memoryAvailableBytes);
+    return {
+      sampledAt: sample.sampledAt,
+      cpuPercent: numericOrNull(sample.cpuPercent),
+      memoryPercent: memoryTotal !== null && memoryTotal > 0 && memoryAvailable !== null
+        ? ((memoryTotal - memoryAvailable) / memoryTotal) * 100
+        : null,
+      databaseBytes: numericOrNull(sample.databaseBytes),
+      storageBytes: numericOrNull(sample.storageBytes),
+    };
+  });
+
+  return {
+    ...data,
+    runtimeSamples,
+    timestamp: new Date().toISOString(),
+    monthlyActiveUsers: null,
+    monthlyActiveUsersReason: "A API de métricas conectada não disponibiliza o MAU faturável.",
+    egress: {
+      uncachedBytes: null,
+      cachedBytes: null,
+      imageBytes: null,
+      reason: "A API de métricas conectada não disponibiliza o consumo de egress faturável.",
+    },
+  };
+}
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") {
     return new Response("ok", { headers: CORS_HEADERS });
@@ -312,6 +443,14 @@ Deno.serve(async (request) => {
 
     if (body.action === "system-metrics") {
       return jsonResponse(await getSystemMetrics(adminClient, supabaseUrl, serviceRoleKey));
+    }
+
+    if (body.action === "marketplace-analytics") {
+      const days = body.days === undefined ? 7 : body.days;
+      if (typeof days !== "number" || ![7, 30, 90].includes(days)) {
+        throw new HttpError(400, "Selecione um período de 7, 30 ou 90 dias.");
+      }
+      return jsonResponse(await getMarketplaceAnalytics(adminClient, days));
     }
 
     if (body.action === "overview") {

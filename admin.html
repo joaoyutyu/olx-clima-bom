@@ -146,6 +146,21 @@
     .admin-alert { margin-top: 16px; padding: 11px 13px; border-radius: 11px; font-size: 13px; line-height: 1.5; }
     .admin-alert-error { color: var(--admin-danger); background: var(--admin-danger-soft); }
     .admin-alert-info { color: var(--admin-accent); background: var(--admin-accent-soft); }
+    .admin-analytics-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 22px; }
+    .admin-quota-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 14px; }
+    .admin-quota-card, .admin-chart-card { min-width: 0; padding: 15px; border: 1px solid var(--admin-border); border-radius: 14px; background: var(--admin-surface); }
+    .admin-quota-head { display: flex; justify-content: space-between; gap: 10px; color: var(--admin-text); font-size: 13px; font-weight: 700; }
+    .admin-quota-status { color: var(--admin-muted); font-size: 11px; font-weight: 700; }
+    .admin-quota-track { height: 9px; overflow: hidden; margin-top: 10px; border-radius: 999px; background: var(--admin-surface-soft); }
+    .admin-quota-fill { width: 0; height: 100%; border-radius: inherit; background: #16a34a; transition: width .25s ease, background-color .25s ease; }
+    .admin-quota-fill[data-level="attention"] { background: #eab308; }
+    .admin-quota-fill[data-level="alert"] { background: #f97316; }
+    .admin-quota-fill[data-level="critical"] { background: #dc2626; }
+    .admin-quota-note { margin-top: 8px; color: var(--admin-muted); font-size: 11px; line-height: 1.45; }
+    .admin-chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; margin-top: 14px; }
+    .admin-chart-card h3 { color: var(--admin-text); font-size: 13px; font-weight: 800; }
+    .admin-chart { display: block; width: 100%; height: auto; margin-top: 10px; overflow: visible; }
+    .admin-chart-empty { display: grid; min-height: 132px; place-items: center; margin-top: 10px; padding: 14px; border-radius: 10px; background: var(--admin-surface-soft); color: var(--admin-muted); font-size: 12px; text-align: center; }
     .admin-business-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 16px; }
     .admin-business-list { display: grid; gap: 8px; margin-top: 10px; }
     .admin-business-row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--admin-border); border-radius: 10px; color: var(--admin-text); font-size: 13px; }
@@ -395,15 +410,15 @@
           <div class="admin-users-head">
             <div>
               <h2>Visitantes e recursos do Supabase</h2>
-              <p class="admin-muted" style="margin-top:4px">Online conta sessões de navegador conectadas, não pessoas únicas. Os percentuais são da infraestrutura do banco; tamanhos de banco e arquivos não representam porcentagem de quota.</p>
+              <p class="admin-muted" style="margin-top:4px">Online conta sessões conectadas. Visitantes únicos são navegadores que aceitaram métricas. Banco, Storage e computação são medidos separadamente.</p>
             </div>
             <button id="refreshMetricsButton" class="admin-button admin-neutral" type="button">Atualizar métricas</button>
           </div>
           <div id="serverMetricCards" class="admin-stats">
             <article class="admin-stat">
-              <p class="admin-stat-label">Visitantes online</p>
+              <p class="admin-stat-label">Sessões Realtime conectadas</p>
               <p id="onlineCount" class="admin-stat-value">Conectando...</p>
-              <p class="admin-muted">Sessões do site conectadas ao Realtime</p>
+              <p class="admin-muted">Conexões de navegador, não pessoas únicas</p>
             </article>
             <article class="admin-stat">
               <p class="admin-stat-label">CPU do banco</p>
@@ -435,6 +450,59 @@
               <p id="connectionsMetricValue" class="admin-stat-value">—</p>
               <p id="connectionsMetricNote" class="admin-muted">Aguardando métricas.</p>
             </article>
+          </div>
+          <div class="admin-analytics-toolbar">
+            <div>
+              <h3 class="admin-products-title">Uso e histórico do marketplace</h3>
+              <p id="analyticsHistoryNote" class="admin-muted">Histórico começa após a implantação; métricas de servidor são amostradas quando este painel está ativo.</p>
+            </div>
+            <select id="analyticsPeriod" class="admin-input" style="width:auto;margin-top:0" aria-label="Período dos gráficos">
+              <option value="7">Últimos 7 dias</option>
+              <option value="30">Últimos 30 dias</option>
+              <option value="90">Últimos 90 dias</option>
+            </select>
+          </div>
+          <div id="analyticsMetricCards" class="admin-stats">
+            <article class="admin-stat"><p class="admin-stat-label">Visitantes hoje</p><p id="analyticsVisitorsToday" class="admin-stat-value">Aguardando</p><p class="admin-muted">Navegadores com métricas aceitas, deduplicados por dia</p></article>
+            <article class="admin-stat"><p class="admin-stat-label">Únicos nos últimos 30 dias</p><p id="analyticsUniqueVisitors" class="admin-stat-value">Aguardando</p><p class="admin-muted">Identificador aleatório local; não representa pessoas</p></article>
+            <article class="admin-stat"><p class="admin-stat-label">Usuários cadastrados</p><p id="analyticsUsers" class="admin-stat-value">Aguardando</p><p class="admin-muted">Contas atuais no Supabase Auth</p></article>
+            <article class="admin-stat"><p class="admin-stat-label">MAU de faturamento</p><p id="analyticsMau" class="admin-stat-value">Indisponível</p><p class="admin-muted">A API conectada não fornece MAU faturável</p></article>
+            <article class="admin-stat"><p class="admin-stat-label">Anúncios publicados</p><p id="analyticsPublishedAds" class="admin-stat-value">Aguardando</p><p class="admin-muted">Anúncios com moderação aprovada</p></article>
+            <article class="admin-stat"><p class="admin-stat-label">Visualizações hoje</p><p id="analyticsAdViewsToday" class="admin-stat-value">Aguardando</p><p class="admin-muted">Por navegador e anúncio; deduplicadas por dia</p></article>
+            <article class="admin-stat"><p class="admin-stat-label">Fotos enviadas hoje</p><p id="analyticsPhotosToday" class="admin-stat-value">Aguardando</p><p class="admin-muted">Novos objetos de imagem no Storage</p></article>
+            <article class="admin-stat"><p class="admin-stat-label">Fotos armazenadas</p><p id="analyticsPhotosStored" class="admin-stat-value">Aguardando</p><p class="admin-muted">Arquivos identificados como imagem</p></article>
+          </div>
+          <h3 class="admin-products-title">Transferência de dados (egress)</h3>
+          <p class="admin-muted" style="margin-top:4px">Consumo faturável, cache e tráfego de imagens não são disponibilizados pela API de métricas conectada; por isso não são estimados.</p>
+          <div id="networkMetricCards" class="admin-stats">
+            <article class="admin-stat"><p class="admin-stat-label">Transferência hoje</p><p id="egressTodayValue" class="admin-stat-value">Indisponível</p><p class="admin-muted">Medição de faturamento não fornecida pela API</p></article>
+            <article class="admin-stat"><p class="admin-stat-label">Transferência no mês</p><p id="egressMonthValue" class="admin-stat-value">Indisponível</p><p class="admin-muted">Medição de faturamento não fornecida pela API</p></article>
+            <article class="admin-stat"><p class="admin-stat-label">Enviados sem cache</p><p id="egressUncachedValue" class="admin-stat-value">Indisponível</p><p class="admin-muted">Não confundir com métricas de servidor</p></article>
+            <article class="admin-stat"><p class="admin-stat-label">Enviados com cache</p><p id="egressCachedValue" class="admin-stat-value">Indisponível</p><p class="admin-muted">Não confundir com métricas de servidor</p></article>
+            <article class="admin-stat"><p class="admin-stat-label">Consumo de imagens</p><p id="egressImagesValue" class="admin-stat-value">Indisponível</p><p class="admin-muted">A API não atribui egress a imagens</p></article>
+            <article class="admin-stat"><p class="admin-stat-label">Projeção até o fim do mês</p><p id="egressForecastValue" class="admin-stat-value">Indisponível</p><p class="admin-muted">Sem medição real de egress, não há projeção confiável</p></article>
+          </div>
+          <h3 class="admin-products-title">Limites e alertas do plano Free</h3>
+          <p class="admin-muted" style="margin-top:4px">Atenção a partir de 70%, alerta a partir de 85% e crítico a partir de 95%. Cotas publicadas podem mudar; CPU/RAM não são limites de cobrança.</p>
+          <div class="admin-quota-grid">
+            <article class="admin-quota-card"><div class="admin-quota-head"><span>Banco de dados</span><span id="quotaDatabaseStatus" class="admin-quota-status">Aguardando</span></div><div class="admin-quota-track"><div id="quotaDatabaseBar" class="admin-quota-fill"></div></div><p id="quotaDatabaseNote" class="admin-quota-note">Aguardando dados reais.</p></article>
+            <article class="admin-quota-card"><div class="admin-quota-head"><span>Storage</span><span id="quotaStorageStatus" class="admin-quota-status">Aguardando</span></div><div class="admin-quota-track"><div id="quotaStorageBar" class="admin-quota-fill"></div></div><p id="quotaStorageNote" class="admin-quota-note">Aguardando dados reais.</p></article>
+            <article class="admin-quota-card"><div class="admin-quota-head"><span>Egress sem cache</span><span id="quotaUncachedStatus" class="admin-quota-status">Indisponível</span></div><div class="admin-quota-track"><div id="quotaUncachedBar" class="admin-quota-fill"></div></div><p id="quotaUncachedNote" class="admin-quota-note">A API de métricas não fornece consumo de banda faturável.</p></article>
+            <article class="admin-quota-card"><div class="admin-quota-head"><span>Egress com cache</span><span id="quotaCachedStatus" class="admin-quota-status">Indisponível</span></div><div class="admin-quota-track"><div id="quotaCachedBar" class="admin-quota-fill"></div></div><p id="quotaCachedNote" class="admin-quota-note">A API de métricas não fornece consumo de banda faturável.</p></article>
+            <article class="admin-quota-card"><div class="admin-quota-head"><span>Usuários ativos mensais (MAU)</span><span id="quotaMauStatus" class="admin-quota-status">Indisponível</span></div><div class="admin-quota-track"><div id="quotaMauBar" class="admin-quota-fill"></div></div><p id="quotaMauNote" class="admin-quota-note">MAU de faturamento indisponível pela API conectada.</p></article>
+            <article class="admin-quota-card"><div class="admin-quota-head"><span>Computação observada</span><span id="quotaComputeStatus" class="admin-quota-status">Aguardando</span></div><div class="admin-quota-track"><div id="quotaComputeBar" class="admin-quota-fill"></div></div><p id="quotaComputeNote" class="admin-quota-note">Utilização de CPU/RAM; não representa quota faturável.</p></article>
+          </div>
+          <div class="admin-analytics-toolbar">
+            <div><h3 class="admin-products-title">Histórico de métricas</h3><p class="admin-muted">Séries sem amostras aparecem como indisponíveis; não há preenchimento retroativo.</p></div>
+          </div>
+          <div class="admin-chart-grid">
+            <article class="admin-chart-card"><h3>Visitantes únicos por dia</h3><div id="analyticsVisitorsChart"></div></article>
+            <article class="admin-chart-card"><h3>Novos usuários cadastrados</h3><div id="analyticsUsersChart"></div></article>
+            <article class="admin-chart-card"><h3>Anúncios criados</h3><div id="analyticsAdsChart"></div></article>
+            <article class="admin-chart-card"><h3>Fotos enviadas</h3><div id="analyticsPhotosChart"></div></article>
+            <article class="admin-chart-card"><h3>Armazenamento do banco e Storage</h3><div id="analyticsStorageChart"></div></article>
+            <article class="admin-chart-card"><h3>Transferência de dados</h3><div id="analyticsTransferChart"></div></article>
+            <article class="admin-chart-card"><h3>CPU e memória do servidor</h3><div id="analyticsResourcesChart"></div></article>
           </div>
           <p id="metricsMessage" class="admin-alert" role="status" hidden></p>
         </section>
@@ -518,9 +586,13 @@
     const loadedUserAds = new Map();
     let onlinePresenceChannel = null;
     let serverMetricsInterval = null;
+    let analyticsInterval = null;
     let serverMetricsLoading = false;
+    let analyticsLoading = false;
     let pageLoadingCount = 0;
     let previousCpuCounters = null;
+    let latestServerMetrics = null;
+    let latestAnalytics = null;
     const ADMIN_NAV_HISTORY_KEY = '__climaBomAdminNavigation';
 
     const byId = (id) => document.getElementById(id);
@@ -723,6 +795,176 @@
       return `${value.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
     }
 
+    function updateQuotaBar(prefix, used, total, note) {
+      const status = byId(`${prefix}Status`);
+      const bar = byId(`${prefix}Bar`);
+      const detail = byId(`${prefix}Note`);
+      if (
+        typeof used !== 'number' || typeof total !== 'number' ||
+        !Number.isFinite(used) || !Number.isFinite(total) ||
+        total <= 0 || used < 0
+      ) {
+        status.textContent = 'Indisponível';
+        bar.style.width = '0%';
+        bar.removeAttribute('data-level');
+        detail.textContent = note || 'A API do Supabase não forneceu uma medição real.';
+        return;
+      }
+
+      const percent = (used / total) * 100;
+      const level = percent >= 95
+        ? 'critical'
+        : percent >= 85
+          ? 'alert'
+          : percent >= 70
+            ? 'attention'
+            : 'normal';
+      const levelLabel = level === 'critical'
+        ? 'Crítico'
+        : level === 'alert'
+          ? 'Alerta'
+          : level === 'attention'
+            ? 'Atenção'
+            : 'Normal';
+      status.textContent = `${levelLabel} · ${formatPercent(percent)}`;
+      bar.style.width = `${Math.min(100, percent)}%`;
+      bar.dataset.level = level;
+      detail.textContent = note || `${formatBytes(used)} de ${formatBytes(total)}.`;
+    }
+
+    function renderLineChart(containerId, points, lines, valueFormatter = value => value.toLocaleString('pt-BR')) {
+      const container = byId(containerId);
+      const chartLines = lines.map(line => ({
+        ...line,
+        values: points.map(point => ({
+          date: String(point.date || point.sampledAt || '').slice(0, 10),
+          value: typeof point[line.key] === 'number' && Number.isFinite(point[line.key])
+            ? point[line.key]
+            : null,
+        })),
+      })).filter(line => line.values.some(point => point.value !== null));
+
+      if (!points.length || !chartLines.length) {
+        container.innerHTML = '<p class="admin-chart-empty">Ainda não há amostras reais neste período.</p>';
+        return;
+      }
+
+      const width = 520;
+      const height = 150;
+      const left = 32;
+      const right = 8;
+      const top = 8;
+      const bottom = 20;
+      const chartWidth = width - left - right;
+      const chartHeight = height - top - bottom;
+      const maxValue = Math.max(1, ...chartLines.flatMap(line =>
+        line.values.map(point => point.value).filter(value => value !== null)
+      ));
+      const svgLines = chartLines.map((line, index) => {
+        const validValues = line.values.filter(point => point.value !== null);
+        const coords = validValues.map((point, pointIndex) => {
+          const x = left + (line.values.length <= 1
+            ? chartWidth / 2
+            : line.values.indexOf(point) * chartWidth / (line.values.length - 1));
+          const y = top + chartHeight - (point.value / maxValue) * chartHeight;
+          return `${x.toFixed(1)},${y.toFixed(1)}`;
+        }).join(' ');
+        const color = line.color || (index === 0 ? '#5b3ac7' : '#fc6901');
+        return `<polyline fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${coords}"><title>${escapeHtml(line.label)}</title></polyline>`;
+      }).join('');
+      const firstDate = chartLines[0].values.find(point => point.value !== null).date;
+      const lastDate = chartLines[0].values.slice().reverse().find(point => point.value !== null).date;
+      const legend = chartLines.map(line =>
+        `<span style="display:inline-flex;align-items:center;gap:5px;color:var(--admin-muted);font-size:11px"><i style="width:9px;height:9px;border-radius:50%;background:${line.color || '#5b3ac7'}"></i>${escapeHtml(line.label)}</span>`
+      ).join('');
+      container.innerHTML = `
+        <svg class="admin-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(chartLines.map(line => line.label).join(', '))}">
+          <line x1="${left}" y1="${top + chartHeight}" x2="${width - right}" y2="${top + chartHeight}" stroke="var(--admin-border)" />
+          <line x1="${left}" y1="${top}" x2="${left}" y2="${top + chartHeight}" stroke="var(--admin-border)" />
+          ${svgLines}
+        </svg>
+        <div style="display:flex;justify-content:space-between;gap:8px;color:var(--admin-muted);font-size:10px"><span>${escapeHtml(firstDate)}</span><span>${escapeHtml(lastDate)}</span></div>
+        <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:8px">${legend}</div>
+        <p class="admin-muted" style="margin-top:6px">Pico: ${escapeHtml(valueFormatter(maxValue))}</p>`;
+    }
+
+    function renderQuotaMetrics(data) {
+      const databaseLimit = 500 * 1024 * 1024;
+      const storageLimit = 1024 * 1024 * 1024;
+      updateQuotaBar('quotaDatabase', data.databaseBytes, databaseLimit,
+        `${formatBytes(data.databaseBytes)} de 500 MB (referência do plano Free).`);
+      updateQuotaBar('quotaStorage', data.storageBytes, storageLimit,
+        `${formatBytes(data.storageBytes)} de 1 GB (referência do plano Free).`);
+      updateQuotaBar('quotaUncached', null, null,
+        'Consumo de egress sem cache não é fornecido pela API de métricas conectada.');
+      updateQuotaBar('quotaCached', null, null,
+        'Consumo de egress em cache não é fornecido pela API de métricas conectada.');
+      updateQuotaBar('quotaMau', null, null,
+        'A contagem de visitantes do site não equivale ao MAU faturável do Supabase.');
+
+      const cpu = typeof data.cpuPercent === 'number' && Number.isFinite(data.cpuPercent)
+        ? data.cpuPercent
+        : null;
+      const memory = data.memory || {};
+      const memoryPercent = typeof memory.totalBytes === 'number' &&
+          typeof memory.availableBytes === 'number' && memory.totalBytes > 0
+        ? ((memory.totalBytes - memory.availableBytes) / memory.totalBytes) * 100
+        : null;
+      const availableUsage = [cpu, memoryPercent].filter(value => value !== null);
+      const compute = availableUsage.length ? Math.max(...availableUsage) : null;
+      const details = [
+        cpu === null ? 'CPU indisponível' : `CPU ${formatPercent(cpu)}`,
+        memoryPercent === null ? 'RAM indisponível' : `RAM ${formatPercent(memoryPercent)}`,
+      ].join('; ');
+      updateQuotaBar('quotaCompute', compute, 100, `${details}. Utilização observada, não quota de cobrança.`);
+    }
+
+    function renderMarketplaceAnalytics(data) {
+      const count = value => typeof value === 'number' && Number.isFinite(value)
+        ? value.toLocaleString('pt-BR')
+        : 'Indisponível';
+      byId('analyticsVisitorsToday').textContent = count(data.visitorsToday);
+      byId('analyticsUniqueVisitors').textContent = count(data.uniqueVisitors30d);
+      byId('analyticsUsers').textContent = count(data.users);
+      byId('analyticsMau').textContent = 'Indisponível';
+      byId('analyticsPublishedAds').textContent = count(data.publishedAds);
+      byId('analyticsAdViewsToday').textContent = count(data.adViewsToday);
+      byId('analyticsPhotosToday').textContent = count(data.photosUploadedToday);
+      byId('analyticsPhotosStored').textContent = count(data.photosStored);
+
+      const selectedDays = Number(byId('analyticsPeriod').value);
+      const series = Array.isArray(data.series) ? data.series : [];
+      const eventsStart = data.eventsStartedAt ? new Date(data.eventsStartedAt).toISOString().slice(0, 10) : '';
+      const photosStart = data.photosStartedAt ? new Date(data.photosStartedAt).toISOString().slice(0, 10) : '';
+      const eventSeries = series.filter(point => !eventsStart || point.date >= eventsStart);
+      const photoSeries = series.filter(point => !photosStart || point.date >= photosStart);
+      byId('analyticsHistoryNote').textContent =
+        `Período: ${selectedDays} dias. Visitantes e fotos são coletados desde a implantação; recursos são amostrados enquanto o painel está aberto.`;
+
+      renderLineChart('analyticsVisitorsChart', eventSeries, [
+        { key: 'visitors', label: 'Visitantes', color: '#5b3ac7' },
+      ]);
+      renderLineChart('analyticsUsersChart', series, [
+        { key: 'newUsers', label: 'Novos usuários', color: '#2563eb' },
+      ]);
+      renderLineChart('analyticsAdsChart', series, [
+        { key: 'newAds', label: 'Anúncios criados', color: '#fc6901' },
+      ]);
+      renderLineChart('analyticsPhotosChart', photoSeries, [
+        { key: 'uploadedPhotos', label: 'Fotos enviadas', color: '#0891b2' },
+      ]);
+      renderLineChart('analyticsStorageChart', data.runtimeSamples || [], [
+        { key: 'databaseBytes', label: 'Banco', color: '#5b3ac7' },
+        { key: 'storageBytes', label: 'Storage', color: '#fc6901' },
+      ], formatBytes);
+      byId('analyticsTransferChart').innerHTML =
+        '<p class="admin-chart-empty">Indisponível: a API conectada não fornece histórico de egress faturável.</p>';
+      renderLineChart('analyticsResourcesChart', data.runtimeSamples || [], [
+        { key: 'cpuPercent', label: 'CPU', color: '#5b3ac7' },
+        { key: 'memoryPercent', label: 'Memória', color: '#fc6901' },
+      ], formatPercent);
+    }
+
     function setPercentMetric(valueId, noteId, used, total, label) {
       if (
         typeof used !== 'number' || typeof total !== 'number' ||
@@ -763,7 +1005,10 @@
     }
 
     function renderServerMetrics(data) {
-      const cpuPercent = calculateCpuPercent(data.cpuCounters);
+      latestServerMetrics = data;
+      const cpuPercent = typeof data.cpuPercent === 'number'
+        ? data.cpuPercent
+        : calculateCpuPercent(data.cpuCounters);
       if (cpuPercent === null) {
         byId('cpuMetricValue').textContent = data.cpuCounters.length ? 'Coletando...' : 'Indisponível';
         byId('cpuMetricNote').textContent = data.cpuCounters.length
@@ -784,6 +1029,14 @@
         memory.totalBytes,
         'usados',
       );
+      if (
+        typeof memory.totalBytes === 'number' &&
+        typeof memory.availableBytes === 'number' &&
+        memory.totalBytes >= memory.availableBytes
+      ) {
+        byId('memoryMetricNote').textContent =
+          `${formatBytes(memory.totalBytes - memory.availableBytes)} usados; ${formatBytes(memory.availableBytes)} disponíveis de ${formatBytes(memory.totalBytes)}.`;
+      }
 
       const disk = data.disk || {};
       setPercentMetric(
@@ -795,13 +1048,21 @@
         disk.totalBytes,
         'usados no disco do servidor PostgreSQL',
       );
+      if (
+        typeof disk.totalBytes === 'number' &&
+        typeof disk.availableBytes === 'number' &&
+        disk.totalBytes >= disk.availableBytes
+      ) {
+        byId('diskMetricNote').textContent =
+          `${formatBytes(disk.totalBytes - disk.availableBytes)} usados; ${formatBytes(disk.availableBytes)} disponíveis de ${formatBytes(disk.totalBytes)} no disco do servidor PostgreSQL.`;
+      }
 
       byId('databaseMetricValue').textContent = formatBytes(data.databaseBytes);
-      byId('databaseMetricNote').textContent = 'Tamanho atual do banco; quota do plano não disponível pela API.';
+      byId('databaseMetricNote').textContent = 'Tamanho atual do banco; a barra abaixo compara com a referência pública do Free.';
       byId('storageMetricValue').textContent = formatBytes(data.storageBytes);
       byId('storageMetricNote').textContent = typeof data.storageObjects === 'number'
-        ? `${data.storageObjects.toLocaleString('pt-BR')} arquivos; quota do plano não disponível pela API.`
-        : 'Quantidade de arquivos indisponível; quota do plano não disponível pela API.';
+        ? `${data.storageObjects.toLocaleString('pt-BR')} arquivos; a barra abaixo compara com a referência pública do Free.`
+        : 'Quantidade de arquivos indisponível; confira a barra de Storage abaixo.';
 
       if (
         typeof data.activeConnections === 'number' &&
@@ -816,6 +1077,7 @@
         byId('connectionsMetricValue').textContent = 'Indisponível';
         byId('connectionsMetricNote').textContent = 'O Supabase não retornou os dados de conexões.';
       }
+      renderQuotaMetrics(data);
     }
 
     function startOnlinePresence() {
@@ -875,17 +1137,41 @@
       }
     }
 
+    async function loadAnalytics() {
+      if (analyticsLoading || !currentAdminId) return;
+      analyticsLoading = true;
+      try {
+        const data = await callAdmin({
+          action: 'marketplace-analytics',
+          days: Number(byId('analyticsPeriod').value),
+        });
+        if (!currentAdminId) return;
+        renderMarketplaceAnalytics(data);
+        if (latestServerMetrics) renderQuotaMetrics(latestServerMetrics);
+        showMessage(byId('metricsMessage'), `Métricas atualizadas ${formatDate(data.timestamp)}.`);
+      } catch (error) {
+        showMessage(byId('metricsMessage'), error.message || 'Não foi possível carregar as métricas do marketplace.', true);
+      } finally {
+        analyticsLoading = false;
+      }
+    }
+
     function startServerMetricsUpdates() {
       if (serverMetricsInterval) window.clearInterval(serverMetricsInterval);
-      const initialLoad = loadServerMetrics();
+      if (analyticsInterval) window.clearInterval(analyticsInterval);
+      const initialLoad = Promise.all([loadServerMetrics(), loadAnalytics()]);
       serverMetricsInterval = window.setInterval(loadServerMetrics, 90000);
+      analyticsInterval = window.setInterval(loadAnalytics, 300000);
       return initialLoad;
     }
 
     function stopServerMetricsUpdates() {
       if (serverMetricsInterval) window.clearInterval(serverMetricsInterval);
+      if (analyticsInterval) window.clearInterval(analyticsInterval);
       serverMetricsInterval = null;
+      analyticsInterval = null;
       previousCpuCounters = null;
+      latestServerMetrics = null;
     }
 
     async function callAdmin(body, functionName = 'admin-dashboard') {
@@ -1277,7 +1563,7 @@
         const section = byId('dashboardView').dataset.adminSection;
         if (section === 'overview') renderOverview(await callAdmin({ action: 'overview' }));
         if (section === 'users') await loadUsers(currentPage);
-        if (section === 'resources') await loadServerMetrics();
+        if (section === 'resources') await Promise.all([loadServerMetrics(), loadAnalytics()]);
         if (section === 'moderation') await loadModeration();
         if (section === 'reports') await loadReports();
         if (section === 'banner') await loadBanner();
@@ -1293,10 +1579,13 @@
     byId('refreshMetricsButton').addEventListener('click', async () => {
       beginPageLoading('Atualizando métricas...');
       try {
-        await loadServerMetrics();
+        await Promise.all([loadServerMetrics(), loadAnalytics()]);
       } finally {
         endPageLoading();
       }
+    });
+    byId('analyticsPeriod').addEventListener('change', () => {
+      loadAnalytics().catch(error => showMessage(byId('metricsMessage'), error.message, true));
     });
 
     const scheduleUserSearch = () => {
