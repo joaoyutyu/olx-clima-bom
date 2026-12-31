@@ -219,7 +219,7 @@
       .admin-subtitle { font-size: 16px; }
       .admin-button { min-height: 46px; padding: 11px 16px; font-size: 14px; }
       .admin-toolbar { align-items: center; }
-      .admin-mobile-nav { position: sticky; top: 0; z-index: 20; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; width: 100%; margin: 0 0 24px; padding: 10px; border: 1px solid var(--admin-border); border-radius: 16px; background: var(--admin-surface); box-shadow: var(--admin-shadow); }
+      .admin-mobile-nav { position: sticky; top: 0; z-index: 20; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; width: 100%; margin: 0 0 24px; padding: 10px; border: 1px solid var(--admin-border); border-radius: 16px; background: var(--admin-surface); box-shadow: var(--admin-shadow); }
       .admin-mobile-nav button { display: flex; width: 100%; height: auto; min-height: 56px; gap: 10px; padding: 10px 16px; border-radius: 12px; font-size: 15px; font-weight: 700; }
       .admin-mobile-nav svg { width: 22px; height: 22px; flex: 0 0 auto; }
       .admin-mobile-nav-label { display: inline; }
@@ -338,35 +338,31 @@
       </section>
 
       <section id="dashboardView" data-admin-section="overview" hidden>
-          <nav id="adminMobileNav" class="admin-mobile-nav" aria-label="Navegação do painel">
-            <button type="button" data-admin-section="overview" aria-label="Visão geral" title="Visão geral" aria-current="true">
+        <nav id="adminMobileNav" class="admin-mobile-nav" aria-label="Navegação do painel">
+          <button type="button" data-admin-section="overview" aria-label="Visão geral" title="Visão geral" aria-current="true">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"></path><path d="m19 9-5 5-4-4-5 5"></path></svg>
             <span class="admin-mobile-nav-label" aria-hidden="true">Visão geral</span>
           </button>
-            <button type="button" data-admin-section="resources" aria-label="Recursos do Supabase" title="Recursos do Supabase">
+          <button type="button" data-admin-section="resources" aria-label="Recursos do Supabase" title="Recursos do Supabase">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"></rect><rect x="3" y="13" width="18" height="7" rx="2"></rect><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"></path></svg>
             <span class="admin-mobile-nav-label" aria-hidden="true">Recursos</span>
           </button>
-            <button type="button" data-admin-section="users" aria-label="Usuários" title="Usuários">
+          <button type="button" data-admin-section="users" aria-label="Usuários" title="Usuários">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
             <span class="admin-mobile-nav-label" aria-hidden="true">Usuários</span>
           </button>
-            <button type="button" data-admin-section="users" data-admin-focus="true" aria-label="Buscar usuário" title="Buscar usuário">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
-            <span class="admin-mobile-nav-label" aria-hidden="true">Buscar usuário</span>
+          <button type="button" data-admin-section="moderation" aria-label="Anúncios e moderação" title="Anúncios e moderação">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h10"></path><path d="m17 17 2 2 4-4"></path></svg>
+            <span class="admin-mobile-nav-label" aria-hidden="true">Moderação</span>
           </button>
-            <button type="button" data-admin-section="moderation" aria-label="Anúncios e moderação" title="Anúncios e moderação">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h10"></path><path d="m17 17 2 2 4-4"></path></svg>
-              <span class="admin-mobile-nav-label" aria-hidden="true">Moderação</span>
-            </button>
-            <button type="button" data-admin-section="reports" aria-label="Denúncias" title="Denúncias">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4m0 4h.01"></path><path d="M10.3 3.9 1.8 18.6A1.6 1.6 0 0 0 3.2 21h17.6a1.6 1.6 0 0 0 1.4-2.4L13.7 3.9a2 2 0 0 0-3.4 0Z"></path></svg>
-              <span class="admin-mobile-nav-label" aria-hidden="true">Denúncias</span>
-            </button>
-            <button type="button" data-admin-section="banner" aria-label="Banner global" title="Banner global">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M7 9h10M7 13h7M7 17h4"></path></svg>
-              <span class="admin-mobile-nav-label" aria-hidden="true">Banner</span>
-            </button>
+          <button type="button" data-admin-section="reports" aria-label="Denúncias" title="Denúncias">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4m0 4h.01"></path><path d="M10.3 3.9 1.8 18.6A1.6 1.6 0 0 0 3.2 21h17.6a1.6 1.6 0 0 0 1.4-2.4L13.7 3.9a2 2 0 0 0-3.4 0Z"></path></svg>
+            <span class="admin-mobile-nav-label" aria-hidden="true">Denúncias</span>
+          </button>
+          <button type="button" data-admin-section="banner" aria-label="Banner global" title="Banner global">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M7 9h10M7 13h7M7 17h4"></path></svg>
+            <span class="admin-mobile-nav-label" aria-hidden="true">Banner</span>
+          </button>
         </nav>
         <div class="admin-toolbar">
           <div>
@@ -644,7 +640,7 @@
       ? new Date(value).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' })
       : '—';
 
-    function setDashboardSection(section, focusSearch = false, recordHistory = false) {
+    function setDashboardSection(section, recordHistory = false) {
       const sections = {
         overview: {
           title: 'Visão geral',
@@ -683,14 +679,13 @@
       byId('dashboardSubtitle').textContent = selectedSection.subtitle;
       byId('adminMobileNav').querySelectorAll('button').forEach((button) => {
         button.removeAttribute('aria-current');
-        if (button.dataset.adminSection === section && button.dataset.adminFocus !== 'true') {
+        if (button.dataset.adminSection === section) {
           button.setAttribute('aria-current', 'true');
         }
       });
 
       if (recordHistory && section !== previousSection) saveAdminNavigationHistory();
       if (window.matchMedia('(max-width: 900px)').matches) window.scrollTo(0, 0);
-      if (focusSearch) byId('userSearch').focus();
     }
 
     function saveAdminNavigationHistory(replaceCurrent = false) {
@@ -752,7 +747,7 @@
       if (!button) return;
       beginPageLoading('Abrindo seção...');
       try {
-        setDashboardSection(button.dataset.adminSection, button.dataset.adminFocus === 'true', true);
+        setDashboardSection(button.dataset.adminSection, true);
         if (button.dataset.adminSection === 'users') await loadUsers(1);
         if (button.dataset.adminSection === 'moderation') await loadModeration();
         if (button.dataset.adminSection === 'reports') await loadReports();
