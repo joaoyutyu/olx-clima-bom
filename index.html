@@ -1217,6 +1217,48 @@
         font-size: 9px;
       }
     }
+
+    @media (min-width: 1024px) {
+      #detailModal,
+      #createModal,
+      #publicProfileModal,
+      #authModal,
+      #savedModal {
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background-color: rgba(0, 0, 0, 0.62);
+        backdrop-filter: blur(3px);
+      }
+
+      #detailModal > div,
+      #createModal > div,
+      #publicProfileModal > div,
+      #savedModal > div {
+        width: min(1280px, 100%);
+        height: min(900px, 100%);
+        max-width: 1280px;
+        max-height: none;
+        margin: 0;
+        border: 1px solid var(--border);
+        border-radius: 24px;
+        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.24);
+      }
+
+      #authModal .auth-card {
+        width: min(1100px, 100%);
+        height: min(900px, 100%);
+        max-width: 1100px;
+        max-height: none;
+        margin: 0;
+        border: 1px solid var(--border);
+        border-radius: 24px;
+      }
+
+      #publicProfileModal main {
+        max-width: 80rem;
+      }
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -3252,6 +3294,27 @@
       }
     }
 
+    function syncModalScrollLock() {
+      const modalIds = [
+        'detailModal',
+        'createModal',
+        'authModal',
+        'savedModal',
+        'publicProfileModal',
+        'sellMoreModal',
+        'emailConfirmationScreen',
+      ];
+      const isModalOpen = modalIds.some((id) => {
+        const modal = document.getElementById(id);
+        return modal && !modal.classList.contains('hidden');
+      });
+      const overflow = isModalOpen ? 'hidden' : '';
+      document.documentElement.style.overflow = overflow;
+      document.documentElement.style.overscrollBehavior = isModalOpen ? 'none' : '';
+      document.body.style.overflow = overflow;
+      document.body.style.overscrollBehavior = isModalOpen ? 'none' : '';
+    }
+
     // Detail Modal
     function openDetailModal(adId) {
       const ad = getAllAds().find(a => a.id === adId);
@@ -3286,7 +3349,7 @@
       const modal = document.getElementById('detailModal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
-      document.body.style.overflow = 'hidden';
+      syncModalScrollLock();
       lucide.createIcons();
       const cloudAdId = adId.startsWith('cloud-') ? adId.slice(6) : '';
       if (/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(cloudAdId)) {
@@ -3304,9 +3367,7 @@
       const modal = document.getElementById('detailModal');
       modal.classList.add('hidden');
       modal.classList.remove('flex');
-      const anotherModalIsOpen = ['createModal', 'authModal', 'savedModal', 'publicProfileModal', 'sellMoreModal', 'emailConfirmationScreen']
-        .some(id => !document.getElementById(id).classList.contains('hidden'));
-      document.body.style.overflow = anotherModalIsOpen ? 'hidden' : '';
+      syncModalScrollLock();
       state.activeDetailId = null;
       state.detailImageIndex = 0;
     }
@@ -3475,7 +3536,7 @@
       const modal = document.getElementById('publicProfileModal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
-      document.body.style.overflow = 'hidden';
+      syncModalScrollLock();
       document.getElementById('publicProfileName').textContent = sellerName;
       document.getElementById('publicProfileLoading').textContent = userId && isCloudConfigured() && !profileSchemaReady
         ? profileSchemaError
@@ -3521,9 +3582,7 @@
       modal.classList.remove('flex');
       activePublicProfile = null;
       publicProfileRequestId += 1;
-      const anotherModalIsOpen = ['detailModal', 'createModal', 'savedModal', 'authModal']
-        .some(id => !document.getElementById(id).classList.contains('hidden'));
-      document.body.style.overflow = anotherModalIsOpen ? 'hidden' : '';
+      syncModalScrollLock();
     }
 
     function openSellMoreModal(plan = null, notice = '') {
@@ -3535,7 +3594,7 @@
       limitNotice.classList.toggle('hidden', !notice);
       modal.classList.remove('hidden');
       modal.classList.add('flex');
-      document.body.style.overflow = 'hidden';
+      syncModalScrollLock();
       lucide.createIcons();
     }
 
@@ -3584,9 +3643,7 @@
       const modal = document.getElementById('sellMoreModal');
       modal.classList.add('hidden');
       modal.classList.remove('flex');
-      const anotherModalIsOpen = ['publicProfileModal', 'detailModal', 'createModal', 'savedModal', 'authModal']
-        .some(id => !document.getElementById(id).classList.contains('hidden'));
-      document.body.style.overflow = anotherModalIsOpen ? 'hidden' : '';
+      syncModalScrollLock();
     }
 
     async function removeOldProfileImage(imageUrl, userId) {
@@ -3937,7 +3994,7 @@
       const modal = document.getElementById('createModal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
-      document.body.style.overflow = 'hidden';
+      syncModalScrollLock();
       lucide.createIcons();
     }
 
@@ -3945,9 +4002,7 @@
       const modal = document.getElementById('createModal');
       modal.classList.add('hidden');
       modal.classList.remove('flex');
-      const anotherModalIsOpen = ['detailModal', 'authModal', 'savedModal', 'publicProfileModal', 'sellMoreModal', 'emailConfirmationScreen']
-        .some(id => !document.getElementById(id).classList.contains('hidden'));
-      document.body.style.overflow = anotherModalIsOpen ? 'hidden' : '';
+      syncModalScrollLock();
       state.editingAdId = null;
     }
 
@@ -4348,7 +4403,7 @@
       const modal = document.getElementById('savedModal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
-      document.body.style.overflow = 'hidden';
+      syncModalScrollLock();
       switchSavedTab(tab);
     }
 
@@ -4356,7 +4411,7 @@
       const modal = document.getElementById('savedModal');
       modal.classList.add('hidden');
       modal.classList.remove('flex');
-      document.body.style.overflow = '';
+      syncModalScrollLock();
     }
 
     function switchSavedTab(tab) {
@@ -5001,7 +5056,7 @@
       updateAuthUI();
       modal.classList.remove('hidden');
       modal.classList.add('flex');
-      document.body.style.overflow = 'hidden';
+      syncModalScrollLock();
       if (currentUser) loadAccountProfile();
       lucide.createIcons();
     }
@@ -5011,7 +5066,7 @@
       if (!modal) return;
       modal.classList.add('hidden');
       modal.classList.remove('flex');
-      document.body.style.overflow = '';
+      syncModalScrollLock();
     }
 
     function showEmailConfirmationResult(isSuccess) {
@@ -5030,7 +5085,7 @@
         : 'Voltar ao site';
       screen.classList.remove('hidden');
       screen.classList.add('flex');
-      document.body.style.overflow = 'hidden';
+      syncModalScrollLock();
       emailConfirmationResultShown = true;
       lucide.createIcons();
     }
@@ -5057,7 +5112,7 @@
       if (screen.classList.contains('hidden')) return;
       screen.classList.add('hidden');
       screen.classList.remove('flex');
-      document.body.style.overflow = '';
+      syncModalScrollLock();
       if (authCallback.hasCallback) {
         const cleanUrl = new URL(window.location.href);
         cleanUrl.search = '';
