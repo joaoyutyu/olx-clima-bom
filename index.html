@@ -1770,8 +1770,9 @@
           <textarea
             id="adDescription"
             required
+            maxlength="350"
             rows="3"
-            placeholder="Informe o estado do produto, tempo de uso, se aceita troca/PIX/cartão, ou detalhes do serviço..."
+            placeholder="Informe o estado do produto, tempo de uso, se aceita troca/PIX/cartão, ou detalhes do serviço... (até 350 caracteres)"
             class="w-full px-3.5 py-2.5 bg-clima-bg border border-gray-300 rounded-xl text-sm outline-none focus:border-clima-purple focus:bg-white resize-none"
           ></textarea>
         </div>
@@ -2301,6 +2302,109 @@
     function initializeMarketplaceAnalytics() {
       recordMarketplaceAnalyticsEvent('visit');
     }
+
+    let siteErrorSessionId = null;
+    const recentSiteErrorReports = new Map();
+    const nativeConsoleError = console.error.bind(console);
+
+    function getSiteErrorSessionId() {
+      if (!siteErrorSessionId) siteErrorSessionId = createAnalyticsVisitorId();
+      return siteErrorSessionId;
+    }
+
+    function getSafeErrorSource(source) {
+      if (typeof source !== 'string' || !source) return null;
+      const filename = source.split(/[?#]/, 1)[0].split(/[\\/]/).pop();
+      return filename && /^[A-Za-z0-9_.-]{1,120}$/.test(filename) ? filename : null;
+    }
+
+    function sanitizeSiteErrorMessage(message) {
+      return String(message || 'Erro sem mensagem.')
+        .replace(/https?:\/\/\S+/gi, '[url]')
+        .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[email]')
+        .replace(/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}(?:\.[A-Za-z0-9_-]*)?/g, '[token]')
+        .replace(/\bsb_(?:secret|publishable)_[A-Za-z0-9_-]+/gi, '[key]')
+        .replace(/\bBearer\s+[A-Za-z0-9._~-]+/gi, 'Bearer [token]')
+        .replace(/\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b/gi, '[id]')
+        .replace(/\+?\d[\d ().-]{7,}\d/g, '[number]')
+        .slice(0, 500);
+    }
+
+    function getSiteErrorMessage(value) {
+      if (value instanceof Error) return value.message || value.name;
+      if (typeof value === 'string') return value;
+      if (value && typeof value === 'object') {
+        if (typeof value.message === 'string') return value.message;
+        if (typeof value.name === 'string') return value.name;
+      }
+      return String(value || 'Erro sem mensagem.');
+    }
+
+    async function reportSiteError(category, message, source = null, lineNumber = null, columnNumber = null) {
+      if (!supabaseClient) return;
+      const safeMessage = sanitizeSiteErrorMessage(message);
+      const safeSource = getSafeErrorSource(source);
+      const signature = `${category}|${safeSource || ''}|${safeMessage}`;
+      const now = Date.now();
+      if (now - (recentSiteErrorReports.get(signature) || 0) < 30000) return;
+      recentSiteErrorReports.set(signature, now);
+      if (recentSiteErrorReports.size > 100) {
+        recentSiteErrorReports.delete(recentSiteErrorReports.keys().next().value);
+      }
+
+      try {
+        const { error } = await supabaseClient.rpc('record_site_error', {
+          p_session_id: getSiteErrorSessionId(),
+          p_category: category,
+          p_message: safeMessage || 'Erro sem mensagem.',
+          p_source: safeSource,
+          p_line_number: Number.isSafeInteger(lineNumber) && lineNumber >= 0 ? lineNumber : null,
+          p_column_number: Number.isSafeInteger(columnNumber) && columnNumber >= 0 ? columnNumber : null,
+        });
+        if (error) throw error;
+      } catch (error) {
+        nativeConsoleError('Não foi possível enviar o registro de erro ao painel:', error);
+      }
+    }
+
+    function initializeSiteErrorReporting() {
+      const originalConsole = console.error;
+      console.error = (...args) => {
+        Reflect.apply(originalConsole, console, args);
+        const context = typeof args[0] === 'string' ? args[0] : '';
+        const detail = args.slice(1).find(value =>
+          value instanceof Error ||
+          (value && typeof value === 'object' && typeof value.message === 'string')
+        );
+        const message = detail
+          ? `${context}${context ? ': ' : ''}${getSiteErrorMessage(detail)}`
+          : context || getSiteErrorMessage(args[0]);
+        void reportSiteError('console', message);
+      };
+
+      window.addEventListener('error', event => {
+        if (event.error || event.message) {
+          void reportSiteError(
+            'runtime',
+            getSiteErrorMessage(event.error || event.message),
+            event.filename,
+            event.lineno,
+            event.colno
+          );
+          return;
+        }
+        const elementType = event.target && typeof event.target.tagName === 'string'
+          ? event.target.tagName.toLowerCase()
+          : 'recurso';
+        void reportSiteError('resource', `Falha ao carregar ${elementType}.`);
+      }, true);
+
+      window.addEventListener('unhandledrejection', event => {
+        void reportSiteError('unhandled_rejection', getSiteErrorMessage(event.reason));
+      });
+    }
+
+    initializeSiteErrorReporting();
 
     function startVisitorPresence() {
       if (!supabaseClient || visitorPresenceChannel) return;

@@ -170,15 +170,17 @@
     .admin-check input { width: 18px; height: 18px; accent-color: var(--admin-accent); }
     .admin-feature-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
     .admin-report-meta { margin-top: 6px; color: var(--admin-muted); font-size: 12px; }
+    .admin-error-message { margin-top: 8px; padding: 11px 13px; border-radius: 10px; background: var(--admin-surface-soft); color: var(--admin-text); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
     .admin-moderation-photos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
     .admin-moderation-photo-link { display: block; width: min(160px, calc(50% - 4px)); height: 140px; overflow: hidden; border: 1px solid var(--admin-border); border-radius: 10px; background: var(--admin-surface-soft); }
     .admin-moderation-photo-link img { width: 100%; height: 100%; object-fit: contain; }
     .admin-expiry-warning { width: fit-content; margin-top: 6px; padding: 5px 8px; border-radius: 8px; background: var(--admin-danger-soft); color: var(--admin-danger); font-size: 12px; font-weight: 700; }
-    #businessSection, #moderationSection, #reportsSection, #bannerSection { margin-bottom: 20px; }
+    #businessSection, #moderationSection, #reportsSection, #bannerSection, #siteErrorsSection { margin-bottom: 20px; }
     #dashboardView:not([data-admin-section="overview"]) #businessSection,
     #dashboardView:not([data-admin-section="moderation"]) #moderationSection,
     #dashboardView:not([data-admin-section="reports"]) #reportsSection,
-    #dashboardView:not([data-admin-section="banner"]) #bannerSection { display: none; }
+    #dashboardView:not([data-admin-section="banner"]) #bannerSection,
+    #dashboardView:not([data-admin-section="logs"]) #siteErrorsSection { display: none; }
     #dashboardView[data-admin-section="moderation"] #statsCards,
     #dashboardView[data-admin-section="moderation"] #serverMetricsSection,
     #dashboardView[data-admin-section="moderation"] #usersSection,
@@ -187,7 +189,10 @@
     #dashboardView[data-admin-section="reports"] #usersSection,
     #dashboardView[data-admin-section="banner"] #statsCards,
     #dashboardView[data-admin-section="banner"] #serverMetricsSection,
-    #dashboardView[data-admin-section="banner"] #usersSection { display: none; }
+    #dashboardView[data-admin-section="banner"] #usersSection,
+    #dashboardView[data-admin-section="logs"] #statsCards,
+    #dashboardView[data-admin-section="logs"] #serverMetricsSection,
+    #dashboardView[data-admin-section="logs"] #usersSection { display: none; }
     .admin-pagination { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 16px; }
     .admin-page-loader { position: fixed; inset: 0; z-index: 1000; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; background: var(--admin-page); color: var(--admin-text); text-align: center; }
     .admin-page-loader[hidden] { display: none !important; }
@@ -208,7 +213,10 @@
       #dashboardView[data-admin-section="resources"] #statsCards,
       #dashboardView[data-admin-section="resources"] #usersSection,
       #dashboardView[data-admin-section="users"] #statsCards,
-      #dashboardView[data-admin-section="users"] #serverMetricsSection { display: none; }
+      #dashboardView[data-admin-section="users"] #serverMetricsSection,
+      #dashboardView[data-admin-section="logs"] #statsCards,
+      #dashboardView[data-admin-section="logs"] #serverMetricsSection,
+      #dashboardView[data-admin-section="logs"] #usersSection { display: none; }
       #dashboardView[data-admin-section="resources"] #refreshButton { display: none; }
     }
     @media (min-width: 901px) {
@@ -219,7 +227,7 @@
       .admin-subtitle { font-size: 16px; }
       .admin-button { min-height: 46px; padding: 11px 16px; font-size: 14px; }
       .admin-toolbar { align-items: center; }
-      .admin-mobile-nav { position: sticky; top: 0; z-index: 20; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; width: 100%; margin: 0 0 24px; padding: 10px; border: 1px solid var(--admin-border); border-radius: 16px; background: var(--admin-surface); box-shadow: var(--admin-shadow); }
+      .admin-mobile-nav { position: sticky; top: 0; z-index: 20; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; width: 100%; margin: 0 0 24px; padding: 10px; border: 1px solid var(--admin-border); border-radius: 16px; background: var(--admin-surface); box-shadow: var(--admin-shadow); }
       .admin-mobile-nav button { display: flex; width: 100%; height: auto; min-height: 56px; gap: 10px; padding: 10px 16px; border-radius: 12px; font-size: 15px; font-weight: 700; }
       .admin-mobile-nav svg { width: 22px; height: 22px; flex: 0 0 auto; }
       .admin-mobile-nav-label { display: inline; }
@@ -248,7 +256,10 @@
       #dashboardView[data-admin-section="resources"] #statsCards,
       #dashboardView[data-admin-section="resources"] #usersSection,
       #dashboardView[data-admin-section="users"] #statsCards,
-      #dashboardView[data-admin-section="users"] #serverMetricsSection { display: none; }
+      #dashboardView[data-admin-section="users"] #serverMetricsSection,
+      #dashboardView[data-admin-section="logs"] #statsCards,
+      #dashboardView[data-admin-section="logs"] #serverMetricsSection,
+      #dashboardView[data-admin-section="logs"] #usersSection { display: none; }
       #dashboardView[data-admin-section="resources"] #refreshButton { display: none; }
     }
     @media (max-width: 600px) {
@@ -358,6 +369,10 @@
           <button type="button" data-admin-section="reports" aria-label="Denúncias" title="Denúncias">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4m0 4h.01"></path><path d="M10.3 3.9 1.8 18.6A1.6 1.6 0 0 0 3.2 21h17.6a1.6 1.6 0 0 0 1.4-2.4L13.7 3.9a2 2 0 0 0-3.4 0Z"></path></svg>
             <span class="admin-mobile-nav-label" aria-hidden="true">Denúncias</span>
+          </button>
+          <button type="button" data-admin-section="logs" aria-label="Logs de erros" title="Logs de erros">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4m0 4h.01"></path><path d="M10.3 3.9 1.8 18.6A1.6 1.6 0 0 0 3.2 21h17.6a1.6 1.6 0 0 0 1.4-2.4L13.7 3.9a2 2 0 0 0-3.4 0Z"></path></svg>
+            <span class="admin-mobile-nav-label" aria-hidden="true">Logs</span>
           </button>
           <button type="button" data-admin-section="banner" aria-label="Banner global" title="Banner global">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M7 9h10M7 13h7M7 17h4"></path></svg>
@@ -546,6 +561,22 @@
             <button id="reportsNext" class="admin-button admin-neutral" type="button">Próxima</button>
           </div>
         </section>
+        <section id="siteErrorsSection" class="admin-panel admin-users">
+          <div class="admin-users-head">
+            <div>
+              <h2>Logs de erros do site</h2>
+              <p class="admin-muted" style="margin-top:4px">Falhas JavaScript, recursos que não carregaram e erros registrados pelo site. Os registros são sanitizados e retidos por até 90 dias.</p>
+            </div>
+            <button id="refreshSiteErrorsButton" class="admin-button admin-neutral" type="button">Atualizar logs</button>
+          </div>
+          <p id="siteErrorsMessage" class="admin-alert" role="status" hidden></p>
+          <div id="siteErrorsList" class="admin-user-list" aria-live="polite"></div>
+          <div class="admin-pagination">
+            <button id="siteErrorsPrevious" class="admin-button admin-neutral" type="button">Anterior</button>
+            <span id="siteErrorsPageLabel" class="admin-muted"></span>
+            <button id="siteErrorsNext" class="admin-button admin-neutral" type="button">Próxima</button>
+          </div>
+        </section>
         <section id="bannerSection" class="admin-panel admin-users">
           <h2>Banner e aviso global</h2>
           <p class="admin-muted" style="margin-top:4px">Altere a faixa promocional e publique avisos sem editar o HTML do site.</p>
@@ -576,6 +607,8 @@
     let currentModerationHasNext = false;
     let currentReportPage = 1;
     let currentReportHasNext = false;
+    let currentSiteErrorPage = 1;
+    let currentSiteErrorHasNext = false;
     let userSearchTimer = null;
     let currentAdminId = '';
     const expandedUserIds = new Set();
@@ -662,6 +695,10 @@
           title: 'Denúncias',
           subtitle: 'Analise denúncias de anúncios e anunciantes.',
         },
+        logs: {
+          title: 'Logs de erros',
+          subtitle: 'Consulte falhas reportadas automaticamente pelo site.',
+        },
         banner: {
           title: 'Banner e aviso global',
           subtitle: 'Edite a comunicação exibida no topo do site.',
@@ -701,7 +738,7 @@
     async function restoreAdminNavigationHistory(historyState) {
       const navigation = historyState && historyState[ADMIN_NAV_HISTORY_KEY];
       if (!navigation) return;
-      if (!['overview', 'resources', 'users', 'moderation', 'reports', 'banner'].includes(navigation.section)) {
+      if (!['overview', 'resources', 'users', 'moderation', 'reports', 'logs', 'banner'].includes(navigation.section)) {
         console.error('A seção do histórico do painel não existe:', navigation.section);
         return;
       }
@@ -712,6 +749,7 @@
         if (navigation.section === 'users') await loadUsers(currentPage);
         if (navigation.section === 'moderation') await loadModeration();
         if (navigation.section === 'reports') await loadReports();
+        if (navigation.section === 'logs') await loadSiteErrors();
         if (navigation.section === 'banner') await loadBanner();
         expandedUserIds.clear();
         const validUserIds = new Set(currentUsers.map(user => user.id));
@@ -751,6 +789,9 @@
         if (button.dataset.adminSection === 'users') await loadUsers(1);
         if (button.dataset.adminSection === 'moderation') await loadModeration();
         if (button.dataset.adminSection === 'reports') await loadReports();
+        if (button.dataset.adminSection === 'logs') {
+          await loadSiteErrors().catch((error) => showMessage(byId('dashboardMessage'), error.message, true));
+        }
         if (button.dataset.adminSection === 'banner') await loadBanner();
         await new Promise(resolve => window.setTimeout(resolve, 160));
       } finally {
@@ -1430,6 +1471,47 @@
       }
     }
 
+    async function loadSiteErrors(page = currentSiteErrorPage) {
+      beginPageLoading('Carregando logs de erros...');
+      showMessage(byId('siteErrorsMessage'), '');
+      try {
+        currentSiteErrorPage = page;
+        const data = await callAdmin({ action: 'list-site-errors', page });
+        currentSiteErrorHasNext = data.hasNext === true;
+        byId('siteErrorsPageLabel').textContent =
+          `Página ${page} · ${Number(data.total || 0).toLocaleString('pt-BR')} registros nos últimos 90 dias`;
+        byId('siteErrorsPrevious').disabled = page <= 1;
+        byId('siteErrorsNext').disabled = !currentSiteErrorHasNext;
+        if (!data.errors.length && page > 1) return await loadSiteErrors(page - 1);
+        const categories = {
+          runtime: 'JavaScript',
+          unhandled_rejection: 'Rejeição não tratada',
+          console: 'Erro registrado',
+          resource: 'Falha de recurso',
+        };
+        byId('siteErrorsList').innerHTML = data.errors.length
+          ? data.errors.map((error) => {
+            const source = error.source
+              ? `${error.source}${error.lineNumber ? `:${error.lineNumber}${error.columnNumber ? `:${error.columnNumber}` : ''}` : ''}`
+              : 'Origem não informada';
+            return `<article class="admin-user-record">
+              <div class="admin-users-head">
+                <p class="admin-user-email">${escapeHtml(categories[error.category] || error.category || 'Erro')}</p>
+                <time class="admin-muted">${escapeHtml(formatDate(error.createdAt))}</time>
+              </div>
+              <p class="admin-report-meta">${escapeHtml(source)}</p>
+              <p class="admin-error-message">${escapeHtml(error.message || 'Erro sem mensagem.')}</p>
+            </article>`;
+          }).join('')
+          : '<p class="admin-muted">Nenhum erro foi registrado nos últimos 90 dias.</p>';
+      } catch (error) {
+        showMessage(byId('siteErrorsMessage'), error.message || 'Não foi possível carregar os logs de erros.', true);
+        throw error;
+      } finally {
+        endPageLoading();
+      }
+    }
+
     async function loadBanner() {
       beginPageLoading('Carregando configuração do banner...');
       try {
@@ -1561,6 +1643,7 @@
         if (section === 'resources') await Promise.all([loadServerMetrics(), loadAnalytics()]);
         if (section === 'moderation') await loadModeration();
         if (section === 'reports') await loadReports();
+        if (section === 'logs') await loadSiteErrors();
         if (section === 'banner') await loadBanner();
         showMessage(byId('dashboardMessage'), 'Painel atualizado.');
       } catch (error) {
@@ -1610,6 +1693,17 @@
     });
     byId('reportsNext').addEventListener('click', () => {
       if (currentReportHasNext) loadReports(currentReportPage + 1).catch((error) => showMessage(byId('dashboardMessage'), error.message, true));
+    });
+    byId('refreshSiteErrorsButton').addEventListener('click', () => {
+      loadSiteErrors(1).catch((error) => showMessage(byId('dashboardMessage'), error.message, true));
+    });
+    byId('siteErrorsPrevious').addEventListener('click', () => {
+      if (currentSiteErrorPage > 1) loadSiteErrors(currentSiteErrorPage - 1)
+        .catch((error) => showMessage(byId('dashboardMessage'), error.message, true));
+    });
+    byId('siteErrorsNext').addEventListener('click', () => {
+      if (currentSiteErrorHasNext) loadSiteErrors(currentSiteErrorPage + 1)
+        .catch((error) => showMessage(byId('dashboardMessage'), error.message, true));
     });
     byId('moderationList').addEventListener('click', async (event) => {
       const button = event.target.closest('button[data-action]');
