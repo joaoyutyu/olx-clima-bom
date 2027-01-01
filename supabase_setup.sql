@@ -99,10 +99,16 @@ create policy "Users can update their own profile"
 
 create table if not exists public.account_plans (
   user_id uuid primary key references auth.users(id) on delete cascade,
-  plan text not null default 'free' check (plan in ('free', 'partner')),
+  plan text not null default 'free' check (plan in ('free', 'partner', 'featured')),
   partner_expires_at timestamptz,
   updated_at timestamptz not null default now()
 );
+
+alter table public.account_plans
+  drop constraint if exists account_plans_plan_check;
+alter table public.account_plans
+  add constraint account_plans_plan_check
+  check (plan in ('free', 'partner', 'featured'));
 
 alter table public.account_plans
   add column if not exists partner_expires_at timestamptz;
@@ -131,12 +137,28 @@ set search_path = public, pg_temp
 as $$
   select account_plans.user_id
   from public.account_plans
-  where account_plans.plan = 'partner'
+  where account_plans.plan in ('partner', 'featured')
     and account_plans.user_id = any(requested_user_ids);
 $$;
 
 revoke all on function public.get_partner_account_ids(uuid[]) from public, anon, authenticated;
 grant execute on function public.get_partner_account_ids(uuid[]) to anon, authenticated;
+
+create or replace function public.get_featured_account_ids(requested_user_ids uuid[])
+returns table(user_id uuid)
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select account_plans.user_id
+  from public.account_plans
+  where account_plans.plan = 'featured'
+    and account_plans.user_id = any(requested_user_ids);
+$$;
+
+revoke all on function public.get_featured_account_ids(uuid[]) from public, anon, authenticated;
+grant execute on function public.get_featured_account_ids(uuid[]) to anon, authenticated;
 
 create or replace function public.create_default_account_plan()
 returns trigger
@@ -184,7 +206,11 @@ begin
   where user_id = new.user_id;
 
   account_plan := coalesce(account_plan, 'free');
-  account_ad_limit := case when account_plan = 'partner' then 50 else 3 end;
+  account_ad_limit := case
+    when account_plan = 'featured' then 150
+    when account_plan = 'partner' then 50
+    else 3
+  end;
 
   select count(*) into account_ad_count
   from public.ads
@@ -193,10 +219,7 @@ begin
   if account_ad_count >= account_ad_limit then
     raise exception using
       errcode = 'P0001',
-      message = case
-        when account_plan = 'partner' then 'AD_PLAN_LIMIT:partner:50'
-        else 'AD_PLAN_LIMIT:free:3'
-      end;
+      message = format('AD_PLAN_LIMIT:%s:%s', account_plan, account_ad_limit);
   end if;
 
   return new;
@@ -312,8 +335,8 @@ begin
   select plan into account_plan
   from public.account_plans
   where user_id = account_id;
-  if coalesce(account_plan, 'free') <> 'partner' then
-    raise exception using errcode = 'P0001', message = 'PARTNER_PLAN_REQUIRED';
+  if coalesce(account_plan, 'free') <> 'featured' then
+    raise exception using errcode = 'P0001', message = 'FEATURED_PLAN_REQUIRED';
   end if;
 
   select user_id, moderation_status
@@ -374,7 +397,7 @@ declare
   changed_at timestamptz := now();
   previous_plan text;
 begin
-  if target_plan not in ('free', 'partner') then
+  if target_plan not in ('free', 'partner', 'featured') then
     raise exception using errcode = '22023', message = 'O plano solicitado não é válido.';
   end if;
 
@@ -394,7 +417,7 @@ begin
     where user_id = target_user_id
       and expires_at > changed_at;
 
-    if previous_plan = 'partner' then
+    if previous_plan in ('partner', 'featured') then
       delete from public.featured_ads as featured
       using public.ads as ad
       where featured.ad_id = ad.id
@@ -724,7 +747,7 @@ security definer
 set search_path = public, pg_temp
 as $$
 begin
-  if target_plan not in ('free', 'partner') then
+  if target_plan not in ('free', 'partner', 'featured') then
     raise exception using errcode = '22023', message = 'O plano solicitado não é válido.';
   end if;
   if target_plan = 'free' and target_expires_at is not null then
@@ -732,7 +755,7 @@ begin
   end if;
   perform public.admin_set_account_plan(target_user_id, target_plan);
   update public.account_plans
-  set partner_expires_at = case when target_plan = 'partner' then target_expires_at else null end
+  set partner_expires_at = case when target_plan <> 'free' then target_expires_at else null end
   where user_id = target_user_id;
 end;
 $$;
@@ -750,6 +773,9 @@ set search_path = public, pg_temp
 as $$
   with partner_stats as (
     select count(*)::integer as count from public.account_plans where plan = 'partner'
+  ),
+  featured_stats as (
+    select count(*)::integer as count from public.account_plans where plan = 'featured'
   ),
   active_boosts as (
     select coalesce(jsonb_agg(jsonb_build_object(
@@ -779,14 +805,15 @@ as $$
   )
   select jsonb_build_object(
     'partnerCount', partner_stats.count,
-    'mrr', partner_stats.count * 39.90,
+    'featuredCount', featured_stats.count,
+    'mrr', partner_stats.count * 39.90 + featured_stats.count * 79.90,
     'activeBoosts', active_boosts.items,
     'adsByCategory', category_stats.items,
     'adsByLocation', location_stats.items,
     'whatsappClicks', (select count(*)::integer from public.ad_contact_clicks),
     'openReports', (select count(*)::integer from public.ad_reports where status = 'open')
   )
-  from partner_stats, active_boosts, category_stats, location_stats;
+  from partner_stats, featured_stats, active_boosts, category_stats, location_stats;
 $$;
 revoke all on function public.admin_business_stats() from public, anon, authenticated;
 grant execute on function public.admin_business_stats() to service_role;

@@ -521,11 +521,11 @@
           <div class="admin-users-head">
             <div>
               <h2>Usuários</h2>
-              <p class="admin-muted" style="margin-top:4px">Abra um usuário para ver os anúncios por categoria, acompanhar o plano e ativar ou desativar a Loja Parceira.</p>
+              <p class="admin-muted" style="margin-top:4px">Abra um usuário para ver os anúncios por categoria, acompanhar o plano e ativar, trocar ou desativar planos.</p>
             </div>
             <input id="userSearch" class="admin-input admin-search" type="search" placeholder="Filtrar por nome ou e-mail" aria-label="Filtrar usuários por nome ou e-mail" />
             <select id="userPlanFilter" class="admin-input" aria-label="Filtrar usuários por plano">
-              <option value="all">Todos os planos</option><option value="partner">Lojas Parceiras</option><option value="free">Lojas Grátis</option>
+              <option value="all">Todos os planos</option><option value="partner">Lojas Parceiras</option><option value="featured">Lojas Destaque</option><option value="free">Lojas Grátis</option>
             </select>
             <select id="userAccountFilter" class="admin-input" aria-label="Filtrar situação da conta">
               <option value="all">Todas as contas</option><option value="active">Ativas</option><option value="suspended">Suspensas</option>
@@ -1231,6 +1231,7 @@
         ['Anúncios', data.ads],
         ['Pendentes', data.pendingAds],
         ['Lojas Parceiras', business.partnerCount || 0],
+        ['Lojas Destaque', business.featuredCount || 0],
         ['MRR estimado', formatCurrency(business.mrr || 0)],
         ['Cliques no WhatsApp', business.whatsappClicks || 0],
       ];
@@ -1250,6 +1251,7 @@
     function renderBusiness(business) {
       const businessCards = [
         ['Lojas Parceiras ativas', business.partnerCount || 0],
+        ['Lojas Destaque ativas', business.featuredCount || 0],
         ['MRR estimado', formatCurrency(business.mrr || 0)],
         ['Cliques no WhatsApp', business.whatsappClicks || 0],
         ['Denúncias em aberto', business.openReports || 0],
@@ -1341,24 +1343,31 @@
       byId('userList').innerHTML = users.length
         ? users.map((user) => {
           const suspended = user.bannedUntil && new Date(user.bannedUntil).getTime() > Date.now();
-            const partnerPlan = user.plan === 'partner';
+          const paidPlan = user.plan === 'partner' || user.plan === 'featured';
+          const planLabel = user.plan === 'featured' ? 'Loja Destaque' : user.plan === 'partner' ? 'Loja Parceira' : 'Loja Grátis';
           const partnerExpiryTime = user.partnerExpiresAt ? new Date(user.partnerExpiresAt).getTime() : null;
-          const partnerExpiryWarning = partnerPlan && partnerExpiryTime
+          const partnerExpiryWarning = paidPlan && partnerExpiryTime
           ? partnerExpiryTime <= Date.now()
-            ? `Loja Parceira vencida em ${formatDateOnly(user.partnerExpiresAt)}`
+            ? `${planLabel} vencida em ${formatDateOnly(user.partnerExpiresAt)}`
             : partnerExpiryTime <= Date.now() + 7 * 86400000
               ? `Atenção: vence em ${formatDateOnly(user.partnerExpiresAt)}`
               : `Validade: ${formatDateOnly(user.partnerExpiresAt)}`
-          : partnerPlan ? 'Sem data de vencimento' : '';
+          : paidPlan ? 'Sem data de vencimento' : '';
           const partnerExpiryUrgent = partnerExpiryTime && partnerExpiryTime <= Date.now() + 7 * 86400000;
           const expanded = expandedUserIds.has(user.id);
-            const planAction = `<button class="admin-button ${partnerPlan ? 'admin-neutral' : 'admin-primary'}" type="button" data-action="account-plan" data-user-id="${escapeHtml(user.id)}" data-plan="${partnerPlan ? 'free' : 'partner'}">${partnerPlan ? 'Desativar Parceira' : 'Ativar Parceira'}</button>`;
-          const expiryAction = partnerPlan
+          const planButton = (targetPlan, label, style) =>
+            `<button class="admin-button ${style}" type="button" data-action="account-plan" data-user-id="${escapeHtml(user.id)}" data-plan="${targetPlan}">${label}</button>`;
+          const planActions = user.plan === 'free'
+            ? `${planButton('partner', 'Ativar Parceira', 'admin-primary')}${planButton('featured', 'Ativar Destaque', 'admin-primary')}`
+            : user.plan === 'partner'
+              ? `${planButton('featured', 'Mudar para Destaque', 'admin-primary')}${planButton('free', 'Desativar plano', 'admin-neutral')}`
+              : `${planButton('partner', 'Mudar para Parceira', 'admin-primary')}${planButton('free', 'Desativar plano', 'admin-neutral')}`;
+          const expiryAction = paidPlan
           ? `<button class="admin-button admin-neutral" type="button" data-action="plan-expiration" data-user-id="${escapeHtml(user.id)}">Alterar validade</button>`
           : '';
           const accountActions = user.id === currentAdminId
-            ? `<span class="admin-muted">Conta administradora</span>${planAction}${expiryAction}`
-            : `${planAction}${expiryAction}
+            ? `<span class="admin-muted">Conta administradora</span>${planActions}${expiryAction}`
+            : `${planActions}${expiryAction}
                 <button class="admin-button admin-neutral" type="button" data-action="suspension" data-user-id="${escapeHtml(user.id)}" data-suspended="${!suspended}">${suspended ? 'Reativar' : 'Suspender'}</button>
               <button class="admin-button admin-danger" type="button" data-action="delete" data-user-id="${escapeHtml(user.id)}" data-email="${escapeHtml(user.email)}">Excluir conta</button>`;
           const adsContent = expanded
@@ -1373,7 +1382,7 @@
                 <p class="admin-muted">${escapeHtml(user.email || 'E-mail indisponível')}</p>
                 <p class="admin-muted">Cadastro: ${escapeHtml(formatDate(user.createdAt))} · Último acesso: ${escapeHtml(formatDate(user.lastSignInAt))}</p>
                 <p class="admin-muted">${suspended ? `Suspensa até ${escapeHtml(formatDate(user.bannedUntil))}` : 'Conta ativa'}</p>
-                <span class="admin-plan-pill ${partnerPlan ? 'admin-plan-pill-partner' : 'admin-plan-pill-free'}">Plano ${partnerPlan ? 'Loja Parceira' : 'Loja Grátis'}</span>
+                <span class="admin-plan-pill ${paidPlan ? 'admin-plan-pill-partner' : 'admin-plan-pill-free'}">Plano ${planLabel}</span>
                 ${partnerExpiryWarning ? `<p class="${partnerExpiryUrgent ? 'admin-expiry-warning' : 'admin-report-meta'}">${escapeHtml(partnerExpiryWarning)}</p>` : ''}
                 <span class="admin-user-toggle-hint">${expanded ? 'Ocultar anúncios' : 'Ver anúncios por categoria'}</span>
               </button>
@@ -1838,19 +1847,21 @@
       const userId = button.dataset.userId;
       if (button.dataset.action === 'plan-expiration') {
         const user = currentUsers.find((record) => record.id === userId);
+        if (!user || user.plan === 'free') return;
+        const planLabel = user.plan === 'featured' ? 'Loja Destaque' : 'Loja Parceira';
         const currentDate = user?.partnerExpiresAt
           ? new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Maceio', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(user.partnerExpiresAt))
           : '';
         const expiresAt = window.prompt('Nova data de validade (AAAA-MM-DD). Deixe vazio para remover a validade:', currentDate);
         if (expiresAt === null) return;
-        if (!window.confirm(`Salvar validade ${expiresAt || 'sem vencimento'} para esta Loja Parceira?`)) return;
+        if (!window.confirm(`Salvar validade ${expiresAt || 'sem vencimento'} para esta ${planLabel}?`)) return;
         button.disabled = true;
         beginPageLoading('Atualizando validade da parceria...');
         try {
-          await callAdmin({ action: 'set-account-plan', userId, plan: 'partner', expiresAt });
+          await callAdmin({ action: 'set-account-plan', userId, plan: user.plan, expiresAt });
           renderOverview(await callAdmin({ action: 'overview' }));
           await loadUsers(currentPage);
-          showMessage(byId('dashboardMessage'), 'Validade da Loja Parceira atualizada.');
+          showMessage(byId('dashboardMessage'), `Validade da ${planLabel} atualizada.`);
         } catch (error) {
           showMessage(byId('dashboardMessage'), error.message, true);
         } finally {
@@ -1894,16 +1905,16 @@
       try {
         if (button.dataset.action === 'account-plan') {
           const plan = button.dataset.plan;
-          const planLabel = plan === 'partner' ? 'Loja Parceira' : 'Loja Grátis';
+          const planLabel = plan === 'featured' ? 'Loja Destaque' : plan === 'partner' ? 'Loja Parceira' : 'Loja Grátis';
           let expiresAt = null;
-          if (plan === 'partner') {
+          if (plan !== 'free') {
             const suggestedDate = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
-            expiresAt = window.prompt('Data de validade da Loja Parceira (AAAA-MM-DD). Deixe vazio para não definir vencimento:', suggestedDate);
+            expiresAt = window.prompt(`Data de validade da ${planLabel} (AAAA-MM-DD). Deixe vazio para não definir vencimento:`, suggestedDate);
             if (expiresAt === null) return;
           }
-          const confirmation = plan === 'partner'
-            ? `Ativar a Loja Parceira para ${currentUsers.find((user) => user.id === userId)?.email || 'esta conta'} até ${expiresAt || 'sem vencimento'}? Confirme que a contratação foi validada.`
-            : `Desativar a Loja Parceira para ${currentUsers.find((user) => user.id === userId)?.email || 'esta conta'}? Os 3 anúncios mais recentes serão mantidos; os demais e suas fotos serão excluídos permanentemente. Destaques e turbinadas ativas serão encerrados.`;
+          const confirmation = plan !== 'free'
+            ? `Ativar ${planLabel} para ${currentUsers.find((user) => user.id === userId)?.email || 'esta conta'} até ${expiresAt || 'sem vencimento'}? Confirme que a contratação foi validada.`
+            : `Mudar ${currentUsers.find((user) => user.id === userId)?.email || 'esta conta'} para Loja Grátis? Os 3 anúncios mais recentes serão mantidos; os demais e suas fotos serão excluídos permanentemente. Destaques e turbinadas ativas serão encerrados.`;
           if (!window.confirm(confirmation)) return;
           const result = await callAdmin({ action: 'set-account-plan', userId, plan, expiresAt });
           loadedUserAds.delete(userId);
@@ -1918,8 +1929,8 @@
               adsReloadError = error;
             }
           }
-          const messages = [result.downgradedFromPartner
-            ? `Parceria desativada. ${result.retainedAds} anúncios mais recentes mantidos e ${result.deletedAds} excedentes removidos.`
+          const messages = [result.downgradedFromPaidPlan
+            ? `Plano pago desativado. ${result.retainedAds} anúncios mais recentes mantidos e ${result.deletedAds} excedentes removidos.`
             : `Plano atualizado para ${planLabel}.`];
           if (result.storageCleanupWarning) messages.push(result.storageCleanupWarning);
           if (adsReloadError) messages.push('Não foi possível atualizar a lista de anúncios no painel.');

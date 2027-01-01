@@ -1010,8 +1010,8 @@ Deno.serve(async (request) => {
     adIdForLog = adId;
 
     if (!title || title.length > 80) throw new HttpError(400, "O título deve ter até 80 caracteres.");
-    if (!description || description.length > 5000) {
-      throw new HttpError(400, "A descrição deve ter entre 1 e 5000 caracteres.");
+    if (!description || description.length > 350) {
+      throw new HttpError(400, "A descrição deve ter entre 1 e 350 caracteres.");
     }
     if (!category || category.length > 100) throw new HttpError(400, "A categoria do anúncio é inválida.");
     if (!location || location.length > 120) throw new HttpError(400, "A localidade do anúncio é inválida.");
@@ -1033,8 +1033,12 @@ Deno.serve(async (request) => {
         throw new HttpError(503, "Não foi possível verificar seu plano. Atualize o supabase_setup.sql no projeto.");
       }
 
-      const plan = accountPlan?.plan === "partner" ? "partner" : "free";
-      const adLimit = plan === "partner" ? 50 : 3;
+      const plan = accountPlan?.plan === "featured"
+        ? "featured"
+        : accountPlan?.plan === "partner"
+          ? "partner"
+          : "free";
+      const adLimit = plan === "featured" ? 150 : plan === "partner" ? 50 : 3;
       const { count, error: adCountError } = await adminClient
         .from("ads")
         .select("id", { count: "exact", head: true })
@@ -1044,10 +1048,12 @@ Deno.serve(async (request) => {
         throw new HttpError(500, "Não foi possível verificar quantos anúncios sua conta possui.");
       }
       if ((count || 0) >= adLimit) {
-        const code = plan === "partner" ? "partner_plan_limit" : "free_plan_limit";
-        const message = plan === "partner"
-          ? "O Plano Loja Parceira permite até 50 anúncios cadastrados."
-          : "O Plano Loja Grátis permite até 3 anúncios cadastrados. Solicite a mudança para o Plano Loja Parceira para publicar mais.";
+        const code = `${plan}_plan_limit`;
+        const message = plan === "featured"
+          ? "O Plano Loja Destaque permite até 150 anúncios ativos."
+          : plan === "partner"
+            ? "O Plano Loja Parceira permite até 50 anúncios. Conheça o Plano Loja Destaque para ampliar seu catálogo."
+            : "O Plano Loja Grátis permite até 3 anúncios cadastrados. Conheça os planos para ampliar seu catálogo.";
         throw new HttpError(403, message, code);
       }
     }
@@ -1162,13 +1168,15 @@ Deno.serve(async (request) => {
     const saveResult = adId
       ? await adminClient.from("ads").update(row).eq("id", adId).eq("user_id", userId).select("*").maybeSingle()
       : await adminClient.from("ads").insert(row).select("*").single();
-    const planLimitError = saveResult.error?.message.match(/AD_PLAN_LIMIT:(free|partner):(3|50)/);
+    const planLimitError = saveResult.error?.message.match(/AD_PLAN_LIMIT:(free|partner|featured):(3|50|150)/);
     if (planLimitError) {
       const plan = planLimitError[1];
-      const code = plan === "partner" ? "partner_plan_limit" : "free_plan_limit";
-      const message = plan === "partner"
-        ? "O Plano Loja Parceira permite até 50 anúncios cadastrados."
-        : "O Plano Loja Grátis permite até 3 anúncios cadastrados. Solicite a mudança para o Plano Loja Parceira para publicar mais.";
+      const code = `${plan}_plan_limit`;
+      const message = plan === "featured"
+        ? "O Plano Loja Destaque permite até 150 anúncios ativos."
+        : plan === "partner"
+          ? "O Plano Loja Parceira permite até 50 anúncios. Conheça o Plano Loja Destaque para ampliar seu catálogo."
+          : "O Plano Loja Grátis permite até 3 anúncios cadastrados. Conheça os planos para ampliar seu catálogo.";
       throw new HttpError(403, message, code);
     }
     if (saveResult.error || !saveResult.data) {

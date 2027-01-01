@@ -463,7 +463,7 @@ Deno.serve(async (request) => {
         throw new HttpError(400, "A página solicitada não é válida.");
       }
       const search = typeof body.search === "string" ? body.search.trim().slice(0, 120).toLocaleLowerCase() : "";
-      const planFilter = body.planFilter === "partner" || body.planFilter === "free"
+      const planFilter = body.planFilter === "partner" || body.planFilter === "featured" || body.planFilter === "free"
         ? body.planFilter
         : "all";
       const accountFilter = body.accountFilter === "suspended" || body.accountFilter === "active"
@@ -514,7 +514,8 @@ Deno.serve(async (request) => {
           (user.email || "").toLocaleLowerCase().includes(search) ||
           metadataName.toLocaleLowerCase().includes(search) ||
           sellerSearchUserIds.has(user.id);
-        const plan = accountPlans.get(user.id)?.plan === "partner" ? "partner" : "free";
+        const storedPlan = accountPlans.get(user.id)?.plan;
+        const plan = storedPlan === "partner" || storedPlan === "featured" ? storedPlan : "free";
         const suspended = Boolean(user.banned_until && new Date(user.banned_until).getTime() > Date.now());
         return matchesSearch &&
           (planFilter === "all" || plan === planFilter) &&
@@ -541,6 +542,10 @@ Deno.serve(async (request) => {
       return jsonResponse({
         users: pageUsers.map((user) => {
           const metadata = user.user_metadata;
+          const accountPlan = accountPlans.get(user.id);
+          const plan = accountPlan?.plan === "partner" || accountPlan?.plan === "featured"
+            ? accountPlan.plan
+            : "free";
           const metadataName = typeof metadata?.full_name === "string"
             ? metadata.full_name.trim()
             : typeof metadata?.name === "string"
@@ -553,8 +558,8 @@ Deno.serve(async (request) => {
             createdAt: user.created_at,
             lastSignInAt: user.last_sign_in_at,
             bannedUntil: user.banned_until,
-            plan: accountPlans.get(user.id)?.plan === "partner" ? "partner" : "free",
-            partnerExpiresAt: accountPlans.get(user.id)?.partner_expires_at || null,
+            plan,
+            partnerExpiresAt: accountPlan?.partner_expires_at || null,
           };
         }),
         page,
@@ -877,6 +882,39 @@ Deno.serve(async (request) => {
       });
     }
 
+    if (body.action === "list-site-errors") {
+      const page = body.page === undefined ? 1 : body.page;
+      if (typeof page !== "number" || !Number.isSafeInteger(page) || page < 1 || page > 100000) {
+        throw new HttpError(400, "A página de logs solicitada não é válida.");
+      }
+      const pageSize = 50;
+      const retentionCutoff = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
+      const { data: logs, error: logsError, count } = await adminClient
+        .from("site_error_logs")
+        .select("id,created_at,category,message,source,line_number,column_number", { count: "exact" })
+        .gte("created_at", retentionCutoff)
+        .order("created_at", { ascending: false })
+        .range((page - 1) * pageSize, page * pageSize - 1);
+      if (logsError) {
+        console.error("Falha ao carregar logs de erros do site:", logsError);
+        throw new HttpError(500, "Não foi possível carregar os logs de erros.");
+      }
+      return jsonResponse({
+        errors: (logs || []).map((log) => ({
+          id: log.id,
+          createdAt: log.created_at,
+          category: log.category,
+          message: log.message,
+          source: log.source,
+          lineNumber: log.line_number,
+          columnNumber: log.column_number,
+        })),
+        page,
+        total: count || 0,
+        hasNext: page * pageSize < (count || 0),
+      });
+    }
+
     if (body.action === "resolve-report") {
       const reportId = body.reportId;
       if (typeof reportId !== "string" || !USER_ID_PATTERN.test(reportId)) {
@@ -1166,7 +1204,7 @@ Deno.serve(async (request) => {
       if (typeof userId !== "string" || !USER_ID_PATTERN.test(userId)) {
         throw new HttpError(400, "O usuário selecionado não é válido.");
       }
-      if (body.plan !== "free" && body.plan !== "partner") {
+      if (body.plan !== "free" && body.plan !== "partner" && body.plan !== "featured") {
         throw new HttpError(400, "Selecione um plano válido para a conta.");
       }
       let expiresAt: string | null = null;
@@ -1181,11 +1219,11 @@ Deno.serve(async (request) => {
           expiresAt = parsedDate.toISOString();
         }
       }
-      if (body.plan === "partner" && body.expiresAt && !expiresAt) {
+      if (body.plan !== "free" && body.expiresAt && !expiresAt) {
         throw new HttpError(400, "Informe uma data de validade no formato AAAA-MM-DD.");
       }
       if (expiresAt && new Date(expiresAt).getTime() <= Date.now()) {
-        throw new HttpError(400, "A validade da Loja Parceira precisa estar no futuro.");
+        throw new HttpError(400, "A validade do plano precisa estar no futuro.");
       }
 
       const { data: currentPlan, error: currentPlanError } = await adminClient
@@ -1198,12 +1236,13 @@ Deno.serve(async (request) => {
         throw new HttpError(500, "Não foi possível consultar o plano atual da conta.");
       }
 
-      const downgradedFromPartner = body.plan === "free" && currentPlan?.plan === "partner";
+      const downgradedFromPaidPlan = body.plan === "free" &&
+        (currentPlan?.plan === "partner" || currentPlan?.plan === "featured");
       let retainedAds: AdImageRow[] = [];
       let deletedAds: AdImageRow[] = [];
       const photosToRemove = new Set<string>();
 
-      if (downgradedFromPartner) {
+      if (downgradedFromPaidPlan) {
         const { data: ads, error: adsError } = await adminClient
           .from("ads")
           .select("id,created_at,image_url,image_urls")
@@ -1235,7 +1274,7 @@ Deno.serve(async (request) => {
       const { error } = await adminClient.rpc("admin_set_account_plan_with_expiry", {
         target_user_id: userId,
         target_plan: body.plan,
-        target_expires_at: body.plan === "partner" ? expiresAt : null,
+        target_expires_at: body.plan !== "free" ? expiresAt : null,
       });
       if (error) {
         console.error("Falha ao atualizar o plano da conta:", error);
@@ -1255,8 +1294,8 @@ Deno.serve(async (request) => {
       return jsonResponse({
         updated: true,
         plan: body.plan,
-        partnerExpiresAt: body.plan === "partner" ? expiresAt : null,
-        downgradedFromPartner,
+        partnerExpiresAt: body.plan !== "free" ? expiresAt : null,
+        downgradedFromPaidPlan,
         retainedAds: retainedAds.length,
         deletedAds: deletedAds.length,
         storageCleanupWarning,
