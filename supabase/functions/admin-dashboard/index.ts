@@ -915,6 +915,18 @@ Deno.serve(async (request) => {
       });
     }
 
+    if (body.action === "clear-site-errors") {
+      const { count, error: deleteError } = await adminClient
+        .from("site_error_logs")
+        .delete({ count: "exact" })
+        .not("id", "is", null);
+      if (deleteError) {
+        console.error("Falha ao limpar logs de erros do site:", deleteError);
+        throw new HttpError(500, "Não foi possível limpar os logs de erros.");
+      }
+      return jsonResponse({ cleared: true, deletedCount: count || 0 });
+    }
+
     if (body.action === "resolve-report") {
       const reportId = body.reportId;
       if (typeof reportId !== "string" || !USER_ID_PATTERN.test(reportId)) {

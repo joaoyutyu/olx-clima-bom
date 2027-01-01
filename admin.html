@@ -567,7 +567,10 @@
               <h2>Logs de erros do site</h2>
               <p class="admin-muted" style="margin-top:4px">Falhas JavaScript, recursos que não carregaram e erros registrados pelo site. Os registros são sanitizados e retidos por até 90 dias.</p>
             </div>
-            <button id="refreshSiteErrorsButton" class="admin-button admin-neutral" type="button">Atualizar logs</button>
+            <div class="admin-user-actions">
+              <button id="clearSiteErrorsButton" class="admin-button admin-danger" type="button">Limpar logs</button>
+              <button id="refreshSiteErrorsButton" class="admin-button admin-neutral" type="button">Atualizar logs</button>
+            </div>
           </div>
           <p id="siteErrorsMessage" class="admin-alert" role="status" hidden></p>
           <div id="siteErrorsList" class="admin-user-list" aria-live="polite"></div>
@@ -1705,6 +1708,20 @@
     });
     byId('refreshSiteErrorsButton').addEventListener('click', () => {
       loadSiteErrors(1).catch((error) => showMessage(byId('dashboardMessage'), error.message, true));
+    });
+    byId('clearSiteErrorsButton').addEventListener('click', async (event) => {
+      if (!window.confirm('Apagar permanentemente todos os logs de erros? Esta ação não pode ser desfeita.')) return;
+      const button = event.currentTarget;
+      button.disabled = true;
+      try {
+        const result = await callAdmin({ action: 'clear-site-errors' });
+        await loadSiteErrors(1);
+        showMessage(byId('siteErrorsMessage'), `${Number(result.deletedCount || 0).toLocaleString('pt-BR')} logs apagados.`);
+      } catch (error) {
+        showMessage(byId('siteErrorsMessage'), error.message || 'Não foi possível limpar os logs.', true);
+      } finally {
+        button.disabled = false;
+      }
     });
     byId('siteErrorsPrevious').addEventListener('click', () => {
       if (currentSiteErrorPage > 1) loadSiteErrors(currentSiteErrorPage - 1)
