@@ -2062,13 +2062,16 @@
             <i data-lucide="x" class="w-5 h-5"></i>
           </button>
         </div>
-        <div class="flex gap-4">
+        <div class="flex flex-wrap items-end gap-x-2 gap-y-1">
           <button id="tabFavorites" onclick="switchSavedTab('favorites')" class="pb-2.5 text-sm font-bold border-b-2 border-clima-purple text-clima-purple flex items-center gap-1.5">
             <i data-lucide="heart" class="w-4 h-4"></i> Favoritos
           </button>
           <button id="tabMyAds" onclick="switchSavedTab('myads')" class="pb-2.5 text-sm font-semibold border-b-2 border-transparent text-clima-muted hover:text-clima-dark flex items-center gap-1.5">
             <i data-lucide="layout-list" class="w-4 h-4"></i> Meus Anúncios
           </button>
+          <a id="storeSupportButton" href="https://wa.me/5582993869836?text=Ol%C3%A1%21%20Preciso%20de%20suporte%20sobre%20minha%20loja%20no%20Clima%20Bom." target="_blank" rel="noopener noreferrer" aria-label="Suporte da loja pelo WhatsApp, (82) 99386-9836" title="Suporte pelo WhatsApp: (82) 99386-9836" class="hidden mb-1.5 ml-auto shrink-0 whitespace-nowrap rounded-full bg-clima-green px-2.5 py-1.5 text-xs font-bold text-white hover:bg-clima-green-dark">
+            <span class="flex items-center gap-1"><i data-lucide="message-circle" class="h-4 w-4"></i>Suporte</span>
+          </a>
         </div>
       </div>
 
@@ -2140,7 +2143,6 @@
             <ul class="mt-3 space-y-2 text-sm leading-relaxed text-clima-muted">
               <li>Catálogo com até 50 produtos, peças de roupa, serviços e outros itens no perfil.</li>
               <li>Selo “Verificado” ✓.</li>
-              <li>Destaque no topo da aba inicial.</li>
               <li>Turbinadas não incluídas neste plano.</li>
             </ul>
           </label>
@@ -2152,7 +2154,7 @@
             </span>
             <ul class="mt-3 space-y-2 text-sm leading-relaxed text-clima-muted">
               <li>Até 150 anúncios ativos.</li>
-              <li>Selo “Verificado” ✓ e prioridade no feed do Clima Bom.</li>
+              <li>Selo “Verificado” ✓.</li>
               <li>2 turbinadas inclusas por mês, com duração escolhida de 1 a 3 dias.</li>
               <li>Ideal para lojas com catálogo grande.</li>
             </ul>
@@ -2681,7 +2683,9 @@
 
     function updatePartnerDashboardButton() {
       const button = document.getElementById('partnerDashboardButton');
+      const supportButton = document.getElementById('storeSupportButton');
       if (button) button.classList.toggle('hidden', !currentUser || currentAccountPlan === 'free');
+      if (supportButton) supportButton.classList.toggle('hidden', !currentUser || currentAccountPlan === 'free');
     }
 
     async function loadCloudAds() {
@@ -3748,7 +3752,7 @@
       const notice = currentAccountPlan === 'featured'
         ? 'O Plano Loja Destaque permite até 150 anúncios ativos. Fale conosco pelo WhatsApp para receber orientação sobre opções adicionais.'
         : currentAccountPlan === 'partner'
-          ? 'O Plano Loja Parceira permite até 50 anúncios. Conheça a Loja Destaque para ter prioridade no feed, até 150 anúncios e 2 turbinadas inclusas por mês.'
+          ? 'O Plano Loja Parceira permite até 50 anúncios. Conheça a Loja Destaque para ter até 150 anúncios e 2 turbinadas inclusas por mês.'
           : 'Você atingiu o limite de 3 anúncios do Plano Loja Grátis. Conheça os planos para ampliar seu catálogo.';
       openSellMoreModal(currentAccountPlan === 'free' ? 'partner' : currentAccountPlan, notice);
     }
@@ -4651,7 +4655,6 @@
           : accountBoostsLoading || !accountBoostsLoaded
             ? 'Carregando turbinadas...'
             : `${usage.used}/2 usadas neste mês · ${usage.remaining} restantes`;
-      const supportMessage = encodeURIComponent(`Olá! Preciso de suporte no Painel da Loja do Clima Bom. Meu plano é ${planLabel}.`);
       return `<section class="mb-4 rounded-2xl border border-clima-purple/20 bg-purple-50 p-4" aria-label="Painel ${planLabel}">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -4663,15 +4666,6 @@
         ${isFeatured
           ? `<p class="mt-2 text-xs text-clima-muted">Turbinadas inclusas deste mês: ${boostsStatus}. Cada uma pode durar de 1 a 3 dias.</p>${accountBoostsError ? '<p class="mt-2 text-xs font-semibold text-red-700" role="alert">Atualize a página ou tente novamente antes de turbinar.</p>' : ''}`
           : '<p class="mt-2 text-xs text-clima-muted">Este plano não inclui turbinadas grátis.</p>'}
-        <div class="mt-4 border-t border-clima-purple/10 pt-3">
-          <p class="text-sm font-bold text-clima-dark">Suporte da loja</p>
-          <p class="mt-1 text-xs text-clima-muted">Precisa de ajuda com seu plano ou seus anúncios?</p>
-          <a href="https://wa.me/5582993869836?text=${supportMessage}" target="_blank" rel="noopener noreferrer" class="mt-3 inline-flex items-center justify-center gap-2 rounded-xl bg-clima-green px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-clima-green-dark">
-            <i data-lucide="message-circle" class="h-4 w-4"></i>
-            Falar com suporte no WhatsApp
-          </a>
-          <p class="mt-2 text-[11px] text-clima-muted">WhatsApp: (82) 99386-9836</p>
-        </div>
       </section>`;
     }
 
